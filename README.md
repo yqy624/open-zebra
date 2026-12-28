@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>Pure-Rust Construction Engineering Schedule, JGJ/T 121 Dual-Code Time-Scaled Network & AutoCAD DXF Engine</b><br>
-  <b>English</b> · <a href="./README_ZH.md">简体中文</a> · <a href="https://yqy624.github.io/open-zebra/"><b>🌐 Live Interactive Workbench (Zero Install)</b></a> · <a href="https://github.com/yqy624/open-zebra/releases"><b>📦 Download Prebuilt Binaries</b></a>
+  <b>English</b> · <a href="./README_ZH.md">简体中文</a> · <a href="https://yqy666.online/zebra/"><b>🚀 CN Cloud .mpp/Excel → CAD/PDF Converter</b></a> · <a href="https://yqy624.github.io/open-zebra/"><b>🌐 Live Interactive Workbench</b></a> · <a href="https://github.com/yqy624/open-zebra/releases"><b>📦 Prebuilt Binaries</b></a>
 </p>
 
 <p align="center">
