@@ -564,8 +564,8 @@
               <th style="width:95px;">工程量</th>
               <th style="width:74px;">工期(d)</th>
               <th style="width:128px;">前置逻辑(1SS+5)</th>
-              <th style="width:98px;">计划开始</th>
-              <th style="width:98px;">计划完成</th>
+              <th style="width:132px;">计划开始(可改)</th>
+              <th style="width:132px;">计划完成(可改)</th>
               <th style="width:66px;">总/自时差</th>
               <th style="width:68px;">单班人数</th>
               <th style="width:82px;">班制</th>
@@ -2856,9 +2856,15 @@
         const wbsSpan = tr.querySelector('.c-wbs');
         if (wbsSpan) wbsSpan.textContent = ct.wbs;
         const cStart = tr.querySelector('.c-start');
-        if (cStart) cStart.textContent = ct.start_date;
+        if (cStart) {
+          if (cStart.tagName === 'INPUT') cStart.value = ct.start_date;
+          else cStart.textContent = ct.start_date;
+        }
         const cEnd = tr.querySelector('.c-end');
-        if (cEnd) cEnd.textContent = ct.end_date;
+        if (cEnd) {
+          if (cEnd.tagName === 'INPUT') cEnd.value = ct.end_date;
+          else cEnd.textContent = ct.end_date;
+        }
         const cFloat = tr.querySelector('.c-float');
         if (cFloat) cFloat.textContent = ct.is_summary ? '汇总' : `${ct.tf}/${ct.ff}d`;
         const durIn = tr.querySelector('.in-dur');
@@ -2960,9 +2966,89 @@
         tdPred.appendChild(inPred);
         tr.appendChild(tdPred);
 
-        // Start / End / Float
-        const tdS = document.createElement('td'); tdS.className = 'c-start'; tdS.style.fontFamily = 'monospace'; tr.appendChild(tdS);
-        const tdE = document.createElement('td'); tdE.className = 'c-end'; tdE.style.fontFamily = 'monospace'; tr.appendChild(tdE);
+        // Start / End (directly editable specific dates!) / Float
+        const tdS = document.createElement('td');
+        const tdE = document.createElement('td');
+        if (ct.is_summary) {
+          tdS.className = 'c-start'; tdS.style.fontFamily = 'monospace'; tdS.textContent = ct.start_date;
+          tdE.className = 'c-end'; tdE.style.fontFamily = 'monospace'; tdE.textContent = ct.end_date;
+        } else {
+          const inS = document.createElement('input');
+          inS.type = 'date';
+          inS.className = 'cell-input c-start';
+          inS.dataset.col = 'start';
+          inS.value = ct.start_date;
+          inS.title = '直接修改该工序具体计划开始日期（下游工序自动顺延联动）';
+          inS.addEventListener('change', () => {
+            const val = inS.value;
+            if (!val) {
+              raw.fixed_start = '';
+              refreshVisualsOnly();
+              return;
+            }
+            const curSched = sched;
+            const pickedMs = parseDateUTC(val, curSched.baseMs);
+            if (pickedMs < curSched.baseMs) {
+              project.meta.start_date = val;
+              syncMetaInputs();
+            }
+            const baseNow = parseDateUTC(project.meta.start_date);
+            const targetOff = Math.max(0, Math.round((pickedMs - baseNow) / MS_DAY));
+            raw.fixed_start = val;
+            const probe = computeSchedule(project).tasks[idx];
+            if (probe && probe.es > targetOff) {
+              const curLinks = curSched.tasks[idx]?.links || [];
+              if (curLinks.length) {
+                const shift = targetOff - probe.es;
+                raw.predecessors = curLinks.map(l => {
+                  const nl = (l.lag || 0) + shift;
+                  return `${l.target_seq}${l.rel}${nl > 0 ? '+' + nl : (nl < 0 ? nl : '')}`;
+                }).join(', ');
+                inPred.value = raw.predecessors;
+              }
+            }
+            refreshVisualsOnly();
+          });
+          tdS.appendChild(inS);
+
+          const inE = document.createElement('input');
+          inE.type = 'date';
+          inE.className = 'cell-input c-end';
+          inE.dataset.col = 'end';
+          inE.value = ct.end_date;
+          inE.title = '直接修改该工序具体计划完成日期（自动重算工期并联动下游）';
+          inE.addEventListener('change', () => {
+            const val = inE.value;
+            const curCt = sched.tasks[idx];
+            if (!val || !curCt) {
+              if (curCt) inE.value = curCt.end_date;
+              return;
+            }
+            const endOff = Math.round((parseDateUTC(val, sched.baseMs) - sched.baseMs) / MS_DAY);
+            if (endOff < curCt.es) {
+              toast('⚠️ 计划完成日期不能早于计划开始日期');
+              inE.value = curCt.end_date;
+              return;
+            }
+            if (curCt.milestone) {
+              raw.fixed_start = val;
+              inS.value = val;
+              refreshVisualsOnly();
+              return;
+            }
+            let activeDays = 0;
+            for (let d = curCt.es; d <= endOff; d++) {
+              if (sched.calendar.active(curCt.seq, d)) activeDays++;
+            }
+            raw.duration = Math.max(1, activeDays);
+            raw.milestone = false;
+            inDur.value = String(raw.duration);
+            refreshVisualsOnly();
+          });
+          tdE.appendChild(inE);
+        }
+        tr.appendChild(tdS);
+        tr.appendChild(tdE);
         const tdF = document.createElement('td'); tdF.className = 'c-float'; tdF.style.color = 'var(--text-muted)'; tr.appendChild(tdF);
 
         // Workers
