@@ -12,6 +12,34 @@
   <title>OpenZebra · 开源斑马级工程进度计划工作台（横道图 + 双代号时标网络图 + 劳动力曲线 + CAD DXF）</title>
   <style id="printPageRule">
     @page { size: A3 landscape; margin: 8mm; }
+    .edit-tools {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+    .edit-tools select {padding:4px}
+    button:disabled {opacity:.5;cursor:default}
+    #linkMode[aria-pressed=true] {background:#076758;color:white}
+    [data-mode] {cursor:ew-resize;touch-action:none}
+    [data-mode=move] {cursor:grab}
+    .linking [data-mode] {cursor:crosshair}
+    [data-mode]:hover {fill:#00887a33;stroke:#00887a}
+    #control {width:min(880px,96vw);max-height:94vh;overflow:auto}
+    .planning {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:10px}
+    .planning label {display:grid;gap:4px;font-size:13px;min-width:0}
+    .planning :is(input,select,textarea) {min-width:0;width:100%;padding:6px}
+    #control table {width:100%;min-width:640px;font-size:13px;border-collapse:collapse}
+    #control :is(td,th) {padding:6px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+    #ctrlError {color:#cb382c}
+    #sheetDialog {width:min(960px,94vw);max-height:92vh;overflow:auto}
+    #sheetFields {display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
+    #sheetFields label {display:grid;gap:4px;font-size:13px}
+    #sheetFields :is(input,select) {min-width:0;width:100%;padding:5px}
+    #preview {max-height:49vh;overflow:auto;background:#dce1e5;padding:12px}
+    #preview svg.sheet {display:block;width:100%;height:auto;margin-bottom:10px;background:white}
+    #printPages {display:none}
+    @media print {
+      body:has(#printPages:not(:empty)) > :not(#printPages) {display:none!important}
+      #printPages {display:block;print-color-adjust:exact}
+      #printPages .sheet {display:block;break-inside:avoid;break-after:page}
+      #printPages .sheet:last-child {break-after:auto}
+    }
   </style>
   <style>
     :root {
@@ -367,6 +395,54 @@
   </style>
 </head>
 <body>
+  <dialog id="control" aria-label="施工日历与进度">
+    <form id="controlForm">
+      <div class="edit-tools"><strong>施工日历与进度</strong>
+        <button class="btn" type="button" id="baseSave">保存当前基线</button>
+        <button class="btn" type="button" id="ctrlClose" style="margin-left:auto">关闭</button>
+        <button class="btn btn-primary" id="ctrlApply">应用</button>
+      </div>
+      <div class="planning">
+        <label>项目日历<select id="week"><option value="7">连续施工</option><option value="6">周日休</option><option value="5">周末双休</option></select></label>
+        <label>单班人数上限<input id="capacity" type="number" min="0" placeholder="不限"></label>
+        <label style="grid-column:1/-1">停工及补班日期<textarea id="breaks" rows="2" placeholder="2027-02-01~2027-02-07&#10;+2027-02-13"></textarea></label>
+        <label style="grid-column:1/-1">工序<select id="taskPick"></select></label>
+        <label>工序日历<select id="taskWeek"><option value="">跟随项目</option><option value="natural">自然日</option><option value="5">周末双休</option><option value="6">周日休</option><option value="7">连续施工</option></select></label>
+        <label>实际开始<input type="date" id="realStart"></label>
+        <label>实际完成<input type="date" id="realEnd"></label>
+        <label>完成率 (%)<input id="donePct" type="number" min="0" max="100"></label>
+        <label>工程量<input type="number" step="any" min="0" id="volume"></label>
+        <label>设备或班组数<input type="number" min="1" id="units"></label>
+        <label>单台或单组日产量<input type="number" step="any" min="0" id="rate"></label>
+        <label>效率 (%)<input type="number" step="any" min="0.01" max="100" id="eff"></label>
+      </div>
+      <div class="edit-tools"><label><input id="estimate" type="checkbox"> 按工效更新工期</label><output id="estimateOut"></output><output id="ctrlError" role="alert"></output></div>
+    </form>
+    <p id="resourceSummary"></p>
+    <div style="overflow:auto;max-height:26vh"><table><thead><tr><th>工序</th><th>基线完成</th><th>计划完成</th><th>实际完成</th><th>完成偏差</th><th>人班</th></tr></thead><tbody id="comparison"></tbody></table></div>
+  </dialog>
+  <style id="paperStyle"></style>
+  <div id="printPages"></div>
+  <dialog id="sheetDialog" aria-label="图纸设置">
+    <div id="sheetFields">
+      <label>图幅<select id="paper"><option>A0</option><option>A1</option><option>A2</option><option selected>A3</option><option>A4</option></select></label>
+      <label>方向<select id="orientation"><option value="landscape">横向</option><option value="portrait">纵向</option></select></label>
+      <label>横道图分页<select id="split"><option value="auto">按行分页</option><option value="fit">整图一页</option></select></label>
+      <label>图号<input id="drawing_no"></label>
+      <label>出图日期<input type="date" id="sheetDate"></label>
+      <label>编制<input id="author"></label>
+      <label>复核<input id="checker"></label>
+      <label>审核<input id="reviewer"></label>
+      <label>批准<input id="approver"></label>
+    </div>
+    <div class="edit-tools">
+      <output id="pageCount" style="margin-right:auto"></output>
+      <button class="btn" id="closeSheet">取消</button>
+      <button class="btn" id="saveSheet">应用设置</button>
+      <button class="btn btn-primary" id="printSheet">打印 / 保存 PDF</button>
+    </div>
+    <div id="preview"></div>
+  </dialog>
   <header class="topbar">
     <div class="brand-row">
       <div class="brand-logo" aria-hidden="true">OZ</div>
@@ -385,7 +461,7 @@
       <button type="button" class="btn btn-crit" id="btnExportDxf">📐 导出 CAD (.dxf)</button>
       <button type="button" class="btn" id="btnExportPng">🖼 300DPI 高清图 (.png)</button>
       <button type="button" class="btn" id="btnExportSvg">✒ 矢量图 (.svg)</button>
-      <button type="button" class="btn" id="btnPrintPdf">🖨 A3 打印/PDF</button>
+      <button type="button" class="btn" id="btnPrintPdf">图纸设置 / PDF</button>
       <button type="button" class="btn" id="btnExportPlanMd">📑 方案《表3.1-1》直出</button>
       <button type="button" class="btn" id="btnExportMspXml">🔄 Project (.xml)</button>
       <button type="button" class="btn" id="btnSaveJson">💾 保存 (.json)</button>
@@ -432,6 +508,10 @@
       <div class="card-head">
         <h2 class="card-title">一、工程图签信息与类 Project 极速工序表（前置栏直接输 <code>1</code>、<code>1SS+5</code>、<code>3FS-2</code>，按回车自动联动全表）</h2>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-sm" id="undo" title="撤销 Ctrl+Z">↶ 撤销</button>
+          <button class="btn btn-sm" id="redo" title="重做 Ctrl+Y">↷ 重做</button>
+          <button class="btn btn-sm btn-primary" id="controlOpen">施工日历与进度</button>
+          <small id="saveState" role="status"></small>
           <button type="button" class="btn btn-sm btn-primary" id="btnAddTask">+ 新增工序</button>
           <button type="button" class="btn btn-sm" id="btnAddSection">+ 新增分部标题行</button>
           <button type="button" class="btn btn-sm" id="btnAddMilestone">+ 新增里程碑 ◆</button>
@@ -518,6 +598,14 @@
         </div>
       </div>
 
+      <div class="no-print edit-tools">
+        <button class="btn btn-sm" id="linkMode" aria-pressed="false" title="从前置横道拖到后续工序所在行">连接工序</button>
+        <select id="relType" aria-label="搭接类型"><option>FS</option><option>SS</option><option>FF</option><option>SF</option></select>
+        <button class="btn btn-sm" id="zoomOut" title="缩小">−</button>
+        <button class="btn btn-sm" id="zoomReset" title="恢复原始比例">100%</button>
+        <button class="btn btn-sm" id="zoomIn" title="放大">+</button>
+        <output id="feedback"></output>
+      </div>
       <div class="svg-viewport" id="svgViewport"></div>
     </section>
   </main>
@@ -912,7 +1000,7 @@
           tgt = (v >= 1 && v <= total) ? v : (wbsMap[m[1]] || v);
         }
         if (tgt < 1 || tgt > total) { warns.push(`前置序号 ${m[1]} 超出范围 1..${total}`); continue; }
-        if (tgt === selfSeq) continue;
+        if (tgt === selfSeq) { warns.push('工序 ' + selfSeq + ' 不能引用自身'); continue; }
         const rel = (m[2] || 'FS').toUpperCase();
         const lag = m[3] ? parseInt(m[3], 10) : 0;
         const key = `${tgt}:${rel}`;
@@ -922,6 +1010,33 @@
         links.push({ target_seq: tgt, rel, lag, code });
       }
       return { links, warns };
+    }
+
+    function calendarFor(proj, base) {
+      const off = new Set(), on = new Set();
+      const offset = date => Math.round((parseDateUTC(date)-base)/MS_DAY);
+      for (const r of proj.meta.exceptions || []) {
+        const end = offset(r.end);
+        for (let d=offset(r.start); d<=end; d++) (r.work ? on : off).add(d);
+      }
+      const weekday = new Date(base).getUTCDay();
+      const active = (s,d) => {
+        const mode = proj.tasks[s-1].week || proj.meta.week || '7';
+        if (mode === 'natural' || on.has(d)) return true;
+        return !off.has(d) && ((weekday+d+6)%7+7)%7 < (['5','6'].includes(String(mode)) ? Number(mode) : 7);
+      };
+      function seek(s,d,step=1) {
+        while (!active(s,d)) d+=step;
+        return d;
+      }
+      // Finish offsets are exclusive. Walk backwards for latest feasible starts.
+      function shift(s,d,n) {
+        if (!proj.meta.week && !proj.tasks[s-1].week && !off.size) return d+n;
+        while (n>0) { d=seek(s,d)+1; n--; }
+        while (n<0) { d=seek(s,d-1,-1); n++; }
+        return d;
+      }
+      return {active,seek,shift,offset};
     }
 
     function computeSchedule(proj) {
@@ -998,7 +1113,13 @@
 
       const leaves = proj.tasks.filter(t => !isSum[t.seq]).map(t => t.seq);
       const es = {}, ef = {};
-      leaves.forEach(s => { es[s] = fixedOff[s] || 0; ef[s] = es[s] + dur[s]; });
+      const calendar = calendarFor(proj,baseMs);
+      const {active,seek,shift} = calendar;
+      const first = (s,d) => dur[s] ? seek(s,d) : d;
+      const finish = (s,d) => shift(s,d,dur[s]);
+      const latest = (s,d) => shift(s,d,-dur[s]);
+      const minStart = (s,end) => dur[s] ? latest(s,seek(s,end-1)+1) : end;
+      leaves.forEach(s => { es[s] = first(s,fixedOff[s] || 0); ef[s] = finish(s,es[s]); });
 
       let cycle = false;
       for (let pass = 0; pass <= leaves.length; pass++) {
@@ -1010,15 +1131,15 @@
             if (es[p] === undefined) continue;
             let cand = ef[p] + lk.lag;
             if (lk.rel === 'SS') cand = es[p] + lk.lag;
-            else if (lk.rel === 'FF') cand = ef[p] + lk.lag - dur[s];
-            else if (lk.rel === 'SF') cand = es[p] + lk.lag - dur[s];
+            else if (lk.rel === 'FF') cand = minStart(s,ef[p]+lk.lag);
+            else if (lk.rel === 'SF') cand = minStart(s,es[p]+lk.lag);
             if (cand > req) req = cand;
           }
-          req = Math.max(0, req);
+          req = first(s,Math.max(0, req));
           if (req !== es[s]) {
             if (pass === leaves.length) { cycle = true; break; }
             es[s] = req;
-            ef[s] = req + dur[s];
+            ef[s] = finish(s,req);
             changed = true;
           }
         }
@@ -1028,7 +1149,7 @@
 
       const horizon = Math.max(1, ...leaves.map(s => ef[s]), 1);
       const lf = {}, ls = {};
-      leaves.forEach(s => { lf[s] = horizon; ls[s] = horizon - dur[s]; });
+      leaves.forEach(s => { ls[s] = latest(s,horizon); lf[s] = finish(s,ls[s]); });
       if (!cycle) {
         for (let pass = 0; pass < leaves.length; pass++) {
           let changed = false;
@@ -1036,13 +1157,11 @@
             for (const lk of leafLinks[s]) {
               const p = lk.target_seq;
               if (lf[p] === undefined) continue;
-              let allowLf = ls[s] - lk.lag;
-              if (lk.rel === 'SS') allowLf = (ls[s] - lk.lag) + dur[p];
-              else if (lk.rel === 'FF') allowLf = lf[s] - lk.lag;
-              else if (lk.rel === 'SF') allowLf = (lf[s] - lk.lag) + dur[p];
-              if (allowLf < lf[p]) {
-                lf[p] = allowLf;
-                ls[p] = allowLf - dur[p];
+              const limit = (lk.rel[1]==='F' ? lf[s] : ls[s])-lk.lag;
+              const allowed = lk.rel[0]==='F' ? latest(p,limit) : (dur[p] ? seek(p,limit,-1) : limit);
+              if (allowed < ls[p]) {
+                ls[p] = allowed;
+                lf[p] = finish(p,allowed);
                 changed = true;
               }
             }
@@ -1127,6 +1246,7 @@
       for (const ct of tasksOut) {
         if (ct.is_summary || ct.duration <= 0 || ct.workers_per_shift <= 0) continue;
         for (let d = ct.es; d < Math.min(horizon, ct.ef); d++) {
+          if (!active(ct.seq,d)) continue;
           dailySingle[d] += ct.workers_per_shift;
           dailyReg[d] += ct.reg_workers;
         }
@@ -1158,9 +1278,16 @@
         warnings.push(`⚠️ 合同工期超限预警：当前总工期 ${horizon} 天超出合同上限 ${limit} 天（超期 ${horizon - limit} 天），请压缩红色关键工序或改为 SS 平行流水搭接！`);
       }
 
+      const overload = [];
+      if (proj.meta.capacity>0) dailySingle.forEach((n,d)=>{
+        if(n>proj.meta.capacity) overload.push(fmtDateUTC(baseMs+d*MS_DAY));
+      });
+      if (overload.length) warnings.push('单班超员 '+overload.length+' 天，峰值 '+peakSingle+' 人，日期 '+overload.slice(0,8).join('、')+(overload.length>8?'…':''));
       const critLeaves = tasksOut.filter(t => !t.is_summary && t.is_critical);
       return {
+        overload,
         baseMs,
+        calendar,
         horizon,
         start_date: fmtDateUTC(baseMs),
         end_date: fmtDateUTC(baseMs + Math.max(0, horizon - 1) * MS_DAY),
@@ -1479,8 +1606,9 @@
       return { topSpans, botCells, topUnit: '年', botUnit: '季' };
     }
 
-    function renderSvg(sc, net) {
-      const horizon = Math.max(1, sc.horizon);
+    function renderSvg(sc, net, printing = false) {
+      const horizon = project.tasks.reduce((h,t)=>Math.max(h,...[t.baseline?.end,t.actual_end,t.actual_start]
+        .filter(Boolean).map(d=>sc.calendar.offset(d)+1)), Math.max(1,sc.horizon));
       const dispHorizon = horizon + Math.max(3, Math.ceil(horizon * 0.10));
       const incGantt = viewMode === 'combo' || viewMode === 'gantt';
       const incNet = viewMode === 'combo' || viewMode === 'network';
@@ -1511,6 +1639,7 @@
 
       const titleH = 34, rulerRowH = 17, rulerH = 34, rowH = 24;
       const ganttH = incGantt ? (sc.tasks.length * rowH) : 0;
+      geometry = incGantt ? {top:frameY+titleH+rulerH, rowH, pxDay, chartX0} : null;
       const laneH = 64;
       const netTopRulerH = incNet ? (incGantt ? 24 : rulerH) : 0;
       const netBodyH = incNet ? (Math.max(2, net.laneCount) * laneH + 36) : 0;
@@ -1645,6 +1774,15 @@
             out.push(`<rect x="${bx1}" y="${by}" width="${bw}" height="${bh}" fill="${t.is_critical ? '#ff0000' : '#0000ff'}"/>`);
             if (t.progress_pct > 0) out.push(`<rect x="${bx1}" y="${by + 3.2}" width="${bw * Math.min(1, t.progress_pct / 100)}" height="4" fill="#000000"/>`);
             barCoords[t.seq] = [bx1, bx1 + bw, cy, by, by + bh];
+            const raw = project.tasks[t.seq-1];
+            const track = (start,end,y,color,label) => {
+              if (!start) return;
+              const a = Math.max(0,sc.calendar.offset(start)), b = sc.calendar.offset(end || start)+1;
+              if (b<=a) return;
+              out.push(`<rect data-track="${label}" x="${xAt(a)}" y="${y}" width="${(b-a)*pxDay}" height="3" fill="${color}"><title>${label}</title></rect>`);
+            };
+            track(raw.baseline?.start,raw.baseline?.end,ry+2,'#64748b','基线');
+            track(raw.actual_start,raw.actual_end || project.meta.status_date,ry+19,'#008660','实际');
           }
           out.push(`</g>`);
         });
@@ -1881,7 +2019,7 @@
         );
       } else {
         const legW = 138, lx = frameX + 10, nx = frameX + legW + 12;
-        const sw = 290, sx0 = frameX + frameW - sw, hasStamp = sx0 > nx + 620;
+        const sw = 290, sx0 = frameX + frameW - sw, hasStamp = !printing && sx0 > nx + 620;
         const availPx = (hasStamp ? sx0 : (frameX + frameW)) - (nx + 42);
         const maxC = Math.max(24, Math.floor(availPx / 10.6) - 6);
         const rawCrit = sc.critLeaves.map(t => t.name).join('→');
@@ -2517,6 +2655,7 @@
       const allValidStarts = parsedDates.map(d => d[0]).filter(Boolean).sort();
       const projStart = leafValidStarts[0] || allValidStarts[0] || '';
       if (projStart) project.meta.start_date = projStart;
+      resetStamp();
       if (bannerTitle || titleHint) project.meta.project_name = bannerTitle || titleHint;
 
       const anyExplicitPredCol = rawPreds.some(rp => String(rp || '').trim());
@@ -2564,6 +2703,7 @@
         }));
         raw.push({ seq, name: nm, level: Math.max(1, lvl), duration: ms ? 0 : Math.max(1, days), milestone: ms, pls });
       }
+      resetStamp();
       project.meta.project_name = title;
       if (sRaw) project.meta.start_date = sRaw;
       project.tasks = raw.map(r => ({
@@ -2584,6 +2724,87 @@
     /* =====================================================================
        6. UI BINDING, FAST SPREADSHEET GRID & DOWNLOADS
        ===================================================================== */
+    const draftKey = 'oz-v1:' + location.pathname;
+    const past = [], future = [];
+    let snapshot, editing;
+    document.addEventListener('focusout', () => { editing = null; });
+
+    function checkpoint() {
+      const next = JSON.stringify(project);
+      if (next === snapshot) return;
+      const field = document.activeElement?.matches('input') ? document.activeElement : null;
+      if (snapshot && (!field || editing !== field)) {
+        past.push(snapshot);
+        if (past.length > 100) past.shift();
+      }
+      editing = field;
+      snapshot = next;
+      future.length = 0;
+      saveDraft();
+    }
+
+    function saveDraft() {
+      $('undo').disabled = !past.length;
+      $('redo').disabled = !future.length;
+      try {
+        localStorage.setItem(draftKey, snapshot);
+        $('saveState').textContent = '已保存在本机';
+      } catch {
+        $('saveState').textContent = '自动保存失败，请保存 JSON';
+      }
+    }
+
+    function restore(from, to) {
+      if (!from.length) return;
+      to.push(snapshot);
+      snapshot = from.pop();
+      editing = null;
+      project = JSON.parse(snapshot);
+      spotlightSeq = 0;
+      syncMetaInputs();
+      rebuildAll();
+      saveDraft();
+    }
+    $('undo').onclick = () => restore(past, future);
+    $('redo').onclick = () => restore(future, past);
+    document.addEventListener('keydown', e => {
+      if (!(e.ctrlKey || e.metaKey) || document.querySelector('dialog[open]') || e.isComposing) return;
+      const key = e.key.toLowerCase();
+      if (!['y','z'].includes(key)) return;
+      e.preventDefault();
+      $(key === 'y' || e.shiftKey ? 'redo' : 'undo').click();
+    });
+
+    // Bind references to task objects before changing row numbers or WBS.
+    function editRows(change) {
+      const rows = project.tasks;
+      const wbs = Object.fromEntries(sched.tasks.map(t => [t.wbs, t.seq]));
+      const refs = new Map();
+      for (const task of rows) {
+        const {links, warns} = parsePredLinks(task.predecessors, rows.length, wbs, task.seq);
+        if (warns.length) return toast('请先修正第 ' + task.seq + ' 行前置关系');
+        refs.set(task, links.map(l => [rows[l.target_seq-1], l.code.replace(/^\d+/, '')]));
+      }
+      change(rows);
+      const numbers = new Map(rows.map((task,i) => [task,i+1]));
+      let removed = 0;
+      for (const task of rows) {
+        if (!refs.has(task)) continue;
+        task.predecessors = refs.get(task).flatMap(([target, suffix]) => {
+          if (numbers.has(target)) return [numbers.get(target) + suffix];
+          removed++;
+          return [];
+        }).join(',');
+      }
+      spotlightSeq = 0;
+      rebuildAll();
+      if (removed) toast('已解除 ' + removed + ' 条前置关系，可撤销');
+    }
+
+    function spliceTask(index, task) {
+      editRows(rows => task ? rows.splice(index, 0, task) : rows.splice(index, 1));
+    }
+
     function syncMetaInputs() {
       $('inProjName').value = project.meta.project_name || '';
       $('inStartDate').value = project.meta.start_date || '2027-03-01';
@@ -2597,6 +2818,7 @@
 
     function refreshVisualsOnly() {
       sched = computeSchedule(project);
+      checkpoint();
       adm = buildAdmNetwork(sched);
 
       $('kpiTotalDays').textContent = `${sched.horizon} 日历天`;
@@ -2623,6 +2845,7 @@
 
       lastSvgString = renderSvg(sched, adm);
       $('svgViewport').innerHTML = lastSvgString;
+      installHandles();
 
       // Update computed read-only cells in existing rows without stealing input focus!
       const rows = $('gridTbody').querySelectorAll('tr');
@@ -2670,8 +2893,9 @@
         tdWbs.innerHTML = `<div style="display:flex;align-items:center;gap:3px;"><span class="c-wbs" style="min-width:26px;font-weight:700;">${escHtml(ct.wbs)}</span>` +
           `<button type="button" class="btn btn-sm btn-outdent" title="升级 (Alt+←)">◀</button>` +
           `<button type="button" class="btn btn-sm btn-indent" title="降级缩进为子项 (Alt+→)">▶</button></div>`;
-        tdWbs.querySelector('.btn-outdent').addEventListener('click', () => { raw.level = Math.max(1, (raw.level || 1) - 1); rebuildAll(); });
-        tdWbs.querySelector('.btn-indent').addEventListener('click', () => { raw.level = Math.min(6, (raw.level || 1) + 1); rebuildAll(); });
+        const indent = delta => editRows(() => { raw.level = Math.max(1, Math.min(6, raw.level + delta)); });
+        tdWbs.querySelector('.btn-outdent').onclick = () => indent(-1);
+        tdWbs.querySelector('.btn-indent').onclick = () => indent(1);
         tr.appendChild(tdWbs);
 
         // Name
@@ -2754,6 +2978,7 @@
         // Shifts
         const tdSh = document.createElement('td');
         const selSh = document.createElement('select');
+        selSh.dataset.col = 'shifts';
         selSh.className = 'cell-input';
         selSh.innerHTML = `<option value="1">单班</option><option value="2">两班</option>`;
         selSh.value = String(raw.shifts || 1);
@@ -2787,16 +3012,14 @@
           `<button type="button" class="btn btn-sm b-ins" title="在下方插入一行">+</button>` +
           `<button type="button" class="btn btn-sm b-del" title="删除本行">✕</button></div>`;
         tdAct.querySelector('.b-ins').addEventListener('click', () => {
-          project.tasks.splice(idx + 1, 0, {
+          spliceTask(idx + 1, {
             seq: idx + 2, wbs: '', level: raw.level, name: '新施工工序', quantity: '',
             duration: 5, predecessors: `${ct.seq}`, workers_per_shift: 12, shifts: 1, equipment: '', progress_pct: 0, milestone: false, note: ''
           });
-          rebuildAll();
         });
         tdAct.querySelector('.b-del').addEventListener('click', () => {
           if (project.tasks.length <= 1) return;
-          project.tasks.splice(idx, 1);
-          rebuildAll();
+          spliceTask(idx);
         });
         tr.appendChild(tdAct);
 
@@ -2809,12 +3032,10 @@
             nextTr?.querySelector(`[data-col="${col}"]`)?.focus();
           } else if (e.altKey && e.key === 'ArrowRight') {
             e.preventDefault();
-            raw.level = Math.min(6, (raw.level || 1) + 1);
-            rebuildAll();
+            indent(1);
           } else if (e.altKey && e.key === 'ArrowLeft') {
             e.preventDefault();
-            raw.level = Math.max(1, (raw.level || 1) - 1);
-            rebuildAll();
+            indent(-1);
           }
         });
 
@@ -2834,6 +3055,251 @@
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
     }
+
+    const viewport = $('svgViewport');
+    let geometry, zoom = 1, linking = false, drag;
+    function scaleChart(value) {
+      zoom = Math.min(4, Math.max(.25, value));
+      const svg = viewport.firstElementChild;
+      svg.style.width = svg.viewBox.baseVal.width * zoom + 'px';
+      svg.style.height = svg.viewBox.baseVal.height * zoom + 'px';
+      $('zoomReset').textContent = zoom * 100 + '%';
+    }
+    $('zoomOut').onclick = () => scaleChart(zoom - .25);
+    $('zoomIn').onclick = () => scaleChart(zoom + .25);
+    $('zoomReset').onclick = () => scaleChart(1);
+    $('linkMode').onclick = () => {
+      linking = !linking;
+      $('linkMode').setAttribute('aria-pressed', linking);
+      viewport.classList.toggle('linking', linking);
+    };
+
+    function installHandles() {
+      scaleChart(zoom);
+      $('linkMode').disabled = $('relType').disabled = !geometry;
+      if (!geometry) return;
+      const {top, rowH, pxDay, chartX0} = geometry;
+      const handles = [];
+      sched.tasks.forEach((t,i) => {
+        if (t.is_summary) return;
+        const x = chartX0 + t.es * pxDay, y = top + i * rowH + rowH/2 - 9;
+        const width = Math.max(4, (t.ef-t.es) * pxDay);
+        const handle = (mode, start, w, label) => {
+          handles.push(`<rect data-mode="${mode}" data-row="${i}" x="${start}" y="${y}" width="${w}" height="18" fill="transparent"><title>${label} · ${escHtml(t.name)}</title></rect>`);
+        };
+        handle('move', t.milestone ? x-6 : x, t.milestone ? 12 : width, '移动开工日期');
+        if (!t.milestone) {
+          handle('left', x-5, 6, '调整开始');
+          handle('right', x+width-1, 6, '调整完成');
+        }
+      });
+      viewport.firstElementChild.insertAdjacentHTML('beforeend', handles.join(''));
+    }
+
+    function connect(source, target) {
+      if (!target || target.is_summary || target.seq === source.seq) return toast('请选择另一道非汇总工序');
+      if (sched.spotlight[source.seq].upstream.includes(target.seq)) return toast('该连接会形成循环，已取消');
+      const rel = $('relType').value;
+      if (target.leaf_links.some(l => l.target_seq === source.seq && l.rel === rel)) return toast('该关系已存在');
+      const raw = project.tasks[target.seq-1];
+      raw.predecessors = [raw.predecessors, source.seq + rel].filter(Boolean).join(',');
+      rebuildAll();
+    }
+
+    viewport.onpointerdown = e => {
+      const el = e.target;
+      if (!el.dataset.mode || e.button || drag) return;
+      e.preventDefault();
+      const svg = viewport.firstElementChild;
+      const guide = document.createElementNS(svg.namespaceURI, linking ? 'line' : 'rect');
+      guide.setAttribute('stroke', '#00877a');
+      guide.setAttribute('stroke-width', 2);
+      guide.setAttribute('fill', '#00877a33');
+      guide.setAttribute('pointer-events', 'none');
+      svg.append(guide);
+      viewport.setPointerCapture(e.pointerId);
+      drag = {id:e.pointerId, x:e.clientX, y:e.clientY, t:sched.tasks[+el.dataset.row],
+        mode:linking ? 'link' : el.dataset.mode, guide, svg};
+    };
+
+    function preview(e) {
+      const {guide,svg,t,mode,x} = drag;
+      const {chartX0,top,rowH,pxDay} = geometry;
+      const box = svg.getBoundingClientRect();
+      const yy = (e.clientY-box.top)/zoom;
+      const cy = top + (t.seq-.5)*rowH;
+      const delta = Math.round((e.clientX-x)/zoom/pxDay);
+      const start = mode === 'right' ? t.es : Math.max(0, Math.min(t.es+delta, mode === 'left' ? t.ef-1 : Infinity));
+      let duration = t.duration;
+      if (mode==='left' || mode==='right') {
+        duration=0;
+        const end = t.ef+(mode==='right'?delta:0);
+        for (let d=start;d<end;d++) if (sched.calendar.active(t.seq,d)) duration++;
+        duration=Math.max(1,duration);
+      }
+      const target = sched.tasks[Math.floor((yy-top)/rowH)];
+      const attrs = mode === 'link'
+        ? {x1:chartX0+($('relType').value[0]==='F'?t.ef:t.es)*pxDay,y1:cy,x2:(e.clientX-box.left)/zoom,y2:yy}
+        : {x:chartX0+start*pxDay,y:cy-7,width:Math.max(4,duration*pxDay),height:14};
+      for (const [k,v] of Object.entries(attrs)) guide.setAttribute(k,v);
+      $('feedback').textContent = mode === 'link' ? t.name + ' → ' + (target?.name || '')
+        : fmtDateUTC(sched.baseMs+start*MS_DAY) + ' · ' + duration + ' 天';
+      return {target,start,duration};
+    }
+    viewport.onpointermove = e => {
+      if (drag?.id === e.pointerId) preview(e);
+    };
+    function cancelDrag() {
+      if (!drag) return;
+      drag.guide.remove();
+      $('feedback').textContent = '';
+      drag = null;
+    }
+    viewport.onlostpointercapture = cancelDrag;
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') cancelDrag(); });
+    viewport.onpointerup = e => {
+      if (drag?.id !== e.pointerId) return;
+      const {t,mode,x,y,svg} = drag;
+      const {target,start,duration} = preview(e);
+      cancelDrag();
+      if (!svg.isConnected) return;
+      if (mode === 'link') return connect(t,target);
+      if (Math.hypot(e.clientX-x,e.clientY-y)<3) {
+        spotlightSeq = spotlightSeq === t.seq ? 0 : t.seq;
+        return refreshVisualsOnly();
+      }
+      if (start === t.es && duration === t.duration) return;
+      const raw = project.tasks[t.seq-1];
+      const original = {...raw};
+      if (mode !== 'right') raw.fixed_start = start ? fmtDateUTC(sched.baseMs+start*MS_DAY) : '';
+      raw.duration = duration;
+      if (computeSchedule(project).tasks[t.seq-1].es !== start) {
+        project.tasks[t.seq-1] = original;
+        toast('受前置关系限制，已取消调整');
+      }
+      rebuildAll();
+    };
+
+    $('gridTbody').addEventListener('paste', e => {
+      const text = e.clipboardData.getData('text/plain').replace(/\r/g,'').replace(/\n+$/,'');
+      if (!e.target.dataset.col || !/[\t\n]/.test(text)) return;
+      e.preventDefault();
+      const row = e.target.closest('tr').sectionRowIndex;
+      const columns = ['name','quantity','duration','predecessors','workers_per_shift','shifts','progress_pct','note'];
+      const first = ['name','qty','dur','pred','workers','shifts','pct','note'].indexOf(e.target.dataset.col);
+      const data = text.split('\n').map(line => line.split('\t'));
+      if (row+data.length>project.tasks.length || data.some(r => first+r.length>columns.length))
+        return toast('粘贴范围超出表格，请先增加工序');
+      const tasks = project.tasks.map(t=>({...t}));
+      const limits = {duration:[0,3000],workers_per_shift:[0,2000],shifts:[1,2],progress_pct:[0,100]};
+      for (const [i,cells] of data.entries()) {
+        const task = tasks[row+i];
+        for (const [j,value] of cells.entries()) {
+          const key = columns[first+j];
+          if (key === 'duration' && sched.tasks[row+i].is_summary) continue;
+          if (limits[key]) {
+            const [min,max] = limits[key];
+            const n = Number(value);
+            if (!value.trim() || !Number.isInteger(n) || n<min || n>max)
+              return toast('第 '+(row+i+1)+' 行数值无效，未粘贴');
+            task[key] = n;
+            if (key === 'duration') task.milestone = n === 0;
+          } else task[key] = value.trim();
+        }
+      }
+      editing = null;
+      project.tasks = tasks;
+      rebuildAll();
+    });
+
+    const pick = $('taskPick');
+    function estimateDays() {
+      const days = Math.ceil(Number($('volume').value)*100 /
+        (Number($('units').value)*Number($('rate').value)*Number($('eff').value)));
+      const valid = days>0 && days<=3000;
+      $('estimateOut').textContent = valid ? days+' 个作业日' : '';
+      return valid ? days : 0;
+    }
+    $('controlForm').oninput = estimateDays;
+    pick.onchange = () => {
+      const t = project.tasks[pick.value];
+      $('ctrlError').textContent = '';
+      $('taskWeek').value = t.week || '';
+      $('realStart').value = t.actual_start || '';
+      $('realEnd').value = t.actual_end || '';
+      $('donePct').value = t.progress_pct || 0;
+      $('volume').value = t.output?.volume ?? (parseFloat(String(t.quantity).replaceAll(',','')) || '');
+      $('units').value = t.output?.units ?? 1;
+      $('rate').value = t.output?.rate ?? '';
+      $('eff').value = t.output?.eff ?? 100;
+      $('estimate').checked = false;
+      $('estimate').disabled = !!t.milestone;
+      estimateDays();
+    };
+    function comparison() {
+      const {offset} = sched.calendar;
+      $('comparison').replaceChildren();
+      for (const t of sched.tasks) {
+        if (t.is_summary) continue;
+        const raw = project.tasks[t.seq-1];
+        const end = raw.baseline?.end;
+        const delta = offset(raw.actual_end || t.end_date)-offset(end);
+        const label = delta===0 ? '按期' : (delta>0?'滞后':'提前')+Math.abs(delta)+'天';
+        const row = $('comparison').insertRow();
+        for (const value of [t.name,end,t.end_date,raw.actual_end,
+          end ? (raw.actual_end?'':'预计')+label : '',t.reg_workers*t.duration]) {
+          row.insertCell().textContent = value ?? '—';
+        }
+        row.onclick = () => { pick.value=t.seq-1; pick.onchange(); };
+      }
+      $('resourceSummary').textContent = '计划用工 '+sched.dailyReg.reduce((a,b)=>a+b,0)+' 人班 · 单班峰值 '+
+        sched.peakSingle+' 人 · '+sched.peakDate+' · '+(sched.overload.length?'超限 '+sched.overload.length+' 天':'未超限');
+    }
+    $('controlOpen').onclick = () => {
+      $('week').value = project.meta.week || '7';
+      $('capacity').value = project.meta.capacity || '';
+      $('breaks').value = (project.meta.exceptions || []).map(r=>(r.work?'+':'')+r.start+(r.end===r.start?'':'~'+r.end)).join('\n');
+      pick.replaceChildren();
+      for (const t of sched.tasks) if (!t.is_summary) pick.add(new Option(t.seq+' '+t.name,t.seq-1));
+      if (!pick.length) return toast('请先新增工序');
+      pick.onchange();
+      comparison();
+      $('control').showModal();
+    };
+    $('ctrlClose').onclick = () => $('control').close();
+    $('baseSave').onclick = () => {
+      if (project.tasks.some(t=>t.baseline) && !confirm('覆盖已保存的计划基线？')) return;
+      for (const t of sched.tasks) project.tasks[t.seq-1].baseline = {start:t.start_date,end:t.end_date};
+      refreshVisualsOnly();
+      comparison();
+    };
+    $('controlForm').onsubmit = e => {
+      e.preventDefault();
+      const error = msg => { $('ctrlError').textContent = msg; };
+      const exceptions = [];
+      for (const line of $('breaks').value.split(/[\s,，]+/).filter(Boolean)) {
+        const m = line.match(/^(\+?)(\d{4}-\d\d-\d\d)(?:~(\d{4}-\d\d-\d\d))?$/);
+        if (!m) return error('日期格式错误 '+line);
+        const start=m[2], end=m[3]||start;
+        if ([start,end].some(d=>fmtDateUTC(parseDateUTC(d))!==d) || end<start || parseDateUTC(end)-parseDateUTC(start)>3660*MS_DAY)
+          return error('无效日期区间 '+line);
+        exceptions.push({start,end,work:!!m[1]});
+      }
+      const actual_start=$('realStart').value, actual_end=$('realEnd').value;
+      if (actual_end && (!actual_start || actual_start>actual_end)) return error('请核对实际起止日期');
+      const estimate=$('estimate').checked, days=estimateDays();
+      if (estimate && !days) return error('请核对工效，工期须为 1 至 3000 天');
+      const t=project.tasks[pick.value];
+      Object.assign(project.meta,{week:$('week').value,capacity:Number($('capacity').value),exceptions});
+      Object.assign(t,{week:$('taskWeek').value,actual_start,actual_end,progress_pct:actual_end?100:Number($('donePct').value)});
+      if (estimate) {
+        t.output=Object.fromEntries(['volume','units','rate','eff'].map(id=>[id,Number($(id).value)]));
+        t.duration=days;
+        t.quantity=String(t.output.volume)+String(t.quantity||'').replace(/^[\d,.\s]+/,'');
+      }
+      $('control').close();
+      rebuildAll();
+    };
 
     // Event bindings
     for (const [id, key] of [
@@ -3133,6 +3599,7 @@
       const leafStarts = extracted.filter((_, i) => !isSum[i]).map(x => x.start_date).filter(Boolean).sort();
       const projStart = leafStarts[0] || extracted.map(x => x.start_date).filter(Boolean).sort()[0] || '2027-03-01';
 
+      resetStamp();
       project.meta.project_name = fileStem || 'MS Project (.mpp) 进度计划';
       project.meta.start_date = projStart;
       project.tasks = extracted.map((it, i) => {
@@ -3170,7 +3637,10 @@
           importMsProjectXmlText(await file.text(), stem);
         } else if (ext === 'json') {
           const d = JSON.parse(await file.text());
-          project = { meta: { ...project.meta, ...(d.meta || d) }, tasks: d.tasks || [] };
+          if (!Array.isArray(d.tasks) || !d.tasks.length) throw new Error('项目缺少工序');
+          const {tasks, ...meta} = d;
+          project = {meta:d.meta || meta, tasks};
+          spotlightSeq = 0;
           syncMetaInputs();
           rebuildAll();
           toast(`✅ 已加载 JSON 项目：${project.meta.project_name}`);
@@ -3236,7 +3706,79 @@
       img.src = url;
     });
 
-    $('btnPrintPdf').addEventListener('click', () => window.print());
+    const fields = [...$('sheetFields').querySelectorAll('input,select')];
+    const sizes = {A0:[1189,841], A1:[841,594], A2:[594,420], A3:[420,297], A4:[297,210]};
+    function resetStamp() {
+      for (const f of fields) delete project.meta[f.id];
+      spotlightSeq = 0;
+    }
+    function loadSheet() {
+      const defaults = {paper:'A3',orientation:'landscape',split:'auto',sheetDate:fmtDateUTC(Date.now())};
+      for (const f of fields) {
+        f.value = project.meta[f.id] ?? defaults[f.id] ?? '';
+        if (f.tagName === 'SELECT' && !f.value) f.value = defaults[f.id];
+      }
+      $('split').disabled = viewMode !== 'gantt';
+    }
+    function drawSheets(container) {
+      const {paper, orientation, split, drawing_no, sheetDate, author, checker, reviewer, approver} =
+        Object.fromEntries(fields.map(f => [f.id,f.value]));
+      let [w,h] = sizes[paper];
+      if (orientation === 'portrait') [w,h] = [h,w];
+      $('paperStyle').textContent = '@page {size:'+w+'mm '+h+'mm;margin:8mm}';
+      w -= 17;
+      h -= 17;
+      const {width:W,height:H} = viewport.firstElementChild.viewBox.baseVal;
+      const room = W*h/w - 58;
+      const paginate = viewMode === 'gantt' && split === 'auto' && H > room;
+      const per = paginate ? Math.max(1,Math.floor((room-geometry.top-20)/geometry.rowH)) : 1;
+      const count = paginate ? Math.ceil(sched.tasks.length/per) : 1;
+      $('pageCount').textContent = paper+' · 共 '+count+' 页';
+      const printSvg = renderSvg(sched, adm, true);
+      const drawing = printSvg.slice(printSvg.indexOf('>')+1,printSvg.lastIndexOf('</svg>'));
+      const pages = [];
+      for (let i=0;i<count;i++) {
+        const id = container.id+'Drawing'+i;
+        const slice = (y,from,height) => `<svg y="${y}" width="${W}" height="${height}" viewBox="0 ${from} ${W} ${height}" overflow="hidden"><use href="#${id}"/></svg>`;
+        let chart = slice(0,0,H);
+        if (paginate) {
+          const {top,rowH} = geometry;
+          const rows = Math.min(per,sched.tasks.length-i*per);
+          chart = slice(0,0,top)+slice(top,top+i*per*rowH,rows*rowH)
+            +`<path d="M18 ${top}H${W-18} M18 ${top+rows*rowH}H${W-18}" stroke="black"/>`;
+        }
+        const height = paginate ? room+58 : Math.max(H+58,room+58);
+        const stamp = ['图号 '+drawing_no,'日期 '+sheetDate,'编制 '+author,'复核 '+checker,'审核 '+reviewer,'批准 '+approver,(i+1)+' / '+count];
+        const col = (W-36)/stamp.length;
+        const cells = stamp.map((s,j) => `<svg x="${18+j*col}" y="${height-50}" width="${col}" height="32" overflow="hidden">
+          <rect width="100%" height="32" stroke="black" fill="white"/>
+          <text x="50%" y="21" text-anchor="middle" font-size="12" ${s.length*12>col-10?'textLength="'+(col-10)+'" lengthAdjust="spacingAndGlyphs"':''}>${escHtml(s)}</text></svg>`).join('');
+        pages.push(`<svg class="sheet" xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${W} ${height}" font-family="SimSun,Noto Serif CJK SC,serif">
+          <defs><g id="${id}">${drawing.replaceAll('id="arr','id="'+id+'arr').replaceAll('url(#arr','url(#'+id+'arr')}</g></defs>
+          ${chart}${cells}</svg>`);
+      }
+      container.innerHTML = pages.join('');
+    }
+    $('btnPrintPdf').onclick = () => {
+      loadSheet();
+      drawSheets($('preview'));
+      $('sheetDialog').showModal();
+    };
+    $('sheetFields').oninput = () => drawSheets($('preview'));
+    $('closeSheet').onclick = () => $('sheetDialog').close();
+    $('sheetDialog').onclose = () => $('preview').replaceChildren();
+    $('saveSheet').onclick = () => {
+      for (const f of fields) project.meta[f.id] = f.value;
+      syncMetaInputs();
+      refreshVisualsOnly();
+      $('sheetDialog').close();
+    };
+    $('printSheet').onclick = () => { $('saveSheet').click(); window.print(); };
+    window.addEventListener('beforeprint', () => {
+      if (!$('sheetDialog').open) loadSheet();
+      drawSheets($('printPages'));
+    });
+    window.addEventListener('afterprint', () => $('printPages').replaceChildren());
 
     $('btnExportPlanMd').addEventListener('click', () => {
       $('txtPlanMd').value = buildPlanChapter3Md(sched);
@@ -3294,6 +3836,13 @@
       }
     });
 
+    try {
+      const draft = JSON.parse(localStorage.getItem(draftKey));
+      if (draft?.tasks?.length && draft.meta) {
+        project = draft;
+        toast('已恢复本机草稿');
+      }
+    } catch { $('saveState').textContent = '本机草稿不可用'; }
     syncMetaInputs();
     rebuildAll();
   })();
