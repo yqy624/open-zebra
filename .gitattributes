@@ -1,2 +1,2 @@
-web/*.html linguist-vendored
-examples/** linguist-generated
+web/** linguist-vendored=true
+examples/** linguist-generated=true
