@@ -18,6 +18,10 @@
 
 ---
 
+## 跨设备 MCP 接入
+
+桌面本地调用、QuickAgent 和手机端 Streamable HTTP 的配置见 [接入说明](mcp/README.md)。
+
 ## 🎯 核心架构与四大工程杀手锏
 
 1. **100% 纯血 Rust 单文件二进制引擎（零运行时依赖）**：
@@ -99,6 +103,8 @@ cargo clippy --all-targets -- -D warnings
 
 ---
 
-## 📜 开源协议
+## 📜 开源协议与商业定制服务
 
-本项目采用 **`AGPL-3.0-only`**（GNU Affero General Public License v3.0）开源协议（详见 [LICENSE](./LICENSE)）。工程师个人、施工项目部与开源社区可完全免费离线使用与二次开发；如需闭源商业软件集成或企业私有化商业授权，请通过 [GitHub Issues](https://github.com/yqy624/open-zebra/issues) 联系。
+本项目采用 **`AGPL-3.0-only`**（GNU Affero General Public License v3.0）开源协议（详见 [LICENSE](./LICENSE)）。工程师个人、施工项目部与开源社区可完全免费离线使用与二次开发。
+
+如需 **闭源商业软件内嵌授权（双许可商业授权）**、**复杂大型工程双代号时标网络图与 AutoCAD 附图定制编排**、或 **企业私有化 AI 施工方案 / Agent 自动化工具定制开发**，欢迎通过 [GitHub Issues](https://github.com/yqy624/open-zebra/issues) 或发送邮件至 **`861909924@qq.com`** 联系。

@@ -99,6 +99,8 @@ You can inspect OpenZebra's MCP tool schemas (`zebra_generate_from_template`, `z
 
 ---
 
-## 📄 License
+## 📄 License & Commercial / Custom Engineering Support
 
-Licensed under **`AGPL-3.0-only`** (see [LICENSE](./LICENSE)). Free for engineers, construction teams, researchers, and open-source use. For closed-source commercial embedding or enterprise licensing, please open an issue on [GitHub Issues](https://github.com/yqy624/open-zebra/issues).
+Licensed under **`AGPL-3.0-only`** (see [LICENSE](./LICENSE)). Free for engineers, construction teams, researchers, and open-source use.
+
+For **closed-source commercial embedding (dual-licensing)**, **private enterprise deployment**, or **custom construction schedule / CAD drawing / AI Agent workflow customization**, feel free to open an issue on [GitHub Issues](https://github.com/yqy624/open-zebra/issues) or contact **`861909924@qq.com`**.
