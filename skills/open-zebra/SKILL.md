@@ -1,34 +1,34 @@
 ---
 name: open-zebra
-description: 开源斑马级施工进度计划与网络图引擎（OpenZebra）。当用户或施工方案编制任务需要排施工工期、把 Excel/MS Project 转为横道图或双代号时标网络图（带波形线自由时差、虚工作、双红线关键线路）、绘制同轴劳动力动态分布曲线、导出原生 AutoCAD .dxf 施工附图、或输出施工方案第3章《表3.1-1 施工计划工期表》与 resource_bus.json 时调用。
+description: 开源斑马级施工进度计划与网络图纯 Rust 引擎（OpenZebra）。当用户或施工方案编制任务需要排施工工期、把 MS Project (.mpp/.xml) 或 Excel (.xlsx) 转为 1:1 审定版横道图或国标 JGJ/T 121 红黑双代号时标网络图（带波形线自由时差、虚工作、红线关键线路）、绘制同轴劳动力动态分布曲线、导出原生 AutoCAD .dxf 施工附图、或输出施工方案第3章《表3.1-1 施工计划工期表》与 resource_bus.json 时调用。
 ---
 
-# OpenZebra · 工程进度计划与双代号时标网络图技能
+# OpenZebra · 工程进度计划与双代号时标网络图技能（100% 纯 Rust 单文件引擎）
 
-## 核心能力（零第三方依赖确定性引擎）
+## 核心能力（零运行时依赖确定性引擎）
 
-1. **一表三图同轴输出**：同一时间标尺同步生成 **国标分部分项横道图 + 双代号时标网络图（`①→②` 拓扑节点、水平波形线自由时差 `FF`、虚箭线虚工作、双红线关键线路） + 下部同轴《劳动力动态分布曲线图》**。
-2. **Project `.mpp` 源文件与 Excel 公式表直吞**：零第三方依赖原生直读 **MS Project 二进制 `.mpp`** / `.xml`、工程 Excel `.xlsx` / `.xls` / `.csv`（直接解析 `=F4+1`、`=E3+3` 单元格公式）及进度表 `.pdf`；若原表未填前置关系，自动推导补齐 `FS` 与 `SS+Lag` 逻辑链。
-3. **全格式工程交付导出**：一次调用同时生成 `300DPI 高清 PNG`（直插 Word 施工方案）、无损 `SVG`、**原生分图层 AutoCAD `.dxf` 矢量图纸**、双向互通 `MS Project .xml`、多工作表 `Excel .xlsx`、以及锁死 7 列公共表头的施工方案第 3 章 **`表3.1-1 施工计划工期表`** 与 `resource_bus.json`（明确区分单班最高同时作业人数与白夜两班在册总人数）。
+1. **1:1 现场审定版一表三图同轴输出**：同一自然日历时间标尺同步生成 **9 列标准分部分项横道图 + 国标 `JGJ/T 121` 红黑双代号时标网络图（`①→②` 拓扑节点、水平波形线自由时差 `(FF)`、虚箭线虚工作、红线关键线路） + 下部同轴《劳动力动态分布曲线图》**。
+2. **Project `.mpp` 源文件与 Excel 公式表直吞**：纯 Rust 单文件二进制原生直读 **MS Project 二进制 `.mpp`** / `.xml`、工程 Excel `.xlsx` / `.xls` / `.csv`（自动跳过隐藏辅助列并解析 `=F4+1`、`=E3+3` 单元格公式）及进度表 `.pdf`；若原表未填前置关系，自动推导补齐 `FS` 与 `SS+Lag` 逻辑链。
+3. **全格式无浏览器原生工程交付导出**：一次调用通过内置 `resvg` 纯内存直接生成 `300DPI 高清 PNG`（免 Chrome/浏览器，直插 Word 施工方案）、无损 `SVG`、**原生分图层实心填充 AutoCAD `.dxf` 矢量图纸**、双向互通 `MS Project .xml`、多工作表 `Excel .xlsx`、以及锁死 7 列公共表头的施工方案第 3 章 **`表3.1-1 施工计划工期表`** 与 `resource_bus.json`（明确区分单班最高同时作业人数与白夜两班在册总人数）。
 
 ## 调用方式
 
 ### 方式 1：MCP 工具调用（若已挂载 `open-zebra` MCP）
 - `zebra_generate_from_template`：按工艺母板（`tunnel` 抽蓄/隧洞钻爆、`pit` 深基坑、`building` 房建高支模、`steel` 钢结构厂房、`road` 市政道路管网）+ 主控规模自动排期出全套图；
-- `zebra_import_and_convert`：把用户的 `.xlsx` / `.csv` / `.xml` 一键转为双图 + `.dxf` + 方案第 3 章表格；
+- `zebra_import_and_convert`：把用户的 `.mpp` / `.xlsx` / `.csv` / `.xml` / `.pdf` 一键转为双图 + `.dxf` + 方案第 3 章表格；
 - `zebra_build_custom_schedule`：按图纸提取的真实分部分项工序列表（支持 `level` 多级 WBS、`numeric_qty` + `productivity` 工效算工期、`1SS+5` 搭接速记）确定性排期出全套图。
 
-### 方式 2：CLI 命令行直调
+### 方式 2：CLI 命令行直调（原生 Rust 单文件 `open-zebra`）
 ```bash
-# 1. 按工艺母板排期并输出全套交付物（SVG + 300DPI PNG + AutoCAD .dxf + .xlsx + Project .xml + 表3.1-1.md）
+# 1. 按工艺母板排期并输出全套交付物（SVG + 原生 300DPI PNG + AutoCAD .dxf + .xlsx + Project .xml + 表3.1-1.md）
 open-zebra template --type tunnel --name "XX隧洞施工总进度计划" --length 850 --start 2027-03-01 --out-dir ./schedule_out
 
-# 2. 把任意 Excel 工期表或 Project XML 自动补链并转为双图与 CAD .dxf
-open-zebra import ./工期表.xlsx --out-dir ./schedule_out
+# 2. 把任意 MS Project .mpp/.xml 或 Excel 工期表自动补链并转为双图与 CAD .dxf
+open-zebra import ./施工总进度计划.mpp --out-dir ./schedule_out
 
 # 3. 从自定义 JSON 生成全套图纸
 open-zebra export ./project.json --out-dir ./schedule_out --view combo
 
-# 4. 导出可拷入 U 盘免安装双击使用的单文件离线工作台 HTML
+# 4. 从二进制内直接释放出可拷入 U 盘免安装双击使用的单文件离线工作台 HTML
 open-zebra bundle-html -o ./OpenZebra-进度计划工作台.html
 ```

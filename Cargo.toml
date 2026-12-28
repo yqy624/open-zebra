@@ -1,0 +1,48 @@
+[package]
+name = "open-zebra"
+version = "2.0.0"
+edition = "2021"
+rust-version = "1.80"
+description = "High-performance pure-Rust construction engineering schedule engine: MS Project (.mpp/.xml) & Excel (.xlsx) -> 1:1 WBS Gantt, JGJ/T 121 Dual-Code Time-Scaled Network Diagram, Labor Curve, AutoCAD DXF, Native 300-DPI PNG, and AI Agent MCP server."
+readme = "README.md"
+license = "AGPL-3.0-only"
+authors = ["yqy624"]
+repository = "https://github.com/yqy624/open-zebra"
+keywords = ["construction", "gantt", "cpm", "dxf", "mcp"]
+categories = ["command-line-utilities", "science", "visualization"]
+
+[lib]
+name = "open_zebra"
+path = "src/lib.rs"
+
+[[bin]]
+name = "open-zebra"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+chrono = "0.4"
+clap = { version = "4", features = ["derive"] }
+encoding_rs = "0.8"
+quick-xml = "0.38"
+regex = "1"
+resvg = { version = "0.45", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
+rusqlite = { version = "0.33", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+zip = { version = "2.6", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[profile.dev.package.resvg]
+opt-level = 3
+
+[profile.dev.package.tiny-skia]
+opt-level = 3
+

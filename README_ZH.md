@@ -1,34 +1,44 @@
-# 🦓 OpenZebra（开源斑马级工程进度计划引擎）
+# 🦓 OpenZebra（开源斑马级工程进度计划纯 Rust 引擎）
 
-[English](./README.md) | **简体中文**
+<p align="center">
+  <a href="./README.md">English</a> · <b>简体中文</b>
+</p>
 
-### 不装 3000 元/年的商业进度软件和 MS Project，免联网免登录：Excel 丢进去或一句话让 AI 直接排工期，一键生成「分部分项横道图 + 国标双代号时标网络图 + 劳动力动态曲线 + 原生 AutoCAD `.dxf` 图纸」
+<p align="center">
+  <img src="https://img.shields.io/badge/核心引擎-100%25%20Rust-b7410e?style=flat-square&logo=rust" alt="100% Rust">
+  <img src="https://img.shields.io/badge/运行时依赖-零依赖%20(免Python%20%2F%20免Java%20%2F%20免浏览器)-0f766e?style=flat-square" alt="零运行时依赖">
+  <img src="https://img.shields.io/badge/直读格式-.mpp%20%7C%20.xlsx%20%7C%20.xml%20%7C%20.dxf%20%7C%20.svg%20%7C%20.png-1d4ed8?style=flat-square" alt="直读格式">
+  <img src="https://img.shields.io/badge/AI%20生态-原生%20MCP%20%26%20Skill-7c3aed?style=flat-square" alt="MCP">
+  <img src="https://img.shields.io/badge/开源协议-AGPL--3.0--only-111827?style=flat-square" alt="AGPL-3.0">
+</p>
 
-**100% 本地离线运行 · Python/JS 零第三方依赖 · 单 HTML 拷入 U 盘会议室双击投屏 · 原生支持 MCP 与 AI 施工方案直通闭合**
+### 不装 3000 元/年的商业进度软件和 MS Project，电脑免装 Python / Java / Chrome：单文件原生二进制毫秒级直读 `.mpp` 与 Excel 公式表，1:1 输出施工现场审定版「9 列标准横道图 + 国标 `JGJ/T 121` 红黑双代号时标网络图 + 劳动力动态曲线 + 原生 AutoCAD `.dxf` 图纸」
 
-![OpenZebra 三图同轴工程出图实测](./docs/showcase_combo.png)
+![OpenZebra 1:1 现场审定标准同轴工程出图](./docs/showcase_combo.png)
 
 ---
 
-## 🎯 解决施工现场与总工排工期的 4 大真痛点
+## 🎯 核心架构与四大工程杀手锏
 
-1. **MS Project `.mpp` 源文件与 Excel 公式表拖进去一键变“活计划”**：
-   无需安装 MS Project 或 200MB Java 运行时，**纯零依赖直接解析二进制 `.mpp` 源文件**（自动过滤已删槽位、还原多级 WBS、工程量与 `FS/SS/FF/SF+Lag` 搭接）以及带公式的 Excel 工期表（`=F4+1`、`=E3+3`）、`.xls`、`.csv`、进度表 `.pdf`！改前面任意一层天数，后面上百道工序自动顺延联动。
-2. **像 MS Project / Excel 一样直接在单元格敲 `1SS+5`**：
-   拒绝像 P6 那样点进繁琐详情弹窗填依赖——直接在表格前置列敲 `1`、`2SS+5`、`3FS-2`、`4FF+3`，按 `Enter` 自动跳下一行并毫秒级重绘双图；支持 `Alt + ←/→` 多级 WBS 大纲升降级自动包络汇总。
-3. **单线聚光灯（Path Spotlight）投屏汇报不眼花**：
-   除了默认双红线高亮**关键线路**，鼠标点击任意工序序号或图上箭线，立刻高亮它的**全部上游紧前链 + 全部下游影响链**，其余无关工序自动半透明暗化，开会投屏汇报清清楚楚。
-4. **真正能进正式《施工组织设计 / 危大专项方案》与 AutoCAD 的硬核交付物**：
-   - **原生分图层 AutoCAD `.dxf` 矢量图纸**（图层分明：国标图框层、时间标尺层、红色双线关键线路层、普通工序层、青色自由时差水平波形线层、虚工作虚箭线层、圆圈节点层、绿色劳动力曲线层——不装商业进度软件，直接用 AutoCAD / 中望 / 浩辰打开合图盖章！）；
-   - **300 DPI 高清 PNG / 无损 SVG / A3 横向 PDF**（自带国标会签图签栏，插进 Word 方案放大不糊）；
-   - **MS Project 标准 `.xml`（MSPDI）与多工作表 `.xlsx`** 双向无损导入导出；
-   - **施工方案第 3 章直通包**：一键输出锁死 7 列公共表头的《`表3.1-1 施工计划工期表`》+ `resource_bus.json`（严格区分“单班作业面最高同时人数”与“白夜两班制在册总人数”，杜绝方案评审穿帮）。
+1. **100% 纯血 Rust 单文件二进制引擎（零运行时依赖）**：
+   - 编译后仅为一个约 **8.6 MB** 的独立原生可执行文件 `open-zebra`（Windows 下为单文件 `open-zebra.exe`），内部直接静态集成了 OLE2 `.mpp` 二进制解析器、Excel 公式解析器、CPM/时标网络拓扑求解器、**`resvg + tiny-skia` 纯内存 300 DPI 高清 PNG 光栅化引擎**（彻底告别后台拉起无头 Chrome 浏览器！）、AutoCAD `.dxf` 矢量绘图器、MCP 服务以及内嵌单文件离线 HTML 工作台。
+   - 实测连续回放 28 份真实大型水电/房建工程 `.mpp` 与 `.xlsx` 进度表（不含光栅化）**平均每份全套计算与出图仅需 `45.5 ms`**。
+2. **直读微软 Project 二进制 `.mpp` 源文件与 Excel `<f>` 公式工期表**：
+   - 无需安装 MS Project 或笨重的 MPXJ Java 环境，纯 Rust 原生手撕 OLE2 复合文档扇区与 `TBkndTask / TBkndCons` 二进制流，自动剔除已删除废弃槽位、完整还原多级 WBS、工程量与 `FS/SS/FF/SF+Lag` 搭接；
+   - 智能读取总工手写 Excel 工期表：自动跳过隐藏草稿列（`<col hidden="1"/>`），直接从开始/完成单元格公式（`=F4+1`、`=E3+3`、`=F6+3`）反推真实紧前搭接逻辑链，改一处天数全盘自动顺延联动。
+3. **1:1 严苛还原国内审定版施工方案与投标蓝图版式**：
+   - **9 列全网格标准横道图**：严格按现场习惯排布 `标识号 | 大纲数字 | 任务名称 | 单位 | 工程量 | 工期 | 开始时间 | 完成时间 | 前置任务`，双层自然日历表头（`年/季/月/日`），正红 `#FF0000` 关键直角横道条、工程正蓝 `#0000FF` 非关键条、纯黑向下三角卡钳分部汇总梁（`┏━━━━┓`）及直角折线搭接箭头（`┐▼` / `┌►`）；
+   - **国标 `JGJ/T 121` 纯红黑双代号时标网络图**：纯白底 + 红黑 CAD 蓝图风，严格保证全部实工作与虚工作 `i < j` 拓扑编号、上下镜像双层日历标尺、左侧开工红基准竖线、黑色细正弦自由时差波形线（波峰上方括号标注 `(FF)`）及标准左下角 `图例 + 说明：(1)(2)(3)` 图签框；
+   - **原生分图层实心填充 AutoCAD `.dxf` 图纸**：红/蓝/黑横道采用 CAD `SOLID` 实心图元分图层输出，直接用 AutoCAD / 中望 / 浩辰打开合图盖章；
+   - **专项施工方案第 3 章直通包**：一键生成锁死 7 列公共表头的《`表3.1-1 施工计划工期表`》与 `resource_bus.json`（严格区分“单班作业面最高同时人数”与“白夜两班制在册总人数”）。
+4. **单文件离线 HTML5 交互工作台（U 盘双击即用）**：
+   - 运行 `open-zebra bundle-html -o OpenZebra.html` 即可从二进制中直接释放出零外部依赖的单文件网页工作台（浏览器端同样内置了 `.mpp`/`.xlsx` 直读与 `.dxf` 导出，支持单元格直接敲 `1SS+5` 与**单线聚光灯**投屏汇报高亮）。
 
-| 双代号时标网络图（`①→②` 拓扑节点 + 波形线自由时差 + 双红线关键主线） | 原生导出 AutoCAD `.dxf` 经 CAD 引擎直接打开实测 |
+| 国标 `JGJ/T 121` 纯红黑双代号时标网络图 | 原生导出 AutoCAD `.dxf` 经 CAD 引擎打开实测 |
 | --- | --- |
-| ![双代号时标网络图实测](./docs/showcase_network.png) | ![CAD DXF 矢量图实测](./docs/showcase_cad_dxf.png) |
+| ![双代号时标网络图](./docs/showcase_network.png) | ![CAD DXF 矢量图](./docs/showcase_cad_dxf.png) |
 
-![OpenZebra 交互式工作台实测](./docs/showcase_workbench.png)
+![OpenZebra 交互式工作台](./docs/showcase_workbench.png)
 
 ---
 
@@ -37,27 +47,32 @@
 把下面这句话复制粘贴给 **Claude Code、Cursor、Codex、Antigravity、QuickAgent、Windsurf 或 Trae**：
 
 ```text
-https://github.com/yqy624/open-zebra 帮我克隆下载并运行 ./install.sh，把 `open-zebra mcp` 配置为当前 AI 环境的 MCP 工具（或 CLI 技能）；配置完成后，请自动生成一份 600m 隧洞施工总进度计划（包含三图同轴高清 PNG、双代号时标网络图、AutoCAD .dxf 和施工方案表3.1-1）测试验证并告诉我怎么用。
+https://github.com/yqy624/open-zebra 帮我克隆下载并运行 ./install.sh 编译安装纯 Rust 原生单文件 `open-zebra`，把 `open-zebra mcp` 配置为当前 AI 环境的 MCP 工具；配置完成后，请自动生成一份 600m 隧洞施工总进度计划（包含 1:1 审定版横道图、国标红黑双代号时标网络图、原生 300DPI PNG、AutoCAD .dxf 和施工方案表3.1-1）测试验证并展示结果。
 ```
 
-### 命令行与离线单文件用法
+### 命令行快速上手
 
 ```bash
 git clone https://github.com/yqy624/open-zebra.git
 cd open-zebra
 ./install.sh
 
-# 1. 按五大工程工艺母板（tunnel 抽蓄隧洞 | pit 深基坑 | building 房建高支模 | steel 钢构厂房 | road 市政道路）一键排期出全套图
-open-zebra template --type tunnel --name "某抽水蓄能电站交通洞施工总进度计划" --length 600 --start 2027-03-01 --out-dir ./out
+# 1. 按五大工程工艺母板（tunnel 抽蓄隧洞 | pit 深基坑 | building 房建高支模 | steel 钢构厂房 | road 市政道路）一键出全套 12 个交付文件
+open-zebra template --type tunnel --name "某抽水蓄能电站进厂交通洞施工总进度计划" --length 600 --start 2027-03-01 --out-dir ./out
 
-# 2. 把任意工程 Excel (.xlsx/.xls/.csv)、MS Project (.xml) 或进度表 PDF 自动链逻辑并转为双图 + CAD .dxf + 方案表3.1-1
-open-zebra import ./我的工期表.xlsx --out-dir ./out
+# 2. 直接导入任意 MS Project (.mpp/.xml)、Excel (.xlsx/.xls/.csv) 或进度表 PDF -> 原生 300DPI PNG + SVG + AutoCAD .dxf + 表3.1-1
+open-zebra import ./施工总进度计划.mpp --out-dir ./out
 
-# 3. 导出独立单文件 HTML 工作台（零后端依赖，拷进 U 盘在任何没装软件的会议室电脑双击即用！）
+# 3. 从单文件二进制直接导出免安装离线 HTML 工作台（拷入 U 盘在任何会议室电脑双击即用）
 open-zebra bundle-html -o ./OpenZebra-斑马级双图进度工作台.html
 
-# 4. 运行自动化回归测试
-python3 tests/test_open_zebra.py
+# 4. 启动标准 MCP stdio 服务或本地 Studio HTTP 服务
+open-zebra mcp
+open-zebra serve --port 18945
+
+# 5. 运行 Rust 全量集成测试与 Clippy 零告警静态检查
+cargo test
+cargo clippy --all-targets -- -D warnings
 ```
 
 ---

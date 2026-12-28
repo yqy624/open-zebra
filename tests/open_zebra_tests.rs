@@ -1,0 +1,739 @@
+//! Comprehensive Rust End-to-End Integration Test Suite for OpenZebra.
+
+use std::collections::{HashMap, HashSet};
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use chrono::NaiveDate;
+use serde_json::{json, Value};
+use tempfile::tempdir;
+use zip::write::SimpleFileOptions;
+use zip::{CompressionMethod, ZipWriter};
+
+use open_zebra::adm::build_adm_network;
+use open_zebra::cpm::compute_schedule;
+use open_zebra::importers::{
+    export_msproject_xml, import_msproject_xml, import_schedule_file, read_xlsx_rows,
+    write_xlsx_schedule,
+};
+use open_zebra::mcp_server::export_all_deliverables;
+use open_zebra::models::{HolidayRange, ProjectMeta, ScheduleProject, ScheduleTask};
+use open_zebra::plan_bridge::generate_construction_plan_ch3_markdown;
+use open_zebra::render_svg::render_schedule_svg;
+use open_zebra::templates_lib::generate_from_engineering_template;
+
+#[test]
+fn test_cpm_wbs_ss_lag_and_holiday_calendar() {
+    let proj = ScheduleProject {
+        meta: ProjectMeta {
+            project_name: "测试抽蓄交通洞".into(),
+            start_date: "2027-02-04".into(),
+            contract_limit_days: 40,
+            holidays: vec![HolidayRange {
+                name: "春节停工".into(),
+                start_date: "2027-02-06".into(),
+                end_date: "2027-02-10".into(),
+                skip_work: true,
+            }],
+            ..ProjectMeta::default()
+        },
+        tasks: vec![
+            ScheduleTask {
+                seq: 1,
+                name: "一、洞口与掘进分部".into(),
+                level: 1,
+                duration: 0,
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 2,
+                name: "洞口测量与管棚".into(),
+                level: 2,
+                duration: 5,
+                workers_per_shift: 12,
+                shifts: 1,
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 3,
+                name: "主洞钻爆掘进".into(),
+                level: 2,
+                duration: 20,
+                numeric_qty: 60.0,
+                unit: "m".into(),
+                productivity: 3.0,
+                predecessors: "2".into(),
+                workers_per_shift: 24,
+                shifts: 2,
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 4,
+                name: "初期支护平行跟进".into(),
+                level: 2,
+                duration: 20,
+                predecessors: "3SS+4".into(),
+                workers_per_shift: 16,
+                shifts: 2,
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 5,
+                name: "二衬台车浇筑".into(),
+                level: 2,
+                duration: 12,
+                predecessors: "3SS+10, 4FF+4".into(),
+                workers_per_shift: 20,
+                shifts: 2,
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 6,
+                name: "贯通移交里程碑".into(),
+                level: 2,
+                duration: 0,
+                milestone: true,
+                predecessors: "5".into(),
+                ..ScheduleTask::default()
+            },
+        ],
+    };
+
+    let sc = compute_schedule(&proj);
+    let by_seq: HashMap<usize, _> = sc.tasks.iter().map(|t| (t.seq, t)).collect();
+
+    assert_eq!(by_seq[&2].start_date, "2027-02-04");
+    assert_eq!(by_seq[&2].end_date, "2027-02-13");
+    assert_eq!(by_seq[&3].es, 5);
+    assert_eq!(by_seq[&4].es, 9);
+    assert_eq!(by_seq[&4].ef, 29);
+    assert_eq!(by_seq[&5].es, 21);
+    assert_eq!(by_seq[&5].ef, 33);
+    assert!(by_seq[&1].is_summary);
+    assert_eq!(by_seq[&1].es, 0);
+    assert_eq!(by_seq[&1].ef, 33);
+    assert_eq!(sc.peak_single_shift_workers, 60);
+    assert_eq!(sc.peak_registered_workers, 120);
+    assert_eq!(sc.spotlight_graph[&4].upstream, vec![2, 3]);
+    assert_eq!(sc.spotlight_graph[&4].downstream, vec![5, 6]);
+}
+
+#[test]
+fn test_adm_dual_code_invariants_across_all_five_templates() {
+    for tid in ["tunnel", "pit", "building", "steel", "road"] {
+        let proj = generate_from_engineering_template(tid, "", "2027-03-01", 800.0, 0, false);
+        let sc = compute_schedule(&proj);
+        let net = build_adm_network(&sc);
+        let node_by_num: HashMap<usize, _> = net.nodes.iter().map(|nd| (nd.num, nd)).collect();
+
+        assert!(net.nodes.len() >= 5, "{}", tid);
+        let mut seen_real_pairs: HashSet<(usize, usize)> = HashSet::new();
+        for act in &net.activities {
+            assert!(act.i < act.j, "{}: {} violated i < j", tid, act.name);
+            let ni = node_by_num[&act.i];
+            let nj = node_by_num[&act.j];
+            assert!(
+                ni.time <= nj.time,
+                "{}: time inversion on {}",
+                tid,
+                act.name
+            );
+            assert!(
+                seen_real_pairs.insert((act.i, act.j)),
+                "{}: duplicate parallel real edge ({},{})",
+                tid,
+                act.i,
+                act.j
+            );
+            assert!(act.wave_ff >= 0);
+        }
+
+        for dm in &net.dummies {
+            assert!(dm.i < dm.j, "{}: dummy violated i < j", tid);
+            assert!(dm.t1 <= dm.t2, "{}: dummy backward in time", tid);
+        }
+
+        for vw in ["combo", "gantt", "network", "labor"] {
+            let svg = render_schedule_svg(&sc, Some(&net), vw, 2);
+            assert!(svg.starts_with("<svg"));
+            assert!(svg.ends_with("</svg>"));
+        }
+    }
+}
+
+#[test]
+fn test_bare_excel_xlsx_auto_link_and_msproject_xml_roundtrip() {
+    let td = tempdir().unwrap();
+    let tdir = td.path();
+    let bare = ScheduleProject {
+        meta: ProjectMeta {
+            project_name: "裸Excel测试表".into(),
+            start_date: "2027-04-01".into(),
+            ..ProjectMeta::default()
+        },
+        tasks: vec![
+            ScheduleTask {
+                seq: 1,
+                name: "施工测量与场地平整".into(),
+                duration: 6,
+                workers_per_shift: 10,
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 2,
+                name: "主洞钻爆掘进".into(),
+                duration: 30,
+                quantity: "90m".into(),
+                workers_per_shift: 22,
+                shifts: 2,
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 3,
+                name: "初期支护喷锚跟进".into(),
+                duration: 30,
+                quantity: "90m".into(),
+                workers_per_shift: 14,
+                shifts: 2,
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 4,
+                name: "二次衬砌混凝土浇筑".into(),
+                duration: 18,
+                quantity: "90m".into(),
+                workers_per_shift: 20,
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 5,
+                name: "拱顶回填灌浆".into(),
+                duration: 8,
+                workers_per_shift: 10,
+                ..ScheduleTask::default()
+            },
+        ],
+    };
+
+    let bare_sc = compute_schedule(&bare);
+    let xlsx_p = write_xlsx_schedule(&bare_sc, &tdir.join("bare.xlsx")).unwrap();
+    let rows = read_xlsx_rows(&xlsx_p).unwrap();
+    assert!(rows.len() >= 7);
+
+    let (imported_proj, rep) = import_schedule_file(&xlsx_p, true).unwrap();
+    assert_eq!(imported_proj.tasks.len(), 5);
+    assert!(rep["auto_linked_tasks"].as_u64().unwrap_or(0) >= 4);
+    assert!(imported_proj.tasks[2].predecessors.contains("SS+"));
+    assert!(imported_proj.tasks[4].predecessors.contains("FS+7"));
+
+    let imp_sc = compute_schedule(&imported_proj);
+    let xml_p = export_msproject_xml(&imp_sc, &tdir.join("proj.xml")).unwrap();
+    let re_proj = import_msproject_xml(&xml_p).unwrap();
+    assert_eq!(re_proj.tasks.len(), 5);
+    assert!(re_proj.tasks[2].predecessors.contains("SS+3"));
+    assert!(re_proj.tasks[4].predecessors.contains("FS+7"));
+
+    let md = generate_construction_plan_ch3_markdown(&imp_sc);
+    assert!(md.contains(
+        "| 序号 | 施工部位（或工序名称） | 工程量/进尺 | 计划开始时间 | 计划完成时间 | 工期（d） | 备注 |"
+    ));
+    assert!(!md.contains('`'));
+}
+
+#[test]
+fn test_real_world_excel_formulas_hidden_cols_units_and_manual_cascade() {
+    let td = tempdir().unwrap();
+    let xlsx_p = td.path().join("formula_schedule.xlsx");
+    let sheet_xml = concat!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+        r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
+        r#"<cols><col min="4" max="4" width="11" hidden="1" customWidth="1"/></cols>"#,
+        r#"<sheetData>"#,
+        r#"<row r="1">"#,
+        r#"<c r="A1" t="inlineStr"><is><t>序号</t></is></c>"#,
+        r#"<c r="B1" t="inlineStr"><is><t>项目</t></is></c>"#,
+        r#"<c r="C1" t="inlineStr"><is><t>工期</t></is></c>"#,
+        r#"<c r="E1" t="inlineStr"><is><t>开始时间</t></is></c>"#,
+        r#"<c r="F1" t="inlineStr"><is><t>完成时间</t></is></c>"#,
+        r#"</row>"#,
+        r#"<row r="2"><c r="A2" t="inlineStr"><is><t>1</t></is></c><c r="B2" t="inlineStr"><is><t>综合试验室工程</t></is></c><c r="C2"><f>F2-E2+1</f><v>23</v></c><c r="E2"><f>E3</f><v>46327</v></c><c r="F2"><f>F8</f><v>46349</v></c></row>"#,
+        r#"<row r="3"><c r="A3" t="inlineStr"><is><t>1.1</t></is></c><c r="B3" t="inlineStr"><is><t>场地施工</t></is></c><c r="C3"><f>F3-E3+1</f><v>8</v></c><c r="E3"><f>E4</f><v>46327</v></c><c r="F3"><f>F6</f><v>46334</v></c></row>"#,
+        r#"<row r="4"><c r="A4" t="inlineStr"><is><t>1.1.1</t></is></c><c r="B4" t="inlineStr"><is><t>场地清表</t></is></c><c r="C4"><v>1</v></c><c r="D4"><v>999</v></c><c r="E4"><v>46327</v></c><c r="F4"><f>E4+C4-1</f><v>46327</v></c></row>"#,
+        r#"<row r="5"><c r="A5" t="inlineStr"><is><t>1.1.2</t></is></c><c r="B5" t="inlineStr"><is><t>水沟混凝土浇筑</t></is></c><c r="C5"><v>5</v></c><c r="D5"><v>888</v></c><c r="E5"><f>F4+1</f><v>46328</v></c><c r="F5"><f>E5+C5-1</f><v>46332</v></c></row>"#,
+        r#"<row r="6"><c r="A6" t="inlineStr"><is><t>1.1.3</t></is></c><c r="B6" t="inlineStr"><is><t>底板混凝土浇筑</t></is></c><c r="C6"><v>7</v></c><c r="E6"><f>F4+1</f><v>46328</v></c><c r="F6"><f>E6+C6-1</f><v>46334</v></c></row>"#,
+        r#"<row r="7"><c r="A7" t="inlineStr"><is><t>1.2</t></is></c><c r="B7" t="inlineStr"><is><t>厂房改建与板房安装</t></is></c><c r="C7"><v>1</v></c><c r="E7"><f>E3+3</f><v>46330</v></c><c r="F7"><f>E7+C7-1</f><v>46330</v></c></row>"#,
+        r#"<row r="8"><c r="A8" t="inlineStr"><is><t>1.3</t></is></c><c r="B8" t="inlineStr"><is><t>主体板房安装</t></is></c><c r="C8"><v>13</v></c><c r="E8"><f>F6+3</f><v>46337</v></c><c r="F8"><f>E8+C8-1</f><v>46349</v></c></row>"#,
+        r#"</sheetData></worksheet>"#,
+    );
+
+    {
+        let f = File::create(&xlsx_p).unwrap();
+        let mut zw = ZipWriter::new(f);
+        let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        zw.start_file("[Content_Types].xml", opts).unwrap();
+        zw.write_all(
+            concat!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>"#,
+                r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">"#,
+                r#"<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>"#,
+                r#"<Default Extension="xml" ContentType="application/xml"/></Types>"#
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        zw.start_file("xl/worksheets/sheet1.xml", opts).unwrap();
+        zw.write_all(sheet_xml.as_bytes()).unwrap();
+        zw.finish().unwrap();
+    }
+
+    let (mut proj, rep) = import_schedule_file(&xlsx_p, true).unwrap();
+    assert_eq!(rep["imported_tasks"].as_u64(), Some(7));
+    assert!(rep["formula_linked_tasks"].as_u64().unwrap_or(0) >= 4);
+    let sc = compute_schedule(&proj);
+    assert!(
+        sc.warnings.is_empty(),
+        "Unexpected warnings: {:?}",
+        sc.warnings
+    );
+    assert_eq!(sc.start_date, "2026-11-01");
+    assert_eq!(sc.total_calendar_days, 23);
+
+    let by_seq: HashMap<usize, _> = sc.tasks.iter().map(|t| (t.seq, t)).collect();
+    assert_eq!(by_seq[&4].links[0].format_code(), "3");
+    assert_eq!(by_seq[&5].links[0].format_code(), "3");
+    assert_eq!(by_seq[&6].links[0].format_code(), "2SS+3");
+    assert_eq!(by_seq[&7].links[0].format_code(), "5FS+2");
+
+    proj.tasks[4].duration = 12;
+    let sc_after = compute_schedule(&proj);
+    assert_eq!(sc_after.total_calendar_days, 28);
+    assert_eq!(sc_after.end_date, "2026-11-28");
+
+    proj.tasks[6].predecessors = "3FS+2 d, 5SS+1工日".into();
+    let sc_units = compute_schedule(&proj);
+    assert!(sc_units.warnings.is_empty(), "{:?}", sc_units.warnings);
+
+    // Ensure repository contains zero leaked confidential project names
+    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    check_no_confidential_strings(&repo_root);
+}
+
+fn check_no_confidential_strings(dir: &Path) {
+    let needle = ['富', '民'].iter().collect::<String>();
+    for entry in fs::read_dir(dir).unwrap().flatten() {
+        let p = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if matches!(name.as_str(), ".git" | "target" | "__pycache__") {
+            continue;
+        }
+        if p.is_dir() {
+            check_no_confidential_strings(&p);
+        } else if let Some(ext) = p.extension().and_then(|s| s.to_str()) {
+            if matches!(
+                ext,
+                "rs" | "py" | "md" | "html" | "json" | "xml" | "svg" | "dxf" | "toml"
+            ) && name != "test_open_zebra.py"
+                && name != "open_zebra_tests.rs"
+            {
+                let txt = fs::read_to_string(&p).unwrap_or_default();
+                assert!(
+                    !txt.contains(&needle),
+                    "Confidential project name found in {}",
+                    p.display()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn test_native_msproject_mpp_binary_reader() {
+    let epoch = NaiveDate::from_ymd_opt(1983, 12, 31).unwrap();
+    let d_start = (NaiveDate::from_ymd_opt(2027, 3, 1).unwrap() - epoch).num_days() as u16;
+
+    let mut vd: Vec<u8> = Vec::new();
+    let mut vm_recs: Vec<u8> = Vec::new();
+    let mut add_var = |uid: u32, fid: u16, text: &str| {
+        let mut raw = Vec::new();
+        for u in text.encode_utf16().chain(std::iter::once(0u16)) {
+            raw.extend_from_slice(&u.to_le_bytes());
+        }
+        let off = vd.len() as u32;
+        vd.extend_from_slice(&(raw.len() as u32).to_le_bytes());
+        vd.extend_from_slice(&raw);
+        vm_recs.extend_from_slice(&uid.to_le_bytes());
+        vm_recs.extend_from_slice(&off.to_le_bytes());
+        let tag: u32 = (0x0B40 << 16) | (fid as u32);
+        vm_recs.extend_from_slice(&tag.to_le_bytes());
+    };
+
+    add_var(10, 14, "隧洞开挖支护分部");
+    add_var(11, 14, "主洞上台阶开挖");
+    add_var(11, 51, "m");
+    add_var(11, 54, "60");
+    add_var(12, 14, "初期支护跟进");
+    add_var(12, 51, "60");
+    add_var(12, 54, "m");
+    add_var(99, 14, "已删除废弃工序");
+
+    let mut vm = Vec::new();
+    for v in [
+        0xFADF_ADBAu32,
+        0,
+        (vm_recs.len() / 12) as u32,
+        0,
+        0,
+        vd.len() as u32,
+    ] {
+        vm.extend_from_slice(&v.to_le_bytes());
+    }
+    vm.extend_from_slice(&vm_recs);
+
+    let mut fd: Vec<u8> = Vec::new();
+    let mut fm_recs: Vec<u8> = Vec::new();
+    let mut add_task_slot = |fl: u32, row_id: i32, uid: i32, lvl: u16, dur_d: i32, s_off: u16| {
+        let off = fd.len() as u32;
+        let mut rec = vec![0u8; 202];
+        rec[0..4].copy_from_slice(&row_id.to_le_bytes());
+        rec[4..8].copy_from_slice(&uid.to_le_bytes());
+        rec[84..88].copy_from_slice(&(dur_d * 4800).to_le_bytes());
+        rec[96..98].copy_from_slice(&5400u16.to_le_bytes());
+        rec[98..100].copy_from_slice(&(d_start + s_off).to_le_bytes());
+        rec[100..102].copy_from_slice(&10800u16.to_le_bytes());
+        rec[102..104].copy_from_slice(
+            &(d_start + s_off + dur_d.saturating_sub(1).max(0) as u16).to_le_bytes(),
+        );
+        rec[172..174].copy_from_slice(&lvl.to_le_bytes());
+        fd.extend_from_slice(&rec);
+
+        let mut em = vec![0u8; 47];
+        em[0..4].copy_from_slice(&fl.to_le_bytes());
+        em[4..8].copy_from_slice(&off.to_le_bytes());
+        fm_recs.extend_from_slice(&em);
+    };
+
+    add_task_slot(0x0000_0004, -65536, 0, 0, 0, 0);
+    add_task_slot(0x0015_0000, 0, 0, 0, 0, 0);
+    add_task_slot(0x0016_0000, 1, 10, 1, 35, 0);
+    add_task_slot(0x0000_0002, 2, 99, 2, 99, 0); // deleted
+    add_task_slot(0x0018_0000, 2, 11, 2, 20, 0);
+    add_task_slot(0x0018_0000, 3, 12, 2, 30, 5);
+
+    let mut fm = Vec::new();
+    for v in [0xFADF_ADBAu32, 4, 6, fd.len() as u32] {
+        fm.extend_from_slice(&v.to_le_bytes());
+    }
+    fm.extend_from_slice(&fm_recs);
+
+    let mut cfd: Vec<u8> = Vec::new();
+    let mut cfm_recs: Vec<u8> = Vec::new();
+    let push_cons = |cfd: &mut Vec<u8>, id: u32, p: u32, s: u32, rel: u16, lag: i32, u: u16| {
+        cfd.extend_from_slice(&id.to_le_bytes());
+        cfd.extend_from_slice(&p.to_le_bytes());
+        cfd.extend_from_slice(&s.to_le_bytes());
+        cfd.extend_from_slice(&rel.to_le_bytes());
+        cfd.extend_from_slice(&lag.to_le_bytes());
+        cfd.extend_from_slice(&u.to_le_bytes());
+    };
+    push_cons(&mut cfd, 1, 99, 11, 1, 0, 7);
+    cfm_recs.extend_from_slice(&0x02u32.to_le_bytes());
+    cfm_recs.extend_from_slice(&0u32.to_le_bytes());
+    cfm_recs.extend_from_slice(&1u16.to_le_bytes());
+
+    push_cons(&mut cfd, 2, 11, 12, 3, 5 * 4800, 7);
+    cfm_recs.extend_from_slice(&0x00u32.to_le_bytes());
+    cfm_recs.extend_from_slice(&20u32.to_le_bytes());
+    cfm_recs.extend_from_slice(&221u16.to_le_bytes());
+
+    let mut cfm = Vec::new();
+    for v in [0xFADF_ADBAu32, 4, 2, cfd.len() as u32] {
+        cfm.extend_from_slice(&v.to_le_bytes());
+    }
+    cfm.extend_from_slice(&cfm_recs);
+
+    let streams = [fm, fd, vm, vd, cfm, cfd];
+    let sec = 512usize;
+    let dir_nsec = 3usize; // 10 entries -> 1280B -> 3 sectors (1536B)
+    let mut payload = Vec::new();
+    let mut stream_secs: Vec<(u32, u32)> = Vec::new();
+    let mut fat: Vec<u32> = vec![0xFFFF_FFFD];
+    for k in 0..dir_nsec {
+        fat.push(if k + 1 < dir_nsec {
+            (1 + k + 1) as u32
+        } else {
+            0xFFFF_FFFE
+        });
+    }
+    let mut cur_sec = (1 + dir_nsec) as u32;
+    for sb in &streams {
+        let st = cur_sec;
+        let n_s = sb.len().div_ceil(sec).max(1);
+        payload.extend_from_slice(sb);
+        payload.resize(payload.len() + (n_s * sec - sb.len()), 0);
+        for k in 0..n_s {
+            fat.push(if k + 1 < n_s {
+                cur_sec + (k as u32) + 1
+            } else {
+                0xFFFF_FFFE
+            });
+        }
+        cur_sec += n_s as u32;
+        stream_secs.push((st, sb.len() as u32));
+    }
+    fat.resize(128, 0xFFFF_FFFF);
+    let mut fat_bytes = Vec::with_capacity(512);
+    for v in &fat[..128] {
+        fat_bytes.extend_from_slice(&v.to_le_bytes());
+    }
+
+    let dir_entry = |name: &str,
+                     otype: u8,
+                     left: u32,
+                     right: u32,
+                     child: u32,
+                     start: u32,
+                     size: u32|
+     -> Vec<u8> {
+        let mut b = vec![0u8; 128];
+        let mut nb = Vec::new();
+        for u in name.encode_utf16().chain(std::iter::once(0u16)) {
+            nb.extend_from_slice(&u.to_le_bytes());
+        }
+        b[..nb.len()].copy_from_slice(&nb);
+        b[64..66].copy_from_slice(&(nb.len() as u16).to_le_bytes());
+        b[66] = otype;
+        b[67] = 1;
+        b[68..72].copy_from_slice(&left.to_le_bytes());
+        b[72..76].copy_from_slice(&right.to_le_bytes());
+        b[76..80].copy_from_slice(&child.to_le_bytes());
+        b[116..120].copy_from_slice(&start.to_le_bytes());
+        b[120..124].copy_from_slice(&size.to_le_bytes());
+        b
+    };
+    let none = 0xFFFF_FFFFu32;
+    let mut dir_data = Vec::new();
+    dir_data.extend(dir_entry("Root Entry", 5, none, none, 1, 0xFFFF_FFFE, 0));
+    dir_data.extend(dir_entry("   114", 1, none, none, 2, 0, 0));
+    dir_data.extend(dir_entry("TBkndTask", 1, none, 3, 5, 0, 0));
+    dir_data.extend(dir_entry("TBkndCons", 1, none, none, 8, 0, 0));
+    dir_data.extend(dir_entry(
+        "FixedMeta",
+        2,
+        none,
+        none,
+        none,
+        stream_secs[0].0,
+        stream_secs[0].1,
+    ));
+    dir_data.extend(dir_entry(
+        "FixedData",
+        2,
+        4,
+        6,
+        none,
+        stream_secs[1].0,
+        stream_secs[1].1,
+    ));
+    dir_data.extend(dir_entry(
+        "VarMeta",
+        2,
+        none,
+        7,
+        none,
+        stream_secs[2].0,
+        stream_secs[2].1,
+    ));
+    dir_data.extend(dir_entry(
+        "Var2Data",
+        2,
+        none,
+        none,
+        none,
+        stream_secs[3].0,
+        stream_secs[3].1,
+    ));
+    dir_data.extend(dir_entry(
+        "FixedMeta",
+        2,
+        none,
+        9,
+        none,
+        stream_secs[4].0,
+        stream_secs[4].1,
+    ));
+    dir_data.extend(dir_entry(
+        "FixedData",
+        2,
+        none,
+        none,
+        none,
+        stream_secs[5].0,
+        stream_secs[5].1,
+    ));
+    dir_data.resize(dir_nsec * sec, 0);
+
+    let mut hdr = vec![0u8; 512];
+    hdr[0..8].copy_from_slice(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1");
+    hdr[0x18..0x1A].copy_from_slice(&0x003Eu16.to_le_bytes());
+    hdr[0x1A..0x1C].copy_from_slice(&0x0003u16.to_le_bytes());
+    hdr[0x1C..0x1E].copy_from_slice(&0xFFFEu16.to_le_bytes());
+    hdr[0x1E..0x20].copy_from_slice(&9u16.to_le_bytes());
+    hdr[0x20..0x22].copy_from_slice(&6u16.to_le_bytes());
+    hdr[0x2C..0x30].copy_from_slice(&1u32.to_le_bytes());
+    hdr[0x30..0x34].copy_from_slice(&1u32.to_le_bytes());
+    hdr[0x3C..0x40].copy_from_slice(&0xFFFF_FFFEu32.to_le_bytes());
+    hdr[0x44..0x48].copy_from_slice(&0xFFFF_FFFEu32.to_le_bytes());
+    hdr[0x4C..0x50].copy_from_slice(&0u32.to_le_bytes());
+    for idx_d in 1..109 {
+        let off = 0x4C + idx_d * 4;
+        hdr[off..off + 4].copy_from_slice(&0xFFFF_FFFFu32.to_le_bytes());
+    }
+
+    let mut full_cfb = Vec::new();
+    full_cfb.extend_from_slice(&hdr);
+    full_cfb.extend_from_slice(&fat_bytes);
+    full_cfb.extend_from_slice(&dir_data);
+    full_cfb.extend_from_slice(&payload);
+
+    let td = tempdir().unwrap();
+    let mpp_p = td.path().join("synthetic_test.mpp");
+    fs::write(&mpp_p, &full_cfb).unwrap();
+
+    let (proj, rep) = import_schedule_file(&mpp_p, true).unwrap();
+    assert!(rep["format"]
+        .as_str()
+        .unwrap_or("")
+        .contains("msproject-mpp"));
+    assert_eq!(rep["imported_tasks"].as_u64(), Some(3));
+    assert_eq!(rep["imported_links"].as_u64(), Some(1));
+
+    let sc = compute_schedule(&proj);
+    assert!(sc.warnings.is_empty());
+    assert_eq!(sc.total_calendar_days, 35);
+    assert_eq!(sc.tasks[1].quantity, "60m");
+    assert_eq!(sc.tasks[2].quantity, "60m");
+    assert_eq!(sc.tasks[2].links[0].format_code(), "2SS+5");
+}
+
+#[test]
+fn test_full_deliverables_native_png_dxf_verified_by_cad_and_mcp_stdio() {
+    let td = tempdir().unwrap();
+    let tdir = td.path();
+    let proj = generate_from_engineering_template(
+        "tunnel",
+        "某抽水蓄能电站交通洞施工进度计划",
+        "2027-03-01",
+        600.0,
+        0,
+        false,
+    );
+    let res = export_all_deliverables(&proj, tdir, "", "combo", true).unwrap();
+    assert_eq!(res["ok"].as_bool(), Some(true));
+
+    let files = res["files"].as_object().expect("files map");
+    for key in [
+        "project_json",
+        "svg_primary",
+        "svg_gantt",
+        "svg_network",
+        "autocad_dxf",
+        "excel_xlsx",
+        "msproject_xml",
+        "plan_ch3_markdown",
+        "resource_bus_json",
+        "png_primary_300dpi",
+        "png_gantt_300dpi",
+        "png_network_300dpi",
+    ] {
+        let p_str = files
+            .get(key)
+            .and_then(|v| v.as_str())
+            .unwrap_or_else(|| panic!("Missing output key {}: {:?}", key, files));
+        let p = Path::new(p_str);
+        assert!(p.is_file(), "File not created: {}", p.display());
+        let len = fs::metadata(p).unwrap().len();
+        assert!(
+            len > 500,
+            "File unexpectedly small ({}B): {}",
+            len,
+            p.display()
+        );
+    }
+
+    // Verify PNG header magic bytes (pure native resvg PNG!)
+    let png_bytes = fs::read(files["png_primary_300dpi"].as_str().unwrap()).unwrap();
+    assert_eq!(&png_bytes[..8], b"\x89PNG\r\n\x1a\n");
+
+    // Verify AutoCAD .dxf with `maiyulao-cad` if installed
+    let home_cad = std::env::var("HOME")
+        .map(|h| PathBuf::from(h).join(".local/bin/maiyulao-cad"))
+        .unwrap_or_default();
+    if home_cad.is_file() {
+        let out = Command::new(&home_cad)
+            .args(["inspect", files["autocad_dxf"].as_str().unwrap(), "--json"])
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "maiyulao-cad rejected DXF: {} {}",
+            String::from_utf8_lossy(&out.stderr),
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+
+    // Verify compiled `open-zebra mcp` binary via JSON-RPC 2.0 stdio
+    let bin = env!("CARGO_BIN_EXE_open-zebra");
+    let mcp_out_dir = tdir.join("mcp_out");
+    let reqs = [
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}}).to_string(),
+        json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}).to_string(),
+        json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {
+                "name": "zebra_generate_from_template",
+                "arguments": {"template_id": "pit", "out_dir": mcp_out_dir.to_string_lossy()}
+            }
+        }).to_string(),
+    ].join("\n") + "\n";
+
+    let mut child = Command::new(bin)
+        .arg("mcp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(reqs.as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(
+        out.status.success(),
+        "MCP server failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout_str = String::from_utf8_lossy(&out.stdout);
+    let resp_lines: Vec<Value> = stdout_str
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(resp_lines.len(), 3);
+    assert_eq!(
+        resp_lines[1]["result"]["tools"].as_array().unwrap().len(),
+        3
+    );
+    let call_txt = resp_lines[2]["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap();
+    let call_payload: Value = serde_json::from_str(call_txt).unwrap();
+    assert_eq!(call_payload["ok"].as_bool(), Some(true));
+    assert!(mcp_out_dir.join("resource_bus.json").is_file());
+}

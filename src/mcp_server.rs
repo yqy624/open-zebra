@@ -1,0 +1,394 @@
+//! All-in-one deliverable bundle exporter & zero-dependency MCP stdio JSON-RPC 2.0 server.
+
+use std::fs;
+use std::io::{self, BufRead, Read, Write};
+use std::path::Path;
+
+use anyhow::{anyhow, Result};
+use serde_json::{json, Value};
+
+use crate::adm::build_adm_network;
+use crate::cpm::compute_schedule;
+use crate::export_dxf::export_schedule_dxf;
+use crate::importers::{export_msproject_xml, import_schedule_file, write_xlsx_schedule};
+use crate::models::ScheduleProject;
+use crate::plan_bridge::{build_resource_bus_payload, generate_construction_plan_ch3_markdown};
+use crate::render_svg::{export_svg_to_png, render_schedule_svg};
+use crate::templates_lib::generate_from_engineering_template;
+use crate::util::slice_chars;
+
+pub fn export_all_deliverables(
+    project: &ScheduleProject,
+    out_dir: &Path,
+    stem: &str,
+    view: &str,
+    include_png: bool,
+) -> Result<Value> {
+    fs::create_dir_all(out_dir)?;
+    let out = fs::canonicalize(out_dir).unwrap_or_else(|_| out_dir.to_path_buf());
+
+    let sched = compute_schedule(project);
+    let adm = build_adm_network(&sched);
+
+    let raw_stem = if !stem.trim().is_empty() {
+        stem.trim()
+    } else if !sched.meta.project_name.trim().is_empty() {
+        sched.meta.project_name.trim()
+    } else {
+        "schedule"
+    };
+    let mut safe_stem: String = raw_stem
+        .chars()
+        .map(|c| {
+            if matches!(
+                c,
+                '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | ' '
+            ) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    safe_stem = slice_chars(&safe_stem, 60);
+    if safe_stem.is_empty() {
+        safe_stem = "schedule".to_string();
+    }
+
+    let json_path = out.join(format!("{}.json", safe_stem));
+    fs::write(
+        &json_path,
+        serde_json::to_string_pretty(&project.to_json_value())?,
+    )?;
+
+    let svg_combo = render_schedule_svg(&sched, Some(&adm), view, 0);
+    let svg_path = out.join(format!("{}_{}.svg", safe_stem, view));
+    fs::write(&svg_path, &svg_combo)?;
+
+    let svg_gantt_path = out.join(format!("{}_施工进度横道图.svg", safe_stem));
+    let svg_gantt_str = render_schedule_svg(&sched, Some(&adm), "gantt", 0);
+    fs::write(&svg_gantt_path, &svg_gantt_str)?;
+
+    let svg_net_path = out.join(format!("{}_双代号时标网络图.svg", safe_stem));
+    let svg_net_str = render_schedule_svg(&sched, Some(&adm), "network", 0);
+    fs::write(&svg_net_path, &svg_net_str)?;
+
+    let dxf_path = export_schedule_dxf(
+        &sched,
+        &out.join(format!("{}_CAD双图施工附图.dxf", safe_stem)),
+        view,
+    )?;
+    let xlsx_path = write_xlsx_schedule(
+        &sched,
+        &out.join(format!("{}_进度与劳动力台账.xlsx", safe_stem)),
+    )?;
+    let msp_xml_path = export_msproject_xml(
+        &sched,
+        &out.join(format!("{}_MSProject互通.xml", safe_stem)),
+    )?;
+
+    let ch3_md_path = out.join(format!("{}_施工方案第3章表3.1-1.md", safe_stem));
+    fs::write(
+        &ch3_md_path,
+        generate_construction_plan_ch3_markdown(&sched),
+    )?;
+
+    let res_bus_path = out.join("resource_bus.json");
+    fs::write(
+        &res_bus_path,
+        serde_json::to_string_pretty(&build_resource_bus_payload(&sched))?,
+    )?;
+
+    let mut files = serde_json::Map::new();
+    files.insert("project_json".into(), json!(json_path.to_string_lossy()));
+    files.insert("svg_primary".into(), json!(svg_path.to_string_lossy()));
+    files.insert("svg_gantt".into(), json!(svg_gantt_path.to_string_lossy()));
+    files.insert("svg_network".into(), json!(svg_net_path.to_string_lossy()));
+    files.insert("autocad_dxf".into(), json!(dxf_path.to_string_lossy()));
+    files.insert("excel_xlsx".into(), json!(xlsx_path.to_string_lossy()));
+    files.insert(
+        "msproject_xml".into(),
+        json!(msp_xml_path.to_string_lossy()),
+    );
+    files.insert(
+        "plan_ch3_markdown".into(),
+        json!(ch3_md_path.to_string_lossy()),
+    );
+    files.insert(
+        "resource_bus_json".into(),
+        json!(res_bus_path.to_string_lossy()),
+    );
+
+    if include_png {
+        let primary_png = out.join(format!("{}_{}_300dpi.png", safe_stem, view));
+        let gantt_png = out.join(format!("{}_施工进度横道图_300dpi.png", safe_stem));
+        let net_png = out.join(format!("{}_双代号时标网络图_300dpi.png", safe_stem));
+        match (
+            export_svg_to_png(&svg_combo, &primary_png, 2.0),
+            export_svg_to_png(&svg_gantt_str, &gantt_png, 2.0),
+            export_svg_to_png(&svg_net_str, &net_png, 2.0),
+        ) {
+            (Ok(p1), Ok(p2), Ok(p3)) => {
+                files.insert("png_primary_300dpi".into(), json!(p1.to_string_lossy()));
+                files.insert("png_gantt_300dpi".into(), json!(p2.to_string_lossy()));
+                files.insert("png_network_300dpi".into(), json!(p3.to_string_lossy()));
+            }
+            (r1, r2, r3) => {
+                let err_msg = r1
+                    .err()
+                    .or_else(|| r2.err())
+                    .or_else(|| r3.err())
+                    .map(|e| e.to_string())
+                    .unwrap_or_default();
+                files.insert("png_warning".into(), json!(err_msg));
+            }
+        }
+    }
+
+    Ok(json!({
+        "ok": true,
+        "engine": "open-zebra-rust",
+        "project_name": sched.meta.project_name,
+        "start_date": sched.start_date,
+        "end_date": sched.end_date,
+        "total_work_days": sched.total_work_days,
+        "total_calendar_days": sched.total_calendar_days,
+        "task_count": sched.tasks.len(),
+        "adm_node_count": adm.nodes.len(),
+        "adm_lane_count": adm.lane_count,
+        "critical_path": sched.critical_path_names,
+        "peak_single_shift_workers": sched.peak_single_shift_workers,
+        "peak_two_shift_registered_workers": sched.peak_registered_workers,
+        "warnings": sched.warnings,
+        "compression_advice": sched.compression_advice,
+        "files": Value::Object(files),
+    }))
+}
+
+pub fn mcp_tools_schema() -> Value {
+    json!([
+        {
+            "name": "zebra_generate_from_template",
+            "description": "按工程专业母板（抽蓄/隧洞钻爆 tunnel、深基坑 pit、房建主体高支模 building、钢结构厂房 steel、市政道路管网 road）和主控工程量确定性自动排期并链好 FS/SS+Lag 逻辑，一键生成三图同轴 SVG/原生300DPI PNG、双代号时标网络图、原生分图层 AutoCAD .dxf、Excel .xlsx、MS Project .xml 及施工方案第3章《表3.1-1》。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "template_id": {
+                        "type": "string",
+                        "description": "工艺母板类型: tunnel | pit | building | steel | road"
+                    },
+                    "project_name": {"type": "string", "description": "工程进度计划正式名称"},
+                    "start_date": {"type": "string", "description": "计划开工日期 YYYY-MM-DD"},
+                    "main_length_m": {"type": "number", "description": "主控长度或规模（如隧洞/道路长度 m，默认 600）"},
+                    "contract_limit_days": {"type": "integer", "description": "合同总工期上限日历天（0为不限）"},
+                    "out_dir": {"type": "string", "description": "交付文件输出目录路径"}
+                },
+                "required": ["template_id", "out_dir"]
+            }
+        },
+        {
+            "name": "zebra_import_and_convert",
+            "description": "将任意 Microsoft Project 二进制源文件 (.mpp) 或 (.xml)、工程 Excel (.xlsx/.xls/.csv) 工期表、进度表 (.pdf) 或 JSON 直接导入 OpenZebra Rust 引擎；自动解析公式与层级并补齐 FS/SS+Lag 逻辑链，一键导出三图同轴高清 PNG/SVG、双代号时标网络图、原生分图层 AutoCAD .dxf、Project .xml 与施工方案《表3.1-1》。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "input_file": {"type": "string", "description": "输入文件路径 (.mpp / .xlsx / .xls / .csv / .xml / .pdf / .json)"},
+                    "out_dir": {"type": "string", "description": "交付文件输出目录路径"},
+                    "auto_link": {"type": "boolean", "description": "若缺失前置关系是否自动推导施工逻辑链（默认 true）"}
+                },
+                "required": ["input_file", "out_dir"]
+            }
+        },
+        {
+            "name": "zebra_build_custom_schedule",
+            "description": "传入自定义工序列表（支持多级 WBS level、工程量÷日工效确定性算工期、1SS+5/2FS-1 速记搭接、单班人数与两班制、里程碑），精确计算 CPM 六时参数并生成横道图 + 双代号时标网络图 + 劳动力动态曲线 + AutoCAD .dxf + 方案第3章表3.1-1 全套交付文件。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": {
+                        "type": "object",
+                        "description": "包含 meta (project_name, start_date, owner_unit, builder_unit, contract_limit_days...) 与 tasks 数组的完整进度对象"
+                    },
+                    "out_dir": {"type": "string", "description": "交付文件输出目录路径"},
+                    "view": {"type": "string", "description": "主视图模式: combo | gantt | network | labor"}
+                },
+                "required": ["project", "out_dir"]
+            }
+        }
+    ])
+}
+
+pub fn handle_mcp_tool_call(name: &str, arguments: &Value) -> Result<Value> {
+    let out_dir_str = arguments
+        .get("out_dir")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| anyhow!("缺少必需参数 out_dir"))?;
+    let out_dir = Path::new(out_dir_str);
+
+    match name {
+        "zebra_generate_from_template" => {
+            let tid = arguments
+                .get("template_id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("tunnel");
+            let pname = arguments
+                .get("project_name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let sdate = arguments
+                .get("start_date")
+                .and_then(|v| v.as_str())
+                .unwrap_or("2027-03-01");
+            let len_m = arguments
+                .get("main_length_m")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(0.0);
+            let limit = arguments
+                .get("contract_limit_days")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0) as i32;
+            let proj = generate_from_engineering_template(tid, pname, sdate, len_m, limit, false);
+            export_all_deliverables(&proj, out_dir, "", "combo", true)
+        }
+        "zebra_import_and_convert" => {
+            let input_file = arguments
+                .get("input_file")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| anyhow!("缺少必需参数 input_file"))?;
+            let auto_link = arguments
+                .get("auto_link")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            let (proj, rep) = import_schedule_file(Path::new(input_file), auto_link)?;
+            let mut res = export_all_deliverables(&proj, out_dir, "", "combo", true)?;
+            if let Some(obj) = res.as_object_mut() {
+                obj.insert("import_report".to_string(), rep);
+            }
+            Ok(res)
+        }
+        "zebra_build_custom_schedule" => {
+            let proj_val = arguments.get("project").unwrap_or(&Value::Null);
+            let proj = ScheduleProject::from_json(proj_val);
+            let view = arguments
+                .get("view")
+                .and_then(|v| v.as_str())
+                .unwrap_or("combo");
+            export_all_deliverables(&proj, out_dir, "", view, true)
+        }
+        _ => Err(anyhow!("Unknown tool: {}", name)),
+    }
+}
+
+pub fn run_mcp_stdio_server() -> Result<()> {
+    let stdin = io::stdin();
+    let stdout = io::stdout();
+    let mut reader = stdin.lock();
+    let mut writer = stdout.lock();
+    let mut use_content_length = false;
+
+    loop {
+        let mut first_line = String::new();
+        let n = reader.read_line(&mut first_line)?;
+        if n == 0 {
+            break;
+        }
+        let stripped = first_line.trim();
+        if stripped.is_empty() {
+            continue;
+        }
+
+        let body_bytes = if stripped.to_ascii_lowercase().starts_with("content-length:") {
+            use_content_length = true;
+            let len_str = stripped.split_once(':').map(|x| x.1.trim()).unwrap_or("0");
+            let length: usize = len_str.parse().unwrap_or(0);
+            loop {
+                let mut hline = String::new();
+                let hn = reader.read_line(&mut hline)?;
+                if hn == 0 || hline.trim().is_empty() {
+                    break;
+                }
+            }
+            let mut buf = vec![0u8; length];
+            reader.read_exact(&mut buf)?;
+            buf
+        } else {
+            stripped.as_bytes().to_vec()
+        };
+
+        let Ok(req) = serde_json::from_slice::<Value>(&body_bytes) else {
+            continue;
+        };
+        let method = req.get("method").and_then(|v| v.as_str()).unwrap_or("");
+        let Some(msg_id) = req.get("id").cloned().filter(|v| !v.is_null()) else {
+            // Notification (e.g. notifications/initialized)
+            continue;
+        };
+        let params = req.get("params").cloned().unwrap_or_else(|| json!({}));
+
+        let resp = match method {
+            "initialize" => {
+                let proto = params
+                    .get("protocolVersion")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("2024-11-05");
+                json!({
+                    "jsonrpc": "2.0",
+                    "id": msg_id,
+                    "result": {
+                        "protocolVersion": proto,
+                        "capabilities": {"tools": {}},
+                        "serverInfo": {"name": "open-zebra", "version": env!("CARGO_PKG_VERSION")}
+                    }
+                })
+            }
+            "ping" => json!({"jsonrpc": "2.0", "id": msg_id, "result": {}}),
+            "tools/list" => json!({
+                "jsonrpc": "2.0",
+                "id": msg_id,
+                "result": {"tools": mcp_tools_schema()}
+            }),
+            "tools/call" => {
+                let t_name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                let t_args = params
+                    .get("arguments")
+                    .cloned()
+                    .unwrap_or_else(|| json!({}));
+                match handle_mcp_tool_call(t_name, &t_args) {
+                    Ok(payload) => json!({
+                        "jsonrpc": "2.0",
+                        "id": msg_id,
+                        "result": {
+                            "content": [{"type": "text", "text": serde_json::to_string_pretty(&payload).unwrap_or_default()}],
+                            "isError": false
+                        }
+                    }),
+                    Err(exc) => json!({
+                        "jsonrpc": "2.0",
+                        "id": msg_id,
+                        "result": {
+                            "content": [{"type": "text", "text": json!({"ok": false, "error": exc.to_string()}).to_string()}],
+                            "isError": true
+                        }
+                    }),
+                }
+            }
+            _ => json!({
+                "jsonrpc": "2.0",
+                "id": msg_id,
+                "error": {"code": -32601, "message": format!("Method not found: {}", method)}
+            }),
+        };
+
+        let raw = serde_json::to_vec(&resp)?;
+        if use_content_length {
+            write!(writer, "Content-Length: {}\r\n\r\n", raw.len())?;
+            writer.write_all(&raw)?;
+        } else {
+            writer.write_all(&raw)?;
+            writer.write_all(b"\n")?;
+        }
+        writer.flush()?;
+    }
+
+    Ok(())
+}

@@ -1,0 +1,1644 @@
+//! Field-Authentic 1:1 Engineering Schedule Vector SVG & Native In-Memory 300-DPI PNG Renderer.
+
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
+
+use anyhow::{anyhow, Result};
+use chrono::{Datelike, Local};
+use regex::Regex;
+use resvg::{tiny_skia, usvg};
+
+use crate::adm::{build_adm_network, AdmActivityArrow, AdmNetwork};
+use crate::cpm::{ComputedSchedule, ComputedTask, EngineeringCalendar};
+use crate::util::{
+    char_count, fmt_g, parse_date, py_round, slice_chars, truncate_ellipsis_minus1, xml_escape,
+};
+
+pub fn fmt_slash_date(iso_s: &str) -> String {
+    if iso_s.len() < 10 {
+        return iso_s.to_string();
+    }
+    let head = &iso_s[..10];
+    let parts: Vec<&str> = head.split('-').collect();
+    if parts.len() == 3
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
+    {
+        if let (Ok(y), Ok(m), Ok(d)) = (
+            parts[0].parse::<i32>(),
+            parts[1].parse::<u32>(),
+            parts[2].parse::<u32>(),
+        ) {
+            return format!("{}/{}/{}", y, m, d);
+        }
+    }
+    iso_s.to_string()
+}
+
+pub fn split_qty_unit(t: &ComputedTask) -> (String, String) {
+    let mut u = t.unit.trim().to_string();
+    if matches!(u.as_str(), "无" | "-" | "/") {
+        u.clear();
+    }
+    if t.numeric_qty > 0.0 {
+        return (u, fmt_g(t.numeric_qty));
+    }
+    let raw_q = t.quantity.trim();
+    if raw_q.is_empty() {
+        return (u, String::new());
+    }
+    static RE_QU: OnceLock<Regex> = OnceLock::new();
+    let re = RE_QU.get_or_init(|| {
+        Regex::new(r"^([+-]?\d+(?:\.\d+)?)\s*([A-Za-z㎡³²项座根束榀台套处个孔延米tkg]*)$").unwrap()
+    });
+    if let Some(caps) = re.captures(raw_q) {
+        if let Ok(num) = caps[1].parse::<f64>() {
+            let num_s = fmt_g(num);
+            let u_out = if !u.is_empty() {
+                u
+            } else {
+                caps[2].to_string()
+            };
+            return (u_out, num_s);
+        }
+    }
+    (u, raw_q.to_string())
+}
+
+pub fn fmt_pred_cell(t: &ComputedTask) -> String {
+    if t.links.is_empty() {
+        return String::new();
+    }
+    t.links
+        .iter()
+        .map(|lk| {
+            if lk.rel == "FS" && lk.lag == 0 {
+                format!("{}", lk.target_seq)
+            } else if lk.lag > 0 {
+                format!("{}{}+{} d", lk.target_seq, lk.rel, lk.lag)
+            } else if lk.lag < 0 {
+                format!("{}{}{} d", lk.target_seq, lk.rel, lk.lag)
+            } else {
+                format!("{}{}", lk.target_seq, lk.rel)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn wave_path(x1: f64, x2: f64, y: f64, amp: f64, pitch: f64) -> String {
+    let span = x2 - x1;
+    if span <= 3.0 {
+        return format!("M {:.1} {:.1} L {:.1} {:.1}", x1, y, x2, y);
+    }
+    let cycles = (py_round(span / pitch) as usize).max(1);
+    let step = span / (cycles as f64);
+    let mut cmds = Vec::with_capacity(cycles * 2 + 1);
+    cmds.push(format!("M {:.1} {:.1}", x1, y));
+    let mut cur = x1;
+    for _ in 0..cycles {
+        cmds.push(format!(
+            "Q {:.1} {:.1} {:.1} {:.1}",
+            cur + step * 0.25,
+            y - amp,
+            cur + step * 0.5,
+            y
+        ));
+        cmds.push(format!(
+            "Q {:.1} {:.1} {:.1} {:.1}",
+            cur + step * 0.75,
+            y + amp,
+            cur + step,
+            y
+        ));
+        cur += step;
+    }
+    cmds.join(" ")
+}
+
+pub type CalendarTiers = (
+    Vec<(i32, i32, String)>,
+    Vec<(i32, i32, String)>,
+    String,
+    String,
+);
+
+pub fn build_calendar_tiers(cal: &mut EngineeringCalendar, display_horizon: i32) -> CalendarTiers {
+    let dates: Vec<_> = (0..=display_horizon)
+        .map(|d| cal.work_offset_to_date(d))
+        .collect();
+
+    if display_horizon <= 65 {
+        let mut top_spans = Vec::new();
+        let mut bot_cells = Vec::new();
+        let mut cur_ym = (dates[0].year(), dates[0].month());
+        let mut ym_start = 0i32;
+        for d in 0..display_horizon {
+            let dt = dates[d as usize];
+            bot_cells.push((d, d + 1, dt.day().to_string()));
+            let ym = (dt.year(), dt.month());
+            if ym != cur_ym {
+                top_spans.push((ym_start, d, format!("{}年{}月", cur_ym.0, cur_ym.1)));
+                cur_ym = ym;
+                ym_start = d;
+            }
+        }
+        top_spans.push((
+            ym_start,
+            display_horizon,
+            format!("{}年{}月", cur_ym.0, cur_ym.1),
+        ));
+        return (top_spans, bot_cells, "年月".to_string(), "日".to_string());
+    }
+
+    if display_horizon <= 560 {
+        let mut top_spans = Vec::new();
+        let mut bot_cells = Vec::new();
+        let mut cur_yq = (dates[0].year(), (dates[0].month() - 1) / 3 + 1);
+        let mut yq_start = 0i32;
+        let mut cur_ym = (dates[0].year(), dates[0].month());
+        let mut ym_start = 0i32;
+
+        for d in 1..=display_horizon {
+            let dt = dates[d.min(display_horizon - 1) as usize];
+            let yq = (dt.year(), (dt.month() - 1) / 3 + 1);
+            let ym = (dt.year(), dt.month());
+            if d == display_horizon || ym != cur_ym {
+                let end_d = if d == display_horizon {
+                    display_horizon
+                } else {
+                    d
+                };
+                bot_cells.push((ym_start, end_d, cur_ym.1.to_string()));
+                cur_ym = ym;
+                ym_start = d;
+            }
+            if d == display_horizon || yq != cur_yq {
+                let end_d = if d == display_horizon {
+                    display_horizon
+                } else {
+                    d
+                };
+                top_spans.push((yq_start, end_d, format!("{}年第{}季度", cur_yq.0, cur_yq.1)));
+                cur_yq = yq;
+                yq_start = d;
+            }
+        }
+        return (top_spans, bot_cells, "年季".to_string(), "月".to_string());
+    }
+
+    let mut top_spans = Vec::new();
+    let mut bot_cells = Vec::new();
+    let mut cur_y = dates[0].year();
+    let mut y_start = 0i32;
+    let mut cur_yq = (dates[0].year(), (dates[0].month() - 1) / 3 + 1);
+    let mut yq_start = 0i32;
+
+    for d in 1..=display_horizon {
+        let dt = dates[d.min(display_horizon - 1) as usize];
+        let y = dt.year();
+        let yq = (dt.year(), (dt.month() - 1) / 3 + 1);
+        if d == display_horizon || yq != cur_yq {
+            let end_d = if d == display_horizon {
+                display_horizon
+            } else {
+                d
+            };
+            bot_cells.push((yq_start, end_d, format!("Q{}", cur_yq.1)));
+            cur_yq = yq;
+            yq_start = d;
+        }
+        if d == display_horizon || y != cur_y {
+            let end_d = if d == display_horizon {
+                display_horizon
+            } else {
+                d
+            };
+            top_spans.push((y_start, end_d, format!("{}年", cur_y)));
+            cur_y = y;
+            y_start = d;
+        }
+    }
+    (top_spans, bot_cells, "年".to_string(), "季".to_string())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_2tier_ruler(
+    out: &mut Vec<String>,
+    x_left_label: f64,
+    chart_x0: f64,
+    chart_w: f64,
+    y_top: f64,
+    h_row: f64,
+    px_per_day: f64,
+    top_spans: &[(i32, i32, String)],
+    bot_cells: &[(i32, i32, String)],
+    top_unit: &str,
+    bot_unit: &str,
+    mirrored: bool,
+    show_left_unit_box: bool,
+) {
+    let r1_y = y_top;
+    let r2_y = y_top + h_row;
+    let (spans_a, spans_b, unit_a, unit_b) = if mirrored {
+        (bot_cells, top_spans, bot_unit, top_unit)
+    } else {
+        (top_spans, bot_cells, top_unit, bot_unit)
+    };
+
+    out.push(format!(
+        r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>"##,
+        chart_x0,
+        y_top,
+        chart_w,
+        h_row * 2.0
+    ));
+    out.push(format!(
+        r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="0.8"/>"##,
+        chart_x0,
+        r2_y,
+        chart_x0 + chart_w,
+        r2_y
+    ));
+
+    if show_left_unit_box && chart_x0 > x_left_label + 4.0 {
+        let lw = chart_x0 - x_left_label;
+        out.push(format!(
+            r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>"##,
+            x_left_label,
+            y_top,
+            lw,
+            h_row * 2.0
+        ));
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="0.8"/>"##,
+            x_left_label, r2_y, chart_x0, r2_y
+        ));
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="10" fill="#000000">{}</text>"##,
+            x_left_label + lw * 0.5,
+            r1_y + h_row * 0.72,
+            xml_escape(unit_a)
+        ));
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="10" fill="#000000">{}</text>"##,
+            x_left_label + lw * 0.5,
+            r2_y + h_row * 0.72,
+            xml_escape(unit_b)
+        ));
+    }
+
+    for (d1, d2, lbl) in spans_a {
+        let sx1 = chart_x0 + (*d1 as f64) * px_per_day;
+        let sx2 = chart_x0 + (*d2 as f64) * px_per_day;
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="0.7"/>"##,
+            sx1,
+            r1_y,
+            sx1,
+            r1_y + h_row
+        ));
+        if sx2 - sx1 >= 14.0 {
+            out.push(format!(
+                r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="10.5" fill="#000000">{}</text>"##,
+                (sx1 + sx2) * 0.5,
+                r1_y + h_row * 0.73,
+                xml_escape(lbl)
+            ));
+        }
+    }
+
+    for (d1, d2, lbl) in spans_b {
+        let sx1 = chart_x0 + (*d1 as f64) * px_per_day;
+        let sx2 = chart_x0 + (*d2 as f64) * px_per_day;
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="0.7"/>"##,
+            sx1,
+            r2_y,
+            sx1,
+            r2_y + h_row
+        ));
+        if sx2 - sx1 >= 10.0 {
+            out.push(format!(
+                r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="10" fill="#000000">{}</text>"##,
+                (sx1 + sx2) * 0.5,
+                r2_y + h_row * 0.73,
+                xml_escape(lbl)
+            ));
+        }
+    }
+}
+
+pub fn render_schedule_svg(
+    sched: &ComputedSchedule,
+    adm_opt: Option<&AdmNetwork>,
+    view: &str,
+    spotlight_seq: usize,
+) -> String {
+    let owned_adm;
+    let adm = match adm_opt {
+        Some(a) => a,
+        None => {
+            owned_adm = build_adm_network(sched);
+            &owned_adm
+        }
+    };
+
+    let base_dt = parse_date(&sched.meta.start_date, None);
+    let mut cal = EngineeringCalendar::new(base_dt, sched.meta.workweek_days, &sched.meta.holidays);
+    let horizon = sched.total_work_days.max(1);
+    let pad_days = ((horizon as f64 * 0.10).ceil() as i32).max(3);
+    let disp_horizon = horizon + pad_days;
+
+    let mut include_gantt = matches!(view, "combo" | "gantt");
+    let mut include_network = matches!(view, "combo" | "network");
+    let mut include_labor =
+        view == "labor" || (view == "combo" && sched.peak_single_shift_workers > 0);
+    if view == "labor" {
+        include_gantt = false;
+        include_network = false;
+        include_labor = true;
+    }
+
+    let spot_active = spotlight_seq > 0 && sched.spotlight_graph.contains_key(&spotlight_seq);
+    let mut spot_keep: HashSet<usize> = HashSet::new();
+    if spot_active {
+        spot_keep.insert(spotlight_seq);
+        if let Some(info) = sched.spotlight_graph.get(&spotlight_seq) {
+            spot_keep.extend(info.upstream.iter().copied());
+            spot_keep.extend(info.downstream.iter().copied());
+            if let Some(ref desc) = info.descendants {
+                spot_keep.extend(desc.iter().copied());
+            }
+        }
+    }
+    let op_of = |seq: usize| -> f64 {
+        if !spot_active || spot_keep.contains(&seq) {
+            1.0
+        } else {
+            0.18
+        }
+    };
+
+    let px_per_day = if horizon <= 45 {
+        22.0
+    } else if horizon <= 110 {
+        12.5
+    } else if horizon <= 260 {
+        7.2
+    } else {
+        (980.0 / (disp_horizon as f64)).max(1.15)
+    };
+
+    let (top_spans, bot_cells, top_unit, bot_unit) = build_calendar_tiers(&mut cal, disp_horizon);
+    let chart_w = ((disp_horizon as f64) * px_per_day).max(560.0);
+
+    let cols_def: &[(&str, f64, &str)] = &[
+        ("标识号", 38.0, "middle"),
+        ("大纲数字", 52.0, "start"),
+        ("任务名称", 214.0, "start"),
+        ("单位", 36.0, "middle"),
+        ("工程量", 54.0, "middle"),
+        ("工期", 48.0, "end"),
+        ("开始时间", 76.0, "middle"),
+        ("完成时间", 76.0, "middle"),
+        ("前置任务", 62.0, "middle"),
+    ];
+    let gantt_table_w: f64 = cols_def.iter().map(|c| c.1).sum();
+    let left_w = if include_gantt { gantt_table_w } else { 32.0 };
+
+    let margin = 18.0;
+    let frame_x = margin;
+    let chart_x0 = frame_x + left_w;
+    let frame_w = left_w + chart_w;
+    let total_w = frame_w + 2.0 * margin;
+
+    let title_banner_h = 34.0;
+    let ruler_row_h = 17.0;
+    let ruler_h = ruler_row_h * 2.0;
+    let gantt_row_h = 24.0;
+    let gantt_h = if include_gantt {
+        (sched.tasks.len() as f64) * gantt_row_h
+    } else {
+        0.0
+    };
+
+    let net_lane_h = 64.0;
+    let net_top_ruler_h = if include_network && !include_gantt {
+        ruler_h
+    } else if include_network {
+        24.0
+    } else {
+        0.0
+    };
+    let net_body_h = if include_network {
+        (adm.lane_count.max(2) as f64) * net_lane_h + 36.0
+    } else {
+        0.0
+    };
+    let net_bot_ruler_h = if include_network { ruler_h } else { 0.0 };
+    let net_h = net_top_ruler_h + net_body_h + net_bot_ruler_h;
+
+    let labor_h = if include_labor { 132.0 } else { 0.0 };
+    let footer_h = if include_gantt && !include_network && !include_labor {
+        28.0
+    } else {
+        58.0
+    };
+
+    let frame_y = margin;
+    let frame_h = title_banner_h
+        + (if include_gantt { ruler_h } else { 0.0 })
+        + gantt_h
+        + net_h
+        + labor_h
+        + footer_h;
+    let total_h = frame_h + 2.0 * margin;
+
+    let x_at = |day_off: f64| -> f64 { chart_x0 + day_off * px_per_day };
+
+    let font_attr = "SimSun, Songti SC, Noto Serif CJK SC, Source Han Serif SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif";
+    let font_css =
+        "'SimSun','Songti SC','Noto Serif CJK SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif";
+    let mut out: Vec<String> = vec![
+        format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{:.0}" height="{:.0}" viewBox="0 0 {:.0} {:.0}" font-family="{}" style="background:#ffffff;font-family:{};">"##,
+            total_w, total_h, total_w, total_h, font_attr, font_css
+        ),
+        "<defs>".to_string(),
+        r##"  <marker id="arrRed" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#ff0000"/></marker>"##.to_string(),
+        r##"  <marker id="arrBlk" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto"><path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#000000"/></marker>"##.to_string(),
+        r##"  <marker id="arrBlu" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#0000ff"/></marker>"##.to_string(),
+        "</defs>".to_string(),
+        format!(r##"<rect x="0" y="0" width="{:.0}" height="{:.0}" fill="#ffffff"/>"##, total_w, total_h),
+        format!(
+            r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>"##,
+            frame_x, frame_y, frame_w, frame_h
+        ),
+        format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="1.0"/>"##,
+            frame_x,
+            frame_y + title_banner_h,
+            frame_x + frame_w,
+            frame_y + title_banner_h
+        ),
+        format!(
+            r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="16" font-weight="700" fill="#000000">{}</text>"##,
+            frame_x + frame_w * 0.5,
+            frame_y + 23.0,
+            xml_escape(&sched.meta.project_name)
+        ),
+    ];
+
+    let mut cur_y = frame_y + title_banner_h;
+
+    // SECTION 1: 9-COLUMN ENGINEERING GANTT CHART
+    if include_gantt {
+        out.push(format!(
+            r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>"##,
+            frame_x, cur_y, gantt_table_w, ruler_h
+        ));
+        let mut cx_run = frame_x;
+        let mut col_x_starts = Vec::with_capacity(cols_def.len());
+        for &(c_title, c_w, _) in cols_def {
+            col_x_starts.push(cx_run);
+            if cx_run > frame_x {
+                out.push(format!(
+                    r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#808080" stroke-width="0.65"/>"##,
+                    cx_run,
+                    cur_y,
+                    cx_run,
+                    cur_y + ruler_h + gantt_h
+                ));
+            }
+            out.push(format!(
+                r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="11" font-weight="600" fill="#000000">{}</text>"##,
+                cx_run + c_w * 0.5,
+                cur_y + 21.0,
+                xml_escape(c_title)
+            ));
+            cx_run += c_w;
+        }
+
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="1.0"/>"##,
+            chart_x0,
+            cur_y,
+            chart_x0,
+            cur_y + ruler_h + gantt_h
+        ));
+        draw_2tier_ruler(
+            &mut out,
+            frame_x,
+            chart_x0,
+            chart_w,
+            cur_y,
+            ruler_row_h,
+            px_per_day,
+            &top_spans,
+            &bot_cells,
+            &top_unit,
+            &bot_unit,
+            false,
+            false,
+        );
+
+        let y_rows_top = cur_y + ruler_h;
+        let y_rows_bot = y_rows_top + gantt_h;
+
+        for (d1, _, _) in &bot_cells {
+            let gx = x_at(*d1 as f64);
+            out.push(format!(
+                r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#d4d4d4" stroke-width="0.6"/>"##,
+                gx, y_rows_top, gx, y_rows_bot
+            ));
+        }
+        for (d1, _, _) in &top_spans {
+            let gx = x_at(*d1 as f64);
+            out.push(format!(
+                r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#999999" stroke-width="0.75"/>"##,
+                gx, y_rows_top, gx, y_rows_bot
+            ));
+        }
+
+        let season_ranges = cal.season_ranges.clone();
+        for d_idx in 0..horizon {
+            let dt = cal.work_offset_to_date(d_idx);
+            for (hs, he, _) in &season_ranges {
+                if *hs <= dt && dt <= *he {
+                    out.push(format!(
+                        r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="#fef9c3" opacity="0.35"/>"##,
+                        x_at(d_idx as f64),
+                        y_rows_top,
+                        px_per_day,
+                        gantt_h
+                    ));
+                }
+            }
+        }
+
+        let mut bar_coords: HashMap<usize, (f64, f64, f64, f64, f64)> = HashMap::new();
+        let by_seq_map: HashMap<usize, &ComputedTask> =
+            sched.tasks.iter().map(|t| (t.seq, t)).collect();
+
+        for (r_idx, t) in sched.tasks.iter().enumerate() {
+            let ry = y_rows_top + (r_idx as f64) * gantt_row_h;
+            let cy = ry + gantt_row_h * 0.5;
+            let op = op_of(t.seq);
+            let fw = if t.is_summary { "700" } else { "400" };
+
+            out.push(format!(
+                r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#c0c0c0" stroke-width="0.6"/>"##,
+                frame_x,
+                ry + gantt_row_h,
+                frame_x + frame_w,
+                ry + gantt_row_h
+            ));
+            out.push(format!(r##"<g opacity="{:.2}">"##, op));
+
+            let (unit_s, qty_s) = split_qty_unit(t);
+            let pred_s = fmt_pred_cell(t);
+            let indent_px = ((t.level.saturating_sub(1)) as f64) * 10.0;
+            let max_name_chars =
+                (((cols_def[2].1 - 10.0 - indent_px) / 11.0).floor() as usize).max(8);
+            let disp_name = truncate_ellipsis_minus1(&t.name, max_name_chars);
+
+            let cell_values = [
+                t.seq.to_string(),
+                t.wbs.clone(),
+                disp_name,
+                unit_s,
+                qty_s,
+                format!("{} d", t.duration),
+                fmt_slash_date(&t.start_date),
+                fmt_slash_date(&t.end_date),
+                pred_s,
+            ];
+
+            let ty = ry + 16.0;
+            for (c_i, val) in cell_values.iter().enumerate() {
+                if val.is_empty() {
+                    continue;
+                }
+                let cx0 = col_x_starts[c_i];
+                let cw = cols_def[c_i].1;
+                let align = cols_def[c_i].2;
+                let (tx, anc) = if c_i == 2 {
+                    (cx0 + 5.0 + indent_px, "start")
+                } else if align == "start" {
+                    (cx0 + 5.0, "start")
+                } else if align == "end" {
+                    (cx0 + cw - 5.0, "end")
+                } else {
+                    (cx0 + cw * 0.5, "middle")
+                };
+                let fsize = if matches!(c_i, 2 | 5 | 6 | 7) {
+                    "10.5"
+                } else {
+                    "10"
+                };
+                out.push(format!(
+                    r##"  <text x="{:.1}" y="{:.1}" text-anchor="{}" font-size="{}" font-weight="{}" fill="#000000">{}</text>"##,
+                    tx,
+                    ty,
+                    anc,
+                    fsize,
+                    fw,
+                    xml_escape(val)
+                ));
+            }
+
+            let bx1 = x_at(t.es as f64);
+            let bx2 = x_at(t.ef as f64);
+            if t.is_summary {
+                let bw = (bx2 - bx1).max(4.0);
+                let sy = ry + 8.0;
+                out.push(format!(
+                    r##"  <rect x="{:.1}" y="{:.1}" width="{:.1}" height="3.2" fill="#000000"/>"##,
+                    bx1, sy, bw
+                ));
+                out.push(format!(
+                    r##"  <polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="#000000"/>"##,
+                    bx1,
+                    sy,
+                    bx1 + 5.0,
+                    sy,
+                    bx1,
+                    sy + 7.2
+                ));
+                out.push(format!(
+                    r##"  <polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="#000000"/>"##,
+                    bx1 + bw,
+                    sy,
+                    bx1 + bw - 5.0,
+                    sy,
+                    bx1 + bw,
+                    sy + 7.2
+                ));
+                let short_sum = slice_chars(&t.name, 18);
+                let est_lbl_w = (char_count(&short_sum) as f64) * 11.0 + 10.0;
+                let right_room = (chart_x0 + chart_w) - (bx1 + bw);
+                if right_room >= est_lbl_w {
+                    out.push(format!(
+                        r##"  <text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">{}</text>"##,
+                        bx1 + bw + 6.0,
+                        sy + 6.5,
+                        xml_escape(&short_sum)
+                    ));
+                } else if bx1 - chart_x0 >= est_lbl_w {
+                    out.push(format!(
+                        r##"  <text x="{:.1}" y="{:.1}" text-anchor="end" font-size="10" fill="#000000">{}</text>"##,
+                        bx1 - 6.0,
+                        sy + 6.5,
+                        xml_escape(&short_sum)
+                    ));
+                }
+                bar_coords.insert(t.seq, (bx1, bx1 + bw, sy + 1.6, sy, sy + 7.0));
+            } else if t.milestone {
+                let d_r = 5.2;
+                let m_col = if t.is_critical { "#ff0000" } else { "#000000" };
+                out.push(format!(
+                    r##"  <polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="{}"/>"##,
+                    bx1,
+                    cy - d_r,
+                    bx1 + d_r,
+                    cy,
+                    bx1,
+                    cy + d_r,
+                    bx1 - d_r,
+                    cy,
+                    m_col
+                ));
+                out.push(format!(
+                    r##"  <text x="{:.1}" y="{:.1}" font-size="9.5" fill="#000000">{}</text>"##,
+                    bx1 + 8.0,
+                    cy + 3.5,
+                    fmt_slash_date(&t.start_date)
+                ));
+                bar_coords.insert(t.seq, (bx1, bx1, cy, cy - d_r, cy + d_r));
+            } else {
+                let bw = (bx2 - bx1).max(2.5);
+                let bh = 10.5;
+                let by = ry + (gantt_row_h - bh) * 0.5;
+                let b_col = if t.is_critical { "#ff0000" } else { "#0000ff" };
+                out.push(format!(
+                    r##"  <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="{}"/>"##,
+                    bx1, by, bw, bh, b_col
+                ));
+                if t.progress_pct > 0.0 {
+                    let pw = bw * (t.progress_pct / 100.0).min(1.0);
+                    out.push(format!(
+                        r##"  <rect x="{:.1}" y="{:.1}" width="{:.1}" height="4.0" fill="#000000"/>"##,
+                        bx1,
+                        by + 3.2,
+                        pw
+                    ));
+                }
+                bar_coords.insert(t.seq, (bx1, bx1 + bw, cy, by, by + bh));
+            }
+            out.push("</g>".to_string());
+        }
+
+        // Orthogonal dependency connector arrows between Gantt bars
+        for t in &sched.tasks {
+            if t.is_summary {
+                continue;
+            }
+            let Some(&(sx1, sx2, scy, s_top, s_bot)) = bar_coords.get(&t.seq) else {
+                continue;
+            };
+            for lk in &t.links {
+                let p_seq = lk.target_seq;
+                let (Some(&pt), Some(&(px1, px2, pcy, _, _))) =
+                    (by_seq_map.get(&p_seq), bar_coords.get(&p_seq))
+                else {
+                    continue;
+                };
+                let both_crit = pt.is_critical && t.is_critical && !pt.is_summary;
+                let l_col = if both_crit { "#ff0000" } else { "#0000ff" };
+                let mk = if both_crit {
+                    "url(#arrRed)"
+                } else {
+                    "url(#arrBlu)"
+                };
+                let op_lk = op_of(t.seq).min(op_of(p_seq));
+                let going_down = scy >= pcy;
+                let target_y_edge = if going_down { s_top - 0.8 } else { s_bot + 0.8 };
+
+                if lk.rel == "SS" {
+                    let turn_x = (px1.min(sx1) - 4.5).max(chart_x0 + 1.5);
+                    out.push(format!(
+                        r##"<path d="M {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1}" fill="none" stroke="{}" stroke-width="1.0" opacity="{:.2}" marker-end="{}"/>"##,
+                        px1,
+                        pcy,
+                        turn_x,
+                        pcy,
+                        turn_x,
+                        scy,
+                        sx1 - 1.0,
+                        scy,
+                        l_col,
+                        op_lk,
+                        mk
+                    ));
+                } else if lk.rel == "FF" {
+                    let turn_x = px2.max(sx2) + 5.0;
+                    out.push(format!(
+                        r##"<path d="M {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1}" fill="none" stroke="{}" stroke-width="1.0" opacity="{:.2}" marker-end="{}"/>"##,
+                        px2,
+                        pcy,
+                        turn_x,
+                        pcy,
+                        turn_x,
+                        scy,
+                        sx2 + 1.0,
+                        scy,
+                        l_col,
+                        op_lk,
+                        mk
+                    ));
+                } else if sx1 >= px2 - 0.5 {
+                    let drop_x = sx1 + 3.0;
+                    let turn_x = (px2 + 3.5).max(drop_x);
+                    out.push(format!(
+                        r##"<path d="M {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1}" fill="none" stroke="{}" stroke-width="1.0" opacity="{:.2}" marker-end="{}"/>"##,
+                        px2, pcy, turn_x, pcy, turn_x, target_y_edge, l_col, op_lk, mk
+                    ));
+                } else {
+                    let mid_y = (pcy + scy) * 0.5;
+                    out.push(format!(
+                        r##"<path d="M {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1}" fill="none" stroke="{}" stroke-width="1.0" opacity="{:.2}" marker-end="{}"/>"##,
+                        px2,
+                        pcy,
+                        px2 + 4.0,
+                        pcy,
+                        px2 + 4.0,
+                        mid_y,
+                        sx1 - 5.0,
+                        mid_y,
+                        sx1 - 5.0,
+                        scy,
+                        sx1 - 1.0,
+                        scy,
+                        l_col,
+                        op_lk,
+                        mk
+                    ));
+                }
+            }
+        }
+
+        if !sched.meta.status_date.is_empty() {
+            let st_dt = parse_date(&sched.meta.status_date, Some(base_dt));
+            let st_off = cal.date_to_work_offset(st_dt);
+            if st_off > 0 && st_off <= horizon {
+                let sx = x_at(st_off as f64);
+                let mut pts = vec![format!("{:.1},{:.1}", sx, y_rows_top)];
+                for t in &sched.tasks {
+                    if !t.is_summary && !t.milestone {
+                        if let Some(&(_, _, t_cy, _, _)) = bar_coords.get(&t.seq) {
+                            if (t.es < st_off && st_off < t.ef) || t.progress_pct > 0.0 {
+                                let prog_day =
+                                    (t.es as f64) + (t.duration as f64) * (t.progress_pct / 100.0);
+                                pts.push(format!("{:.1},{:.1}", x_at(prog_day), t_cy));
+                            }
+                        }
+                    }
+                }
+                pts.push(format!("{:.1},{:.1}", sx, y_rows_bot));
+                out.push(format!(
+                    r##"<polyline points="{}" fill="none" stroke="#ff0000" stroke-width="1.6" stroke-dasharray="5,3"/>"##,
+                    pts.join(" ")
+                ));
+            }
+        }
+
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="1.0"/>"##,
+            frame_x,
+            y_rows_bot,
+            frame_x + frame_w,
+            y_rows_bot
+        ));
+        cur_y = y_rows_bot;
+    }
+
+    // SECTION 2: JGJ/T 121 NATIONAL-STANDARD DUAL-CODE TIME-SCALED NETWORK
+    if include_network {
+        let y_net_body = if !include_gantt {
+            draw_2tier_ruler(
+                &mut out,
+                frame_x,
+                chart_x0,
+                chart_w,
+                cur_y,
+                ruler_row_h,
+                px_per_day,
+                &top_spans,
+                &bot_cells,
+                &top_unit,
+                &bot_unit,
+                false,
+                true,
+            );
+            cur_y + ruler_h
+        } else {
+            out.push(format!(
+                r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="24.0" fill="#ffffff" stroke="#000000" stroke-width="0.8"/>"##,
+                frame_x, cur_y, frame_w
+            ));
+            out.push(format!(
+                r##"<text x="{:.1}" y="{:.1}" font-size="11.5" font-weight="700" fill="#000000">双代号时标网络图（JGJ/T 121 国标规程 · 同轴时间标尺）</text>"##,
+                frame_x + 10.0,
+                cur_y + 16.5
+            ));
+            cur_y + 24.0
+        };
+
+        let y_net_body_bot = y_net_body + net_body_h;
+
+        for (d1, _, _) in &bot_cells {
+            let gx = x_at(*d1 as f64);
+            out.push(format!(
+                r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#d4d4d4" stroke-width="0.6" stroke-dasharray="2,3"/>"##,
+                gx, y_net_body, gx, y_net_body_bot
+            ));
+        }
+        for (d1, _, _) in &top_spans {
+            let gx = x_at(*d1 as f64);
+            out.push(format!(
+                r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#aaaaaa" stroke-width="0.8" stroke-dasharray="3,3"/>"##,
+                gx, y_net_body, gx, y_net_body_bot
+            ));
+        }
+
+        if include_gantt {
+            out.push(format!(
+                r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="1.0"/>"##,
+                chart_x0,
+                y_net_body,
+                chart_x0,
+                y_net_body_bot + net_bot_ruler_h
+            ));
+            let lx = frame_x + 16.0;
+            let ly = y_net_body + 24.0;
+            out.push(format!(
+                r##"<text x="{:.1}" y="{:.1}" font-size="11.5" font-weight="700" fill="#000000">图例与网络说明：</text>"##,
+                lx, ly
+            ));
+            let leg_items: &[(&str, &str, &str, &str, &str, bool)] = &[
+                ("关键工作", "#ff0000", "1.9", "", "url(#arrRed)", false),
+                ("一般工作", "#000000", "1.2", "", "url(#arrBlk)", false),
+                ("虚工作", "#000000", "1.1", "4,2.5", "url(#arrBlk)", false),
+                ("自由时差", "#000000", "1.0", "", "", true),
+            ];
+            for (idx_l, &(l_txt, l_c, l_w, l_dash, l_mk, is_w)) in leg_items.iter().enumerate() {
+                let iy = ly + 22.0 + (idx_l as f64) * 20.0;
+                out.push(format!(
+                    r##"<text x="{:.1}" y="{:.1}" font-size="10.5" fill="#000000">{}</text>"##,
+                    lx,
+                    iy + 4.0,
+                    l_txt
+                ));
+                if is_w {
+                    out.push(format!(
+                        r##"<path d="{}" fill="none" stroke="#000000" stroke-width="1.0"/>"##,
+                        wave_path(lx + 58.0, lx + 112.0, iy, 2.2, 6.0)
+                    ));
+                } else {
+                    let dash_attr = if !l_dash.is_empty() {
+                        format!(r##"stroke-dasharray="{}""##, l_dash)
+                    } else {
+                        String::new()
+                    };
+                    let mk_attr = if !l_mk.is_empty() {
+                        format!(r##"marker-end="{}""##, l_mk)
+                    } else {
+                        String::new()
+                    };
+                    out.push(format!(
+                        r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="{}" {} {}/>"##,
+                        lx + 58.0,
+                        iy,
+                        lx + 110.0,
+                        iy,
+                        l_c,
+                        l_w,
+                        dash_attr,
+                        mk_attr
+                    ));
+                }
+            }
+            let ny_note = ly + 112.0;
+            if ny_note + 24.0 < y_net_body_bot {
+                out.push(format!(
+                    r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">（1）计划工期：{} 至 {}（总工期 {} 日历天）。</text>"##,
+                    lx, ny_note, sched.start_date, sched.end_date, sched.total_calendar_days
+                ));
+            }
+            if ny_note + 42.0 < y_net_body_bot {
+                out.push(format!(
+                    r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">（2）箭线上方为工序名称，下方为持续天数(d)，波形线括号内为自由时差。</text>"##,
+                    lx,
+                    ny_note + 18.0
+                ));
+            }
+        }
+
+        // Red vertical project start baseline
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#ff0000" stroke-width="1.2"/>"##,
+            chart_x0, y_net_body, chart_x0, y_net_body_bot
+        ));
+        out.push(format!(
+            r##"<polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="none" stroke="#ff0000" stroke-width="0.9"/>"##,
+            chart_x0,
+            y_net_body,
+            chart_x0 - 3.5,
+            y_net_body + 6.0,
+            chart_x0 + 3.5,
+            y_net_body + 6.0
+        ));
+        out.push(format!(
+            r##"<polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="none" stroke="#ff0000" stroke-width="0.9"/>"##,
+            chart_x0,
+            y_net_body_bot,
+            chart_x0 - 3.5,
+            y_net_body_bot - 6.0,
+            chart_x0 + 3.5,
+            y_net_body_bot - 6.0
+        ));
+
+        let lane_y = |ln: usize| -> f64 { y_net_body + 34.0 + (ln as f64) * net_lane_h };
+        let node_r = 9.5;
+        let node_pos: HashMap<usize, (f64, f64)> = adm
+            .nodes
+            .iter()
+            .map(|nd| (nd.num, (x_at(nd.time as f64), lane_y(nd.lane))))
+            .collect();
+
+        for dm in &adm.dummies {
+            let (x1, y1) = node_pos[&dm.i];
+            let (x2, y2) = node_pos[&dm.j];
+            let col = if dm.is_critical { "#ff0000" } else { "#000000" };
+            let mk = if dm.is_critical {
+                "url(#arrRed)"
+            } else {
+                "url(#arrBlk)"
+            };
+            if (x2 - x1).abs() < 1.5 {
+                let sy1 = y1 + if y2 > y1 { node_r } else { -node_r };
+                let sy2 = y2 + if y2 > y1 { -node_r - 1.5 } else { node_r + 1.5 };
+                out.push(format!(
+                    r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="1.05" stroke-dasharray="4,2.5" marker-end="{}"/>"##,
+                    x1, sy1, x2, sy2, col, mk
+                ));
+            } else if (y2 - y1).abs() <= 3.0 {
+                out.push(format!(
+                    r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="1.05" stroke-dasharray="4,2.5" marker-end="{}"/>"##,
+                    x1 + node_r,
+                    y1,
+                    x2 - node_r - 1.5,
+                    y2,
+                    col,
+                    mk
+                ));
+            } else {
+                let ey = y2 + if y2 > y1 { -node_r - 1.5 } else { node_r + 1.5 };
+                out.push(format!(
+                    r##"<path d="M {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1}" fill="none" stroke="{}" stroke-width="1.05" stroke-dasharray="4,2.5" marker-end="{}"/>"##,
+                    x1 + node_r,
+                    y1,
+                    x2,
+                    y1,
+                    x2,
+                    ey,
+                    col,
+                    mk
+                ));
+            }
+        }
+
+        let mut lane_acts: HashMap<usize, Vec<&AdmActivityArrow>> = HashMap::new();
+        for a in &adm.activities {
+            lane_acts.entry(a.lane).or_default().push(a);
+        }
+        let mut act_slot_idx: HashMap<usize, usize> = HashMap::new();
+        let mut act_avail_px: HashMap<usize, f64> = HashMap::new();
+        for ln_list in lane_acts.values_mut() {
+            ln_list.sort_by_key(|z| (z.es, z.ef));
+            for (idx_in_ln, a) in ln_list.iter().enumerate() {
+                act_slot_idx.insert(a.task_seq, idx_in_ln);
+                let next_es = if idx_in_ln + 1 < ln_list.len() {
+                    ln_list[idx_in_ln + 1].es
+                } else {
+                    horizon + 20
+                };
+                let span_days = a.duration.max(next_es - a.es);
+                act_avail_px.insert(
+                    a.task_seq,
+                    ((span_days as f64) * px_per_day - 6.0).max(34.0),
+                );
+            }
+        }
+
+        for act in &adm.activities {
+            let op = op_of(act.task_seq);
+            let y_ln = lane_y(act.lane);
+            let x_start = x_at(act.es as f64);
+            let x_ef = x_at(act.ef as f64);
+            let (x_tgt, y_tgt) = node_pos[&act.j];
+            let (x_s_node, y_s_node) = node_pos[&act.i];
+            let a_col = if act.is_critical {
+                "#ff0000"
+            } else {
+                "#000000"
+            };
+            let a_w = if act.is_critical { "1.9" } else { "1.2" };
+            let a_mk = if act.is_critical {
+                "url(#arrRed)"
+            } else {
+                "url(#arrBlk)"
+            };
+
+            out.push(format!(r##"<g opacity="{:.2}">"##, op));
+            let ax1 = if (y_s_node - y_ln).abs() > 2.0 || (x_s_node - x_start).abs() > 2.0 {
+                let sy_off = if y_ln > y_s_node { node_r } else { -node_r };
+                out.push(format!(
+                    r##"  <path d="M {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1}" fill="none" stroke="{}" stroke-width="1.05"/>"##,
+                    x_s_node,
+                    y_s_node + sy_off,
+                    x_start,
+                    y_s_node + sy_off,
+                    x_start,
+                    y_ln,
+                    a_col
+                ));
+                x_start
+            } else {
+                x_start + node_r
+            };
+
+            let has_wave = act.wave_ff > 0 && (x_tgt - x_ef) > 3.0;
+            let same_end_lane = (y_tgt - y_ln).abs() <= 2.0;
+
+            if act.milestone {
+                out.push(format!(
+                    r##"  <polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="#ff0000"/>"##,
+                    x_start,
+                    y_ln - 5.5,
+                    x_start + 5.5,
+                    y_ln,
+                    x_start,
+                    y_ln + 5.5,
+                    x_start - 5.5,
+                    y_ln
+                ));
+            } else {
+                let raw_ax2 = if !has_wave && same_end_lane {
+                    x_ef - (node_r + 1.5)
+                } else {
+                    x_ef
+                };
+                let ax2 = (ax1 + 3.0).max(raw_ax2);
+                let mk_part = if has_wave || !same_end_lane {
+                    String::new()
+                } else {
+                    format!(r##"marker-end="{}""##, a_mk)
+                };
+                out.push(format!(
+                    r##"  <line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="{}" {}/>"##,
+                    ax1, y_ln, ax2, y_ln, a_col, a_w, mk_part
+                ));
+
+                if has_wave {
+                    let wx2 = if same_end_lane {
+                        x_tgt - node_r - 1.5
+                    } else {
+                        x_tgt
+                    };
+                    let w_mk = if same_end_lane {
+                        r##"marker-end="url(#arrBlk)""##
+                    } else {
+                        ""
+                    };
+                    out.push(format!(
+                        r##"  <path d="{}" fill="none" stroke="#000000" stroke-width="1.0" {}/>"##,
+                        wave_path(x_ef, (x_ef + 3.0).max(wx2), y_ln, 2.2, 6.0),
+                        w_mk
+                    ));
+                    if wx2 - x_ef >= 26.0 {
+                        out.push(format!(
+                            r##"  <text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="9" fill="#000000">({})</text>"##,
+                            (x_ef + wx2) * 0.5,
+                            y_ln - 5.0,
+                            act.wave_ff
+                        ));
+                    }
+                }
+
+                if !same_end_lane {
+                    let end_y = if y_tgt > y_ln {
+                        y_tgt - (node_r + 1.5)
+                    } else {
+                        y_tgt + (node_r + 1.5)
+                    };
+                    let vx = if has_wave { x_tgt } else { x_ef };
+                    let v_col = if has_wave { "#000000" } else { a_col };
+                    let v_mk = if has_wave { "url(#arrBlk)" } else { a_mk };
+                    out.push(format!(
+                        r##"  <path d="M {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1}" fill="none" stroke="{}" stroke-width="1.05" marker-end="{}"/>"##,
+                        vx, y_ln, x_tgt, y_ln, x_tgt, end_y, v_col, v_mk
+                    ));
+                }
+
+                let mid_x = (chart_x0 + 20.0).max((ax1 + (ax1 + 10.0).max(x_ef)) * 0.5);
+                let avail_w = *act_avail_px.get(&act.task_seq).unwrap_or(&120.0);
+                let max_chars = ((avail_w / 10.5).floor() as usize).clamp(3, 18);
+                let short_n = if char_count(&act.name) > max_chars {
+                    format!("{}…", slice_chars(&act.name, max_chars))
+                } else {
+                    act.name.clone()
+                };
+                let is_narrow = (x_ef - ax1) < 76.0;
+                let slot_idx = *act_slot_idx.get(&act.task_seq).unwrap_or(&0);
+                let (y_above, y_below) = if is_narrow {
+                    if slot_idx % 2 == 1 {
+                        (y_ln - 23.0, y_ln + 26.0)
+                    } else {
+                        (y_ln - 13.5, y_ln + 18.0)
+                    }
+                } else {
+                    (y_ln - 6.0, y_ln + 13.5)
+                };
+                out.push(format!(
+                    r##"  <text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="10" fill="#000000">{}</text>"##,
+                    mid_x,
+                    y_above,
+                    xml_escape(&short_n)
+                ));
+                out.push(format!(
+                    r##"  <text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="9.5" fill="#000000">{}</text>"##,
+                    mid_x, y_below, act.duration
+                ));
+            }
+            out.push("</g>".to_string());
+        }
+
+        for nd in &adm.nodes {
+            let (nx, ny) = node_pos[&nd.num];
+            let nc = if nd.is_critical { "#ff0000" } else { "#000000" };
+            let nw = if nd.is_critical { "1.5" } else { "1.1" };
+            out.push(format!(
+                r##"<circle cx="{:.1}" cy="{:.1}" r="{:.1}" fill="#ffffff" stroke="{}" stroke-width="{}"/>"##,
+                nx, ny, node_r, nc, nw
+            ));
+            out.push(format!(
+                r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="9.5" fill="{}">{}</text>"##,
+                nx,
+                ny + 3.5,
+                nc,
+                nd.num
+            ));
+        }
+
+        draw_2tier_ruler(
+            &mut out,
+            frame_x,
+            chart_x0,
+            chart_w,
+            y_net_body_bot,
+            ruler_row_h,
+            px_per_day,
+            &top_spans,
+            &bot_cells,
+            &top_unit,
+            &bot_unit,
+            true,
+            !include_gantt,
+        );
+        cur_y = y_net_body_bot + net_bot_ruler_h;
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="1.0"/>"##,
+            frame_x,
+            cur_y,
+            frame_x + frame_w,
+            cur_y
+        ));
+    }
+
+    // SECTION 3: CO-AXIAL ENGINEERING LABOR HISTOGRAM
+    if include_labor {
+        out.push(format!(
+            r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="24.0" fill="#ffffff" stroke="#000000" stroke-width="0.8"/>"##,
+            frame_x, cur_y, frame_w
+        ));
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" font-size="11" font-weight="700" fill="#000000">劳动力动态分布图（单班高峰：{}人 / 两班在册峰值：{}人 / 日均：{:.1}人）</text>"##,
+            frame_x + 10.0,
+            cur_y + 16.5,
+            sched.peak_single_shift_workers,
+            sched.peak_registered_workers,
+            sched.avg_single_shift_workers
+        ));
+        let plot_top = cur_y + 34.0;
+        let plot_bot = cur_y + labor_h - 10.0;
+        let plot_h = plot_bot - plot_top;
+        let peak_max = sched
+            .peak_registered_workers
+            .max(sched.peak_single_shift_workers)
+            .max(10);
+        let max_y_val = (((peak_max as f64) / 10.0).ceil() as i32 * 10).max(10);
+
+        for frac in [0.0f64, 0.5, 1.0] {
+            let gy = plot_bot - frac * plot_h;
+            let gv = py_round(frac * (max_y_val as f64));
+            out.push(format!(
+                r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#d4d4d4" stroke-width="0.7" stroke-dasharray="3,3"/>"##,
+                chart_x0,
+                gy,
+                chart_x0 + chart_w,
+                gy
+            ));
+            out.push(format!(
+                r##"<text x="{:.1}" y="{:.1}" text-anchor="end" font-size="9.5" fill="#000000">{}人</text>"##,
+                chart_x0 - 6.0,
+                gy + 3.5,
+                gv
+            ));
+        }
+
+        if !sched.daily_single_shift_workers.is_empty() && sched.peak_single_shift_workers > 0 {
+            let mut poly_pts = vec![format!("{:.1},{:.1}", chart_x0, plot_bot)];
+            let mut line_pts = Vec::with_capacity(sched.daily_single_shift_workers.len() * 2);
+            for (d_i, &w_val) in sched.daily_single_shift_workers.iter().enumerate() {
+                let px1 = x_at(d_i as f64);
+                let px2 = x_at((d_i + 1) as f64);
+                let py = plot_bot - ((w_val as f64) / (max_y_val as f64)) * plot_h;
+                line_pts.push(format!("{:.1},{:.1}", px1, py));
+                line_pts.push(format!("{:.1},{:.1}", px2, py));
+            }
+            poly_pts.extend(line_pts.iter().cloned());
+            poly_pts.push(format!(
+                "{:.1},{:.1}",
+                x_at(sched.daily_single_shift_workers.len() as f64),
+                plot_bot
+            ));
+            out.push(format!(
+                r##"<polygon points="{}" fill="#e5e7eb" opacity="0.65"/>"##,
+                poly_pts.join(" ")
+            ));
+            out.push(format!(
+                r##"<polyline points="{}" fill="none" stroke="#000000" stroke-width="1.4"/>"##,
+                line_pts.join(" ")
+            ));
+
+            let pk_x = x_at((sched.peak_worker_day_offset as f64) + 0.5);
+            let pk_y =
+                plot_bot - ((sched.peak_single_shift_workers as f64) / (max_y_val as f64)) * plot_h;
+            out.push(format!(
+                r##"<circle cx="{:.1}" cy="{:.1}" r="3.0" fill="#ff0000"/>"##,
+                pk_x, pk_y
+            ));
+            let pk_date_short = if sched.peak_worker_date.len() >= 10 {
+                &sched.peak_worker_date[5..]
+            } else {
+                sched.peak_worker_date.as_str()
+            };
+            out.push(format!(
+                r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ff0000">高峰 {}人 ({})</text>"##,
+                pk_x.max(chart_x0 + 50.0).min(chart_x0 + chart_w - 70.0),
+                (pk_y - 5.0).max(plot_top + 9.0),
+                sched.peak_single_shift_workers,
+                pk_date_short
+            ));
+        }
+
+        cur_y += labor_h;
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="1.0"/>"##,
+            frame_x,
+            cur_y,
+            frame_x + frame_w,
+            cur_y
+        ));
+    }
+
+    // SECTION 4: AUTHENTIC ENGINEERING FOOTER
+    if footer_h <= 30.0 {
+        let cy_f = cur_y + 18.0;
+        let lx0 = frame_x + 24.0;
+        out.push(format!(
+            r##"<rect x="{:.1}" y="{:.1}" width="26" height="8" fill="#ff0000"/>"##,
+            lx0,
+            cy_f - 8.5
+        ));
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" font-size="10.5" fill="#000000">关键线路</text>"##,
+            lx0 + 32.0,
+            cy_f - 1.0
+        ));
+        out.push(format!(
+            r##"<rect x="{:.1}" y="{:.1}" width="26" height="8" fill="#0000ff"/>"##,
+            lx0 + 96.0,
+            cy_f - 8.5
+        ));
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" font-size="10.5" fill="#000000">非关键线路</text>"##,
+            lx0 + 128.0,
+            cy_f - 1.0
+        ));
+        out.push(format!(
+            r##"<rect x="{:.1}" y="{:.1}" width="26" height="3" fill="#000000"/>"##,
+            lx0 + 202.0,
+            cy_f - 6.5
+        ));
+        out.push(format!(
+            r##"<polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="#000000"/>"##,
+            lx0 + 202.0,
+            cy_f - 6.5,
+            lx0 + 206.0,
+            cy_f - 6.5,
+            lx0 + 202.0,
+            cy_f - 1.0
+        ));
+        out.push(format!(
+            r##"<polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="#000000"/>"##,
+            lx0 + 228.0,
+            cy_f - 6.5,
+            lx0 + 224.0,
+            cy_f - 6.5,
+            lx0 + 228.0,
+            cy_f - 1.0
+        ));
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" font-size="10.5" fill="#000000">分部汇总</text>"##,
+            lx0 + 235.0,
+            cy_f - 1.0
+        ));
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="10.5" fill="#000000">第 1 页</text>"##,
+            frame_x + frame_w * 0.5,
+            cy_f - 1.0
+        ));
+    } else {
+        let leg_box_w = 138.0;
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="0.9"/>"##,
+            frame_x + leg_box_w,
+            cur_y,
+            frame_x + leg_box_w,
+            cur_y + footer_h
+        ));
+        let lx = frame_x + 10.0;
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">关键工作</text>"##,
+            lx,
+            cur_y + 15.0
+        ));
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#ff0000" stroke-width="1.8" marker-end="url(#arrRed)"/>"##,
+            lx + 48.0,
+            cur_y + 11.5,
+            lx + 112.0,
+            cur_y + 11.5
+        ));
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">一般工作</text>"##,
+            lx,
+            cur_y + 29.0
+        ));
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="1.2" marker-end="url(#arrBlk)"/>"##,
+            lx + 48.0,
+            cur_y + 25.5,
+            lx + 112.0,
+            cur_y + 25.5
+        ));
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">虚工作</text>"##,
+            lx,
+            cur_y + 43.0
+        ));
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="1.0" stroke-dasharray="4,2.5" marker-end="url(#arrBlk)"/>"##,
+            lx + 48.0,
+            cur_y + 39.5,
+            lx + 112.0,
+            cur_y + 39.5
+        ));
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">时差</text>"##,
+            lx,
+            cur_y + 54.5
+        ));
+        out.push(format!(
+            r##"<path d="{}" fill="none" stroke="#000000" stroke-width="1.0"/>"##,
+            wave_path(lx + 48.0, lx + 114.0, cur_y + 51.5, 2.0, 5.5)
+        ));
+
+        let nx = frame_x + leg_box_w + 12.0;
+        let stamp_w = 290.0;
+        let sx0 = frame_x + frame_w - stamp_w;
+        let has_stamp = sx0 > nx + 620.0;
+        let avail_notes_px = (if has_stamp { sx0 } else { frame_x + frame_w }) - (nx + 42.0);
+        let max_crit_chars = (((avail_notes_px / 10.6).floor() as isize) - 6).max(24) as usize;
+        let raw_crit = sched.critical_path_names.join("→");
+        let crit_chain = if raw_crit.is_empty() {
+            "详见图中红线所示".to_string()
+        } else {
+            truncate_ellipsis_minus1(&raw_crit, max_crit_chars)
+        };
+
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" font-size="10.5" font-weight="700" fill="#000000">说明：</text>"##,
+            nx,
+            cur_y + 15.0
+        ));
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">（1）本工程计划开工日期为 {}，计划完工日期为 {}，计划总工期 {} 日历天。</text>"##,
+            nx + 36.0,
+            cur_y + 15.0,
+            sched.start_date,
+            sched.end_date,
+            sched.total_calendar_days
+        ));
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">（2）关键线路：{}。</text>"##,
+            nx + 36.0,
+            cur_y + 32.5,
+            xml_escape(&crit_chain)
+        ));
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">（3）本图依据 JGJ/T 121《工程网络计划技术规程》编制；箭线上方为工序名称，下方为工期(d)，波形线括号内为自由时差(d)。</text>"##,
+            nx + 36.0,
+            cur_y + 49.5
+        ));
+
+        if has_stamp {
+            let today_iso = Local::now().format("%Y-%m-%d").to_string();
+            out.push(format!(
+                r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="0.9"/>"##,
+                sx0,
+                cur_y,
+                sx0,
+                cur_y + footer_h
+            ));
+            out.push(format!(
+                r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="0.8"/>"##,
+                sx0,
+                cur_y + footer_h * 0.5,
+                frame_x + frame_w,
+                cur_y + footer_h * 0.5
+            ));
+            out.push(format!(
+                r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">编制：{}    审核：{}    批准：{}</text>"##,
+                sx0 + 10.0,
+                cur_y + 19.0,
+                xml_escape(&sched.meta.author),
+                xml_escape(&sched.meta.reviewer),
+                xml_escape(&sched.meta.approver)
+            ));
+            out.push(format!(
+                r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">图号：{}    日期：{}</text>"##,
+                sx0 + 10.0,
+                cur_y + 47.0,
+                xml_escape(&sched.meta.drawing_no),
+                today_iso
+            ));
+        }
+    }
+
+    out.push("</svg>".to_string());
+    out.join("\n")
+}
+
+fn shared_fontdb() -> &'static (Arc<usvg::fontdb::Database>, String) {
+    static FONT_STATE: OnceLock<(Arc<usvg::fontdb::Database>, String)> = OnceLock::new();
+    FONT_STATE.get_or_init(|| {
+        let mut db = usvg::fontdb::Database::new();
+        db.load_system_fonts();
+
+        let candidates = [
+            "SimSun",
+            "NSimSun",
+            "Songti SC",
+            "STSong",
+            "Noto Serif CJK SC",
+            "Source Han Serif SC",
+            "Source Han Serif CN",
+            "Noto Sans CJK SC",
+            "Source Han Sans SC",
+            "Source Han Sans CN",
+            "Microsoft YaHei",
+            "PingFang SC",
+            "WenQuanYi Micro Hei",
+            "Droid Sans Fallback",
+            "Arial Unicode MS",
+        ];
+
+        let mut available: HashSet<String> = HashSet::new();
+        for face in db.faces() {
+            for (fam, _) in &face.families {
+                available.insert(fam.clone());
+            }
+        }
+
+        let best = candidates
+            .iter()
+            .find(|&&c| available.contains(c))
+            .copied()
+            .unwrap_or("sans-serif")
+            .to_string();
+
+        db.set_serif_family(&best);
+        db.set_sans_serif_family(&best);
+        db.set_monospace_family(&best);
+        (Arc::new(db), best)
+    })
+}
+
+/// Pure-Rust in-memory SVG -> 300-DPI PNG rasterizer via `resvg` + `tiny-skia` (ZERO headless Chrome needed!).
+pub fn export_svg_to_png(svg_content: &str, out_png: &Path, scale: f32) -> Result<PathBuf> {
+    if let Some(parent) = out_png.parent() {
+        fs::create_dir_all(parent)?;
+    }
+
+    let (fontdb, best_family) = shared_fontdb();
+    let opt = usvg::Options {
+        font_family: best_family.clone(),
+        fontdb: Arc::clone(fontdb),
+        ..usvg::Options::default()
+    };
+
+    let tree = usvg::Tree::from_str(svg_content, &opt)
+        .map_err(|e| anyhow!("SVG 解析失败 (usvg): {}", e))?;
+
+    let base_size = tree.size();
+    let bw = base_size.width().max(1.0);
+    let bh = base_size.height().max(1.0);
+    let max_dim_scale = 8192.0_f32 / bw.max(bh);
+    let max_area_scale = (48_000_000.0_f64 / ((bw as f64) * (bh as f64))).sqrt() as f32;
+    let eff_scale = scale
+        .clamp(0.5, 4.0)
+        .min(max_dim_scale)
+        .min(max_area_scale)
+        .max(0.35);
+    let target_w = ((bw * eff_scale).ceil() as u32).max(1);
+    let target_h = ((bh * eff_scale).ceil() as u32).max(1);
+
+    let mut pixmap = tiny_skia::Pixmap::new(target_w, target_h)
+        .ok_or_else(|| anyhow!("创建 {}x{} PNG 画布失败", target_w, target_h))?;
+    pixmap.fill(tiny_skia::Color::WHITE);
+
+    let ts = tiny_skia::Transform::from_scale(eff_scale, eff_scale);
+    resvg::render(&tree, ts, &mut pixmap.as_mut());
+
+    pixmap
+        .save_png(out_png)
+        .map_err(|e| anyhow!("写入 PNG 文件失败 ({}): {}", out_png.display(), e))?;
+    Ok(out_png.to_path_buf())
+}

@@ -1,33 +1,43 @@
-# 🦓 OpenZebra（开源斑马级工程进度计划引擎）
+# 🦓 OpenZebra
 
-**English** | [简体中文](./README_ZH.md)
+<p align="center">
+  <b>Pure-Rust Construction Engineering Schedule, JGJ/T 121 Dual-Code Time-Scaled Network & AutoCAD DXF Engine</b><br>
+  <b>English</b> · <a href="./README_ZH.md">简体中文</a>
+</p>
 
-**No commercial Zebra Progress (¥3,000/yr + cloud login) or MS Project needed.** Drop in an Excel schedule—or ask any AI Agent in one sentence—to deterministically compute Critical Path Method (CPM) schedules and export **WBS Gantt Charts + Chinese National-Standard Dual-Code Time-Scaled Network Diagrams (双代号时标网络图, JGJ/T 121) + Co-axial Labor Dynamic Curves + Multi-Layer AutoCAD `.dxf` Drawings + MS Project `.xml`**.
+<p align="center">
+  <img src="https://img.shields.io/badge/Core-100%25%20Rust-b7410e?style=flat-square&logo=rust" alt="100% Rust">
+  <img src="https://img.shields.io/badge/Runtime%20Deps-Zero%20(No%20Python%20%2F%20No%20Java%20%2F%20No%20Chrome)-0f766e?style=flat-square" alt="Zero Runtime Deps">
+  <img src="https://img.shields.io/badge/Formats-.mpp%20%7C%20.xlsx%20%7C%20.xml%20%7C%20.dxf%20%7C%20.svg%20%7C%20.png-1d4ed8?style=flat-square" alt="Formats">
+  <img src="https://img.shields.io/badge/MCP-Stdio%20%26%20Skill%20Ready-7c3aed?style=flat-square" alt="MCP Ready">
+  <img src="https://img.shields.io/badge/License-AGPL--3.0--only-111827?style=flat-square" alt="AGPL-3.0">
+</p>
 
-**100% Local & Offline · Zero External Python/JS Dependencies · Ready for Claude Code / Cursor / Codex / Antigravity / QuickAgent**
+**No commercial Zebra Progress (¥3,000/yr + cloud login), no MS Project, and no Python/Java/Chrome runtime required.** Drop in a native binary Microsoft Project `.mpp` file or an Excel formula schedule `.xlsx`—or ask any AI Agent in one sentence—to deterministically compute Critical Path Method (CPM) schedules in milliseconds and export **1:1 Field-Authentic WBS Gantt Charts + Chinese National-Standard Dual-Code Time-Scaled Network Diagrams (`双代号时标网络图`, `JGJ/T 121`) + Co-axial Labor Dynamic Curves + Native 300-DPI PNGs + Multi-Layer AutoCAD `.dxf` Drawings**.
 
-![OpenZebra 3-Chart Co-axial Engineering Drawing](./docs/showcase_combo.png)
+![OpenZebra 1:1 Field-Authentic Engineering Schedule Output](./docs/showcase_combo.png)
 
 ---
 
-## ✨ Why OpenZebra?
+## ✨ Key Capabilities
 
-1. **Synchronized "1-Table, 3-Charts" Engineering View**:
-   - **WBS Hierarchical Gantt Chart** with summary rollups, milestones (`◆`), stop-work holiday shading, and progress frontline (`前锋线`);
-   - **Dual-Code Time-Scaled Network Diagram (`双代号时标网络图`)** with strictly topological circle event nodes (`①→②`, `i < j`), double-red critical spine, **horizontal wavy free-float lines (`水平波形线 FF`)**, and dashed dummy/lag connectors (`虚工作`);
-   - **Co-axial Daily Labor Dynamic Curve** directly underneath the shared time scale, tracking both single-shift concurrent peak crew and two-shift registered crew totals.
-2. **Chief-Engineer UX (MS Project Speed + Zebra Convenience)**:
-   - Drag & drop **native Microsoft Project binary `.mpp` / `.xml`, Excel (`.xlsx`/`.xls`/`.csv`), or exported schedule `.pdf`**: parses `.mpp` OLE2 binary streams and Excel cell formulas (`=F4+1`, `=E3+3`) directly into live `FS` / `SS+Lag` dependencies with zero Java/third-party packages;
-   - Inline spreadsheet cells accept shorthand like `1`, `1SS+5`, `3FS-2`, `2FF+4` with instant downstream recalculation;
-   - **Single-Path Spotlight (`单线聚光灯`)**: click any activity row or arrow to highlight its entire upstream + downstream dependency chain while dimming unrelated clutter.
-3. **True Engineering Deliverables**:
-   - **Native Multi-Layer AutoCAD `.dxf`** (`0_TITLE_BLOCK`, `1_TIME_AXIS`, `2_WBS_TABLE`, `3_CRITICAL_PATH`, `4_NORMAL_WORK`, `5_WAVE_FF`, `6_DUMMY_WORK`, `7_EVENT_NODES`, `8_LABOR_CURVE`, `9_TEXT_NOTES`);
-   - **300-DPI Crisp PNG & Vector SVG / A3 PDF** ready to embed straight into Word `.docx` construction organization designs (`施工组织设计 / 危大工程专项施工方案`);
-   - **Lossless MS Project (`.xml` MSPDI) & Multi-Sheet Excel (`.xlsx`)** bidirectional import/export;
-   - **Construction Plan Chapter 3 Bridge**: auto-generates locked 7-column `表3.1-1 施工计划工期表` Markdown + `resource_bus.json`.
-4. **Zero-Dependency & USB-Portable**:
-   - Python core uses **only Python 3 standard library** (`dependencies = []`);
-   - `web/open-zebra.html` runs **100% standalone offline** by double-clicking in any browser (even parses `.xlsx` and exports `.dxf` pure client-side!).
+1. **Single-Binary Pure-Rust Core (`open-zebra`)**:
+   - Compiles into one self-contained native binary (~8.6 MB) embedding the full CPM/ADM solver, `.mpp`/`.xlsx` parsers, `resvg` + `tiny-skia` in-memory 300-DPI PNG rasterizer, AutoCAD `.dxf` writer, MCP JSON-RPC server, and the standalone offline HTML5 workbench (`open-zebra bundle-html`).
+   - Replays 28 real-world multi-hundred-task engineering `.mpp`/`.xlsx` schedules in **~45 ms per project** (excluding rasterization) with zero external runtime dependencies.
+2. **Direct Binary `.mpp` & Excel Formula (`.xlsx`) Ingestion**:
+   - Native OLE2 Compound File Binary (`.mpp`, Project 2003–2024) stream parser supporting WBS outline hierarchy, deleted-slot filtering, custom `Text1..Text5` engineering quantities/units, and `FS` / `SS` / `FF` / `SF` + positive/negative `Lag` links;
+   - Smart Excel `.xlsx` reader that skips `<col hidden="1"/>` scratch columns and extracts live `FS` / `SS+Lag` dependencies directly from cell formulas (`=F4+1`, `=E3+3`, `=F6+3`).
+3. **1:1 Field-Authentic Engineering Blueprints**:
+   - **9-Column MS Project / Zebra Gantt Chart**: `标识号 | 大纲数字 | 任务名称 | 单位 | 工程量 | 工期 | 开始时间 | 完成时间 | 前置任务`, natural 2-tier `年/季/月/日` rulers, sharp `#FF0000` critical & `#0000FF` normal bars, `#000000` downward-hooked summary beams (`┏━━━━┓`), and orthogonal right-angle dependency step-arrows (`┐▼` / `┌►`);
+   - **National-Standard `JGJ/T 121` Red/Black Dual-Code Time-Scaled Network (`双代号时标网络图`)**: strictly topological circle event nodes (`①→②`, `i < j`), red critical spine, horizontal black wavy free-float lines (`(FF)` annotated above wave), dashed dummy arrows (`虚工作`), mirrored top/bottom calendar rulers, and standard `图例 + 说明` block;
+   - **Native Layered AutoCAD `.dxf`** (`SOLID`-filled red/blue bars, layered `3_CRITICAL_PATH`, `4_GANTT_BLUE`, `5_ADM_NORMAL_WORK`, `6_DUMMY_WORK`, `7_EVENT_NODES`, `8_LABOR_CURVE`) ready for AutoCAD / ZWCAD / GstarCAD;
+   - **Construction Plan Chapter 3 Bridge**: locked 7-column `表3.1-1 施工计划工期表` Markdown + `resource_bus.json` distinguishing single-shift concurrent peak crew from two-shift registered crew totals.
+4. **Zero-Install Offline HTML5 Workbench (`web/open-zebra.html`)**:
+   - Double-click in any browser on an offline meeting-room PC (even parses `.mpp` & `.xlsx` and exports `.dxf` pure client-side!), featuring inline `1SS+5` spreadsheet editing and **Single-Path Spotlight (`单线聚光灯`)**.
+
+| JGJ/T 121 Red/Black Dual-Code Time-Scaled Network | Native AutoCAD `.dxf` Verified in CAD Engine |
+| --- | --- |
+| ![Dual-Code Network](./docs/showcase_network.png) | ![AutoCAD DXF](./docs/showcase_cad_dxf.png) |
 
 ![OpenZebra Interactive Workbench](./docs/showcase_workbench.png)
 
@@ -35,34 +45,39 @@
 
 ## 🚀 One-Sentence Install for Any AI Agent
 
-Paste this prompt into **Claude Code, Cursor, Codex, Antigravity, Windsurf, or Cline**:
+Paste into **Claude Code, Cursor, Codex, Antigravity, QuickAgent, Windsurf, or Cline**:
 
 ```text
-Clone https://github.com/yqy624/open-zebra , run ./install.sh, register `open-zebra mcp` as an MCP server (or CLI skill), generate a sample 600m tunnel construction schedule with Gantt + Dual-Code Time-Scaled Network + AutoCAD DXF to verify, and show me the outputs.
+Clone https://github.com/yqy624/open-zebra , run ./install.sh to build and install the native Rust `open-zebra` binary, register `open-zebra mcp` as an MCP server, generate a sample 600m tunnel construction schedule with Gantt + JGJ/T 121 Dual-Code Time-Scaled Network + AutoCAD DXF to verify, and show me the outputs.
 ```
 
-### Manual CLI & MCP Quickstart
+### CLI & MCP Quickstart
 
 ```bash
 git clone https://github.com/yqy624/open-zebra.git
 cd open-zebra
 ./install.sh
 
-# 1. Generate full deliverables from an engineering craft template (tunnel | pit | building | steel | road)
+# 1. Generate full 12-file deliverable suite from an engineering craft template (tunnel | pit | building | steel | road)
 open-zebra template --type tunnel --name "交通洞施工总进度计划" --length 600 --start 2027-03-01 --out-dir ./out
 
-# 2. Drop in any Excel (.xlsx/.xls/.csv), MS Project (.xml), or schedule PDF and auto-chain logic -> PNG + SVG + DXF + XML
-open-zebra import ./schedule.xlsx --out-dir ./out
+# 2. Convert any MS Project (.mpp/.xml), Excel (.xlsx/.xls/.csv), or schedule PDF -> 300-DPI PNG + SVG + AutoCAD .dxf + Table 3.1-1
+open-zebra import ./schedule.mpp --out-dir ./out
 
-# 3. Export a zero-install single-file offline HTML workbench for USB / meeting room projection
+# 3. Extract the embedded zero-install single-file offline HTML workbench for USB / meeting room projection
 open-zebra bundle-html -o ./OpenZebra-Workbench.html
 
-# 4. Run as an MCP stdio server
+# 4. Run as an MCP stdio server or local Studio HTTP service
 open-zebra mcp
+open-zebra serve --port 18945
+
+# 5. Run full Rust integration test suite & Clippy
+cargo test
+cargo clippy --all-targets -- -D warnings
 ```
 
 ---
 
 ## 📄 License
 
-Licensed under **`AGPL-3.0-only`** (see [LICENSE](./LICENSE)). Free for engineers, researchers, and open-source use. For closed-source commercial embedding or enterprise licensing, please open an issue on [GitHub Issues](https://github.com/yqy624/open-zebra/issues).
+Licensed under **`AGPL-3.0-only`** (see [LICENSE](./LICENSE)). Free for engineers, construction teams, researchers, and open-source use. For closed-source commercial embedding or enterprise licensing, please open an issue on [GitHub Issues](https://github.com/yqy624/open-zebra/issues).
