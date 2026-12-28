@@ -1,7 +1,7 @@
 # 🦓 OpenZebra（开源斑马级工程进度计划纯 Rust 引擎）
 
 <p align="center">
-  <a href="./README.md">English</a> · <b>简体中文</b>
+  <a href="./README.md">English</a> · <b>简体中文</b> · <a href="https://yqy624.github.io/open-zebra/"><b>🌐 在线免安装直接体验（支持拖入 .mpp / .xlsx）</b></a> · <a href="https://github.com/yqy624/open-zebra/releases"><b>📦 下载 Windows / Linux / macOS 单文件版</b></a>
 </p>
 
 <p align="center">
