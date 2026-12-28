@@ -17,7 +17,7 @@
    - **Dual-Code Time-Scaled Network Diagram (`双代号时标网络图`)** with strictly topological circle event nodes (`①→②`, `i < j`), double-red critical spine, **horizontal wavy free-float lines (`水平波形线 FF`)**, and dashed dummy/lag connectors (`虚工作`);
    - **Co-axial Daily Labor Dynamic Curve** directly underneath the shared time scale, tracking both single-shift concurrent peak crew and two-shift registered crew totals.
 2. **Chief-Engineer UX (MS Project Speed + Zebra Convenience)**:
-   - Drag & drop **any Excel (`.xlsx`/`.xls`/`.csv`), MS Project (`.xml`), or exported schedule `.pdf`**: parses Excel cell formulas (`=F4+1`, `=E3+3`) directly into live `FS` / `SS+Lag` dependencies, fuzzy-matches headers, and auto-chains bare rows;
+   - Drag & drop **native Microsoft Project binary `.mpp` / `.xml`, Excel (`.xlsx`/`.xls`/`.csv`), or exported schedule `.pdf`**: parses `.mpp` OLE2 binary streams and Excel cell formulas (`=F4+1`, `=E3+3`) directly into live `FS` / `SS+Lag` dependencies with zero Java/third-party packages;
    - Inline spreadsheet cells accept shorthand like `1`, `1SS+5`, `3FS-2`, `2FF+4` with instant downstream recalculation;
    - **Single-Path Spotlight (`单线聚光灯`)**: click any activity row or arrow to highlight its entire upstream + downstream dependency chain while dimming unrelated clutter.
 3. **True Engineering Deliverables**:

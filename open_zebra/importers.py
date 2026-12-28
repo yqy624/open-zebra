@@ -23,6 +23,7 @@ from typing import Any
 
 from .cpm import ComputedSchedule, compute_schedule, normalize_predecessor_expr, parse_date
 from .models import ProjectMeta, ScheduleProject, ScheduleTask
+from .mpp_reader import import_msproject_mpp
 from .templates_lib import auto_link_bare_tasks
 
 _XLSX_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -836,6 +837,9 @@ def import_schedule_file(path: pathlib.Path | str, auto_link: bool = True) -> tu
         rep["format"] = ext.lstrip(".")
         return proj, rep
 
+    if ext == ".mpp":
+        return import_msproject_mpp(p)
+
     if ext == ".xml":
         proj = import_msproject_xml(p)
         return proj, {"format": "msproject-xml", "imported_tasks": len(proj.tasks), "auto_linked_tasks": 0}
@@ -843,7 +847,7 @@ def import_schedule_file(path: pathlib.Path | str, auto_link: bool = True) -> tu
     if ext in (".gzp", ".zpet"):
         return _probe_import_zebra_gzp(p, auto_link=auto_link)
 
-    raise ValueError(f"暂不支持的文件后缀 {ext}（支持 .xlsx / .csv / .xml [MS Project] / .json / .gzp）")
+    raise ValueError(f"暂不支持的文件后缀 {ext}（支持 .mpp [MS Project] / .xlsx / .xls / .csv / .xml / .pdf / .json）")
 
 
 def import_msproject_xml(path: pathlib.Path | str) -> ScheduleProject:

@@ -222,6 +222,178 @@ class OpenZebraTests(unittest.TestCase):
                     txt = fpath.read_text(encoding="utf-8", errors="ignore")
                     self.assertNotIn("富民", txt, f"Confidential project name found in {fpath}")
 
+    def test_native_msproject_mpp_binary_reader(self) -> None:
+        """Build a real OLE2 Compound File Binary (.mpp, MPP14 layout) in pure stdlib and verify
+        zero-dependency binary .mpp direct parsing (WBS levels, deleted-slot filtering, custom Text1/2 qty+unit,
+        dates, FS and SS+Lag constraints)."""
+        import datetime
+        import struct
+
+        def _make_minimal_cfb_mpp14() -> bytes:
+            epoch = datetime.date(1983, 12, 31)
+            d_start = (datetime.date(2027, 3, 1) - epoch).days
+            # Build Task VarMeta & Var2Data for UID 10 (summary), UID 11 (20d, 60m), UID 12 (30d, 60m, SS+5)
+            vd = bytearray()
+            vm_recs = bytearray()
+
+            def _add_var(uid: int, fid: int, text: str) -> None:
+                raw = (text + "\x00").encode("utf-16le")
+                off = len(vd)
+                vd.extend(struct.pack("<I", len(raw)) + raw)
+                vm_recs.extend(struct.pack("<III", uid, off, (0x0B40 << 16) | fid))
+
+            _add_var(10, 14, "隧洞开挖支护分部")
+            _add_var(11, 14, "主洞上台阶开挖")
+            _add_var(11, 51, "m")
+            _add_var(11, 54, "60")
+            _add_var(12, 14, "初期支护跟进")
+            _add_var(12, 51, "60")
+            _add_var(12, 54, "m")
+            _add_var(99, 14, "已删除废弃工序")
+            vm = struct.pack("<IIIIII", 0xFADFADBA, 0, len(vm_recs) // 12, 0, 0, len(vd)) + bytes(vm_recs)
+
+            # Build Task FixedMeta (47B per slot) & FixedData (202B per active task + 1 deleted slot)
+            fd = bytearray()
+            fm_recs = bytearray()
+
+            def _add_task_slot(fl: int, row_id: int, uid: int, lvl: int, dur_d: int, s_off: int) -> None:
+                off = len(fd)
+                rec = bytearray(202)
+                struct.pack_into("<ii", rec, 0, row_id, uid)
+                struct.pack_into("<i", rec, 84, dur_d * 4800)
+                struct.pack_into("<HH", rec, 96, 5400, d_start + s_off)
+                struct.pack_into("<HH", rec, 100, 10800, d_start + s_off + max(0, dur_d - 1))
+                struct.pack_into("<H", rec, 172, lvl)
+                fd.extend(rec)
+                em = bytearray(47)
+                struct.pack_into("<II", em, 0, fl, off)
+                fm_recs.extend(em)
+
+            _add_task_slot(0x00000004, -65536, 0, 0, 0, 0)  # sentinel
+            _add_task_slot(0x00150000, 0, 0, 0, 0, 0)       # root task 0
+            _add_task_slot(0x00160000, 1, 10, 1, 35, 0)     # Row 1 summary
+            _add_task_slot(0x00000002, 2, 99, 2, 99, 0)     # DELETED slot (fl & 0x02) -> must be skipped!
+            _add_task_slot(0x00180000, 2, 11, 2, 20, 0)     # Row 2 leaf
+            _add_task_slot(0x00180000, 3, 12, 2, 30, 5)     # Row 3 leaf
+            fm = struct.pack("<IIII", 0xFADFADBA, 4, 6, len(fd)) + bytes(fm_recs)
+
+            # Build Cons FixedMeta (10B) & FixedData (20B): 1 deleted link + 1 active SS+5 link (UID 11 -> UID 12)
+            cfd = bytearray()
+            cfm_recs = bytearray()
+            cfd.extend(struct.pack("<IIIHiH", 1, 99, 11, 1, 0, 7))
+            cfm_recs.extend(struct.pack("<IIH", 0x02, 0, 1))  # deleted link
+            cfd.extend(struct.pack("<IIIHiH", 2, 11, 12, 3, 5 * 4800, 7))  # active 11 SS+5 -> 12
+            cfm_recs.extend(struct.pack("<IIH", 0x00, 20, 221))
+            cfm = struct.pack("<IIII", 0xFADFADBA, 4, 2, len(cfd)) + bytes(cfm_recs)
+
+            # Pack streams into a standard 512-byte-sector OLE2 CFBF (mini_cutoff=0 so all streams use regular FAT)
+            streams = [
+                ("FixedMeta", fm),
+                ("FixedData", fd),
+                ("VarMeta", vm),
+                ("Var2Data", bytes(vd)),
+                ("ConsFixedMeta", cfm),
+                ("ConsFixedData", bytes(cfd)),
+            ]
+            sec = 512
+            stream_secs: list[tuple[int, int]] = []
+            payload = bytearray()
+            cur_sec = 2  # sector 0 = FAT, sector 1 = Directory
+            fat_entries = [0xFFFFFFFD, 0xFFFFFFFE]  # sec 0 = FAT, sec 1 = Dir
+
+            for _, sb in streams:
+                st = cur_sec
+                n_s = max(1, (len(sb) + sec - 1) // sec)
+                padded = sb + b"\x00" * (n_s * sec - len(sb))
+                payload.extend(padded)
+                for k in range(n_s):
+                    fat_entries.append((cur_sec + k + 1) if k + 1 < n_s else 0xFFFFFFFE)
+                cur_sec += n_s
+                stream_secs.append((st, len(sb)))
+
+            while len(fat_entries) < 128:
+                fat_entries.append(0xFFFFFFFF)
+            fat_sec_bytes = struct.pack("<128I", *fat_entries[:128])
+
+            def _dir_entry(name: str, otype: int, left: int, right: int, child: int, start: int, size: int) -> bytes:
+                b = bytearray(128)
+                nb = (name + "\x00").encode("utf-16le")
+                b[: len(nb)] = nb
+                struct.pack_into("<HBBIII", b, 64, len(nb), otype, 1, left, right, child)
+                struct.pack_into("<II", b, 116, start, size)
+                return bytes(b)
+
+            NONE = 0xFFFFFFFF
+            # Directory tree:
+            # 0: Root Entry -> child 1 ('   114')
+            # 1: '   114' -> child 2 ('TBkndTask'), right 3 ('TBkndCons')
+            # 2: 'TBkndTask' -> child 5 ('FixedData'), tree: 4 ('FixedMeta') <- 5 -> 6 ('VarMeta') -> right 7 ('Var2Data')
+            # 3: 'TBkndCons' -> child 8 ('FixedMeta') -> right 9 ('FixedData')
+            dir_data = bytearray()
+            dir_data.extend(_dir_entry("Root Entry", 5, NONE, NONE, 1, 0xFFFFFFFE, 0))
+            dir_data.extend(_dir_entry("   114", 1, NONE, NONE, 2, 0, 0))
+            dir_data.extend(_dir_entry("TBkndTask", 1, NONE, 3, 5, 0, 0))
+            dir_data.extend(_dir_entry("TBkndCons", 1, NONE, NONE, 8, 0, 0))
+            dir_data.extend(_dir_entry("FixedMeta", 2, NONE, NONE, NONE, *stream_secs[0]))
+            dir_data.extend(_dir_entry("FixedData", 2, 4, 6, NONE, *stream_secs[1]))
+            dir_data.extend(_dir_entry("VarMeta", 2, NONE, 7, NONE, *stream_secs[2]))
+            dir_data.extend(_dir_entry("Var2Data", 2, NONE, NONE, NONE, *stream_secs[3]))
+            dir_data.extend(_dir_entry("FixedMeta", 2, NONE, 9, NONE, *stream_secs[4]))
+            dir_data.extend(_dir_entry("FixedData", 2, NONE, NONE, NONE, *stream_secs[5]))
+            # Pad directory to 3 sectors (12 entries -> 1536 bytes): update FAT for dir chain!
+            while len(dir_data) % sec != 0:
+                dir_data.extend(b"\x00" * 128)
+            dir_nsec = len(dir_data) // sec
+            # Rebuild FAT with dir sectors 1..dir_nsec and streams shifted by (dir_nsec - 1)
+            shift = dir_nsec - 1
+            fat2 = [0xFFFFFFFD]
+            for k in range(dir_nsec):
+                fat2.append((1 + k + 1) if k + 1 < dir_nsec else 0xFFFFFFFE)
+            dir_data2 = bytearray()
+            dir_data2.extend(_dir_entry("Root Entry", 5, NONE, NONE, 1, 0xFFFFFFFE, 0))
+            dir_data2.extend(_dir_entry("   114", 1, NONE, NONE, 2, 0, 0))
+            dir_data2.extend(_dir_entry("TBkndTask", 1, NONE, 3, 5, 0, 0))
+            dir_data2.extend(_dir_entry("TBkndCons", 1, NONE, NONE, 8, 0, 0))
+            dir_data2.extend(_dir_entry("FixedMeta", 2, NONE, NONE, NONE, stream_secs[0][0] + shift, stream_secs[0][1]))
+            dir_data2.extend(_dir_entry("FixedData", 2, 4, 6, NONE, stream_secs[1][0] + shift, stream_secs[1][1]))
+            dir_data2.extend(_dir_entry("VarMeta", 2, NONE, 7, NONE, stream_secs[2][0] + shift, stream_secs[2][1]))
+            dir_data2.extend(_dir_entry("Var2Data", 2, NONE, NONE, NONE, stream_secs[3][0] + shift, stream_secs[3][1]))
+            dir_data2.extend(_dir_entry("FixedMeta", 2, NONE, 9, NONE, stream_secs[4][0] + shift, stream_secs[4][1]))
+            dir_data2.extend(_dir_entry("FixedData", 2, NONE, NONE, NONE, stream_secs[5][0] + shift, stream_secs[5][1]))
+            while len(dir_data2) < dir_nsec * sec:
+                dir_data2.extend(b"\x00" * 128)
+            for st_orig, sz in stream_secs:
+                n_s = max(1, (sz + sec - 1) // sec)
+                base_s = st_orig + shift
+                for k in range(n_s):
+                    fat2.append((base_s + k + 1) if k + 1 < n_s else 0xFFFFFFFE)
+            while len(fat2) < 128:
+                fat2.append(0xFFFFFFFF)
+            fat_sec_bytes = struct.pack("<128I", *fat2[:128])
+
+            hdr = bytearray(512)
+            hdr[0:8] = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+            struct.pack_into("<HHHHH", hdr, 0x18, 0x003E, 0x0003, 0xFFFE, 9, 6)
+            struct.pack_into("<IIIIIIIII", hdr, 0x28, 0, 1, 1, 0, 0, 0xFFFFFFFE, 0, 0xFFFFFFFE, 0)
+            hdr[0x4C : 0x4C + 4] = struct.pack("<I", 0)
+            for idx_d in range(1, 109):
+                hdr[0x4C + idx_d * 4 : 0x4C + (idx_d + 1) * 4] = struct.pack("<I", 0xFFFFFFFF)
+            return bytes(hdr) + fat_sec_bytes + bytes(dir_data2) + bytes(payload)
+
+        with tempfile.TemporaryDirectory() as td:
+            mpp_p = pathlib.Path(td) / "synthetic_test.mpp"
+            mpp_p.write_bytes(_make_minimal_cfb_mpp14())
+            proj, rep = import_schedule_file(mpp_p)
+            self.assertIn("msproject-mpp", rep["format"])
+            self.assertEqual(rep["imported_tasks"], 3)
+            self.assertEqual(rep["imported_links"], 1)
+            sc = compute_schedule(proj)
+            self.assertEqual(sc.warnings, [])
+            self.assertEqual(sc.total_calendar_days, 35)
+            self.assertEqual(sc.tasks[1].quantity, "60m")
+            self.assertEqual(sc.tasks[2].quantity, "60m")
+            self.assertEqual(sc.tasks[2].links[0].format_code(), "2SS+5")
+
     def test_full_deliverables_png_dxf_verified_by_cad_and_mcp_stdio(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             tdir = pathlib.Path(td)

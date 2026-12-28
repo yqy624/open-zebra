@@ -118,11 +118,11 @@ MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "zebra_import_and_convert",
-        "description": "将任意工程 Excel (.xlsx/.csv) 工期表、MS Project (.xml) 或 JSON 导入 OpenZebra；若为未填前置关系的裸表则自动推导补齐 FS/SS+Lag 逻辑链，并导出三图同轴高清 PNG/SVG、双代号时标网络图、原生 AutoCAD .dxf、Project .xml 与施工方案《表3.1-1》。",
+        "description": "将任意 Microsoft Project 二进制源文件 (.mpp) 或 (.xml)、工程 Excel (.xlsx/.xls/.csv) 工期表、进度表 (.pdf) 或 JSON 直接导入 OpenZebra；自动解析公式与层级并补齐 FS/SS+Lag 逻辑链，一键导出三图同轴高清 PNG/SVG、双代号时标网络图、原生分图层 AutoCAD .dxf、Project .xml 与施工方案《表3.1-1》。",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "input_file": {"type": "string", "description": "输入文件路径 (.xlsx / .csv / .xml / .json)"},
+                "input_file": {"type": "string", "description": "输入文件路径 (.mpp / .xlsx / .xls / .csv / .xml / .pdf / .json)"},
                 "out_dir": {"type": "string", "description": "交付文件输出目录路径"},
                 "auto_link": {"type": "boolean", "description": "若缺失前置关系是否自动推导施工逻辑链（默认 true）"},
             },

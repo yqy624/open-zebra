@@ -378,8 +378,8 @@
 
     <div class="toolbar-actions">
       <button type="button" class="btn btn-primary" id="btnOpenAiTpl">⚡ AI 工程工艺自动排期</button>
-      <label class="btn" for="fileImportInput" style="cursor:pointer;">📂 导入 Excel / Project XML / JSON</label>
-      <input id="fileImportInput" type="file" accept=".xlsx,.csv,.tsv,.xml,.json" hidden>
+      <label class="btn" for="fileImportInput" style="cursor:pointer;">📂 导入 Project (.mpp/.xml) / Excel</label>
+      <input id="fileImportInput" type="file" accept=".mpp,.xlsx,.csv,.tsv,.xml,.json" hidden>
       <button type="button" class="btn" id="btnPasteExcel">📋 粘贴 Excel 表</button>
 
       <button type="button" class="btn btn-crit" id="btnExportDxf">📐 导出 CAD (.dxf)</button>
@@ -397,7 +397,7 @@
     <!-- Drag-and-drop Excel Quick Banner -->
     <div class="drop-banner no-print" id="dropZone">
       <div>
-        <strong>💡 总工极速模式：</strong>把任意工程 <code>.xlsx</code> / <code>.csv</code> 工期表或 MS Project <code>.xml</code> 直接拖进本窗口，自动识别层级并补齐前置逻辑链！点击下方任意工序序号或图形箭线可开启<strong>「单线聚光灯高亮」</strong>。
+        <strong>💡 总工极速模式：</strong>把任意 MS Project 源文件 <code>.mpp</code> / <code>.xml</code> 或工程 Excel <code>.xlsx</code> / <code>.csv</code> 直接拖进本窗口，免装 Project 1 秒解析全部工序层级与前置搭接！点击任意工序序号或图形箭线可开启<strong>「单线聚光灯高亮」</strong>。
       </div>
       <label style="display:inline-flex;align-items:center;gap:6px;font-weight:700;cursor:pointer;">
         <input type="checkbox" id="chkAutoLink" checked>
@@ -2661,13 +2661,252 @@
       dlg.returnValue = '';
     });
 
-    // File Upload & Drag-and-Drop (.xlsx / .csv / .xml / .json)
+    function importMsProjectMppBuffer(arrayBuffer, fileStem) {
+      const u8 = new Uint8Array(arrayBuffer);
+      const dv = new DataView(arrayBuffer);
+      if (u8.length < 512 || dv.getUint32(0, true) !== 0xE011CFD0 || dv.getUint32(4, true) !== 0xE11AB1A1) {
+        throw new Error('不是有效的 Microsoft Project (.mpp) OLE2 复合文档');
+      }
+      const secSize = 1 << dv.getUint16(0x1E, true);
+      const miniSize = 1 << dv.getUint16(0x20, true);
+      const firstDirSec = dv.getUint32(0x30, true);
+      const miniCutoff = dv.getUint32(0x38, true);
+      const firstMiniFatSec = dv.getUint32(0x3C, true);
+      const numMiniFatSecs = dv.getUint32(0x40, true);
+      let curDif = dv.getUint32(0x44, true);
+      const numDifSecs = dv.getUint32(0x48, true);
+      const intsPerSec = secSize >> 2;
+
+      const difat = [];
+      for (let i = 0; i < 109; i++) difat.push(dv.getUint32(0x4C + i * 4, true));
+      for (let d = 0; d < numDifSecs && curDif < 0xFFFFFFFE; d++) {
+        const off = (curDif + 1) * secSize;
+        if (off + secSize > u8.length) break;
+        for (let i = 0; i < intsPerSec - 1; i++) difat.push(dv.getUint32(off + i * 4, true));
+        curDif = dv.getUint32(off + (intsPerSec - 1) * 4, true);
+      }
+      const fat = [];
+      for (const s of difat) {
+        if (s < 0xFFFFFFFE) {
+          const off = (s + 1) * secSize;
+          if (off + secSize <= u8.length) {
+            for (let i = 0; i < intsPerSec; i++) fat.push(dv.getUint32(off + i * 4, true));
+          }
+        }
+      }
+      const readFatChain = (startSec, maxLen = Infinity) => {
+        const chunks = [];
+        let total = 0, c = startSec;
+        const seen = new Set();
+        while (c < 0xFFFFFFFE && !seen.has(c) && c < fat.length && total < maxLen) {
+          seen.add(c);
+          const off = (c + 1) * secSize;
+          chunks.push(u8.subarray(off, Math.min(u8.length, off + secSize)));
+          total += secSize;
+          c = fat[c];
+        }
+        const res = new Uint8Array(Math.min(total, maxLen));
+        let p = 0;
+        for (const ch of chunks) {
+          const take = Math.min(ch.length, res.length - p);
+          if (take <= 0) break;
+          res.set(ch.subarray(0, take), p);
+          p += take;
+        }
+        return res;
+      };
+      const miniFat = [];
+      if (firstMiniFatSec < 0xFFFFFFFE && numMiniFatSecs > 0) {
+        const mfb = readFatChain(firstMiniFatSec);
+        const mfv = new DataView(mfb.buffer, mfb.byteOffset, mfb.byteLength);
+        for (let i = 0; i + 4 <= mfb.length; i += 4) miniFat.push(mfv.getUint32(i, true));
+      }
+      const dirBytes = readFatChain(firstDirSec);
+      const dirDv = new DataView(dirBytes.buffer, dirBytes.byteOffset, dirBytes.byteLength);
+      const utf16Dec = new TextDecoder('utf-16le');
+      const nodes = [];
+      for (let off = 0; off + 128 <= dirBytes.length; off += 128) {
+        const nlen = dirDv.getUint16(off + 64, true);
+        const otype = dirBytes[off + 66];
+        const left = dirDv.getUint32(off + 68, true);
+        const right = dirDv.getUint32(off + 72, true);
+        const child = dirDv.getUint32(off + 76, true);
+        const start = dirDv.getUint32(off + 116, true);
+        const size = dirDv.getUint32(off + 120, true);
+        const name = (otype !== 0 && nlen >= 2) ? utf16Dec.decode(dirBytes.subarray(off, off + nlen - 2)) : '';
+        nodes.push({ name, otype, left, right, child, start, size });
+      }
+      const miniStream = (nodes[0] && nodes[0].start < 0xFFFFFFFE && nodes[0].size > 0)
+        ? readFatChain(nodes[0].start, nodes[0].size)
+        : new Uint8Array(0);
+
+      const paths = {};
+      const walkRb = (idx, acc) => {
+        if (idx === 0xFFFFFFFF || idx >= nodes.length || acc.has(idx) || nodes[idx].otype === 0) return;
+        acc.add(idx);
+        walkRb(nodes[idx].left, acc);
+        walkRb(nodes[idx].right, acc);
+      };
+      const walkSt = (idx, pfx) => {
+        const kids = new Set();
+        walkRb(nodes[idx].child, kids);
+        for (const k of [...kids].sort((a, b) => a - b)) {
+          const nd = nodes[k], nm = nd.name.trim();
+          const p = pfx ? `${pfx}/${nm}` : nm;
+          paths[p] = nd;
+          if (nd.otype === 1) walkSt(k, p);
+        }
+      };
+      walkSt(0, '');
+
+      const readStream = p => {
+        const nd = paths[p];
+        if (!nd || nd.size === 0 || nd.start >= 0xFFFFFFFE) return new Uint8Array(0);
+        if (nd.size < miniCutoff) {
+          const out = new Uint8Array(nd.size);
+          let c = nd.start, pos = 0;
+          const seen = new Set();
+          while (c < 0xFFFFFFFE && !seen.has(c) && c < miniFat.length && pos < nd.size) {
+            seen.add(c);
+            const off = c * miniSize;
+            const sl = miniStream.subarray(off, Math.min(miniStream.length, off + Math.min(miniSize, nd.size - pos)));
+            out.set(sl, pos);
+            pos += sl.length;
+            c = miniFat[c];
+          }
+          return out;
+        }
+        return readFatChain(nd.start, nd.size);
+      };
+
+      const ver = ['114', '112', '19', '18'].find(v => paths[`${v}/TBkndTask/FixedMeta`]);
+      if (!ver) throw new Error('暂未识别该 .mpp 版本结构');
+      const fm = readStream(`${ver}/TBkndTask/FixedMeta`), fd = readStream(`${ver}/TBkndTask/FixedData`);
+      const vm = readStream(`${ver}/TBkndTask/VarMeta`), vd = readStream(`${ver}/TBkndTask/Var2Data`);
+      const cfm = readStream(`${ver}/TBkndCons/FixedMeta`), cfd = readStream(`${ver}/TBkndCons/FixedData`);
+      const viewOf = arr => new DataView(arr.buffer, arr.byteOffset, arr.byteLength);
+      const fmV = viewOf(fm), fdV = viewOf(fd), vmV = viewOf(vm), vdV = viewOf(vd);
+
+      const vCnt = vmV.getUint32(8, true);
+      const vmap = {};
+      for (let i = 0; i < vCnt && 24 + (i + 1) * 12 <= vm.length; i++) {
+        const uid = vmV.getUint32(24 + i * 12, true);
+        const vOff = vmV.getUint32(24 + i * 12 + 4, true);
+        const fid = vmV.getUint32(24 + i * 12 + 8, true) & 0xFFFF;
+        if (vOff + 4 <= vd.length) {
+          const slen = vdV.getUint32(vOff, true);
+          if (slen <= vd.length - vOff - 4) (vmap[uid] = vmap[uid] || {})[fid] = vd.subarray(vOff + 4, vOff + 4 + slen);
+        }
+      }
+      const decStr = raw => raw ? utf16Dec.decode(raw).split('\0')[0].trim() : '';
+      const unitSet = new Set(['m', 'm2', 'm3', 'm²', 'm³', '㎡', 'km', 'cm', 'mm', '项', '座', '根', '束', '榀', '台', '套', '处', 't', 'kg']);
+      const mppEpochMs = Date.UTC(1983, 11, 31);
+
+      const slotLim = fmV.getUint32(8, true);
+      const bLen = fm.length - 16;
+      const mStep = (bLen % 47 === 0) ? 47 : ([48, 42, 40, 36, 16, 12].find(s => bLen % s === 0) || 47);
+      const maxSlots = Math.min(slotLim, Math.floor(bLen / mStep));
+      const extracted = [];
+
+      for (let i = 0; i < maxSlots; i++) {
+        const fl = fmV.getUint32(16 + i * mStep, true);
+        const off = fmV.getUint32(16 + i * mStep + 4, true);
+        if ((fl & 0x06) !== 0 || off + 176 > fd.length) continue;
+        const rowId = fdV.getInt32(off, true), uid = fdV.getInt32(off + 4, true);
+        if (rowId <= 0 || uid <= 0) continue;
+        const props = vmap[uid] || {};
+        const name = decStr(props[14]);
+        if (!name) continue;
+        const lvl = Math.max(1, Math.min(6, fdV.getUint16(off + 172, true) || 1));
+        const durRaw = fdV.getInt32(off + 84, true);
+        const duArr = props[179];
+        const du = (duArr && duArr.length >= 2) ? (duArr[0] | (duArr[1] << 8)) : 7;
+        const dDiv = [39, 40, 55].includes(du & 0xFF) ? 14400 : 4800;
+        const durDays = Math.max(0, Math.round(durRaw / dDiv));
+        let sDays = fdV.getUint16(off + 98, true);
+        if (sDays < 10000 || sDays > 35000) sDays = fdV.getUint16(off + 106, true);
+        const sIso = (sDays >= 10000 && sDays <= 35000) ? fmtDateUTC(mppEpochMs + sDays * MS_DAY) : '';
+
+        let qNum = '', uStr = '', notes = [];
+        for (const fid of [51, 54, 57, 60, 63]) {
+          const s = decStr(props[fid]);
+          if (!s || s === '无' || s === '-') continue;
+          if (!uStr && (unitSet.has(s) || unitSet.has(s.toLowerCase()))) uStr = s;
+          else if (!qNum && /^[+-]?\d+(?:\.\d+)?$/.test(s)) qNum = String(parseFloat(s));
+          else notes.push(s);
+        }
+        extracted.push({
+          rowId, uid, name, level: lvl,
+          duration: durDays === 0 ? 0 : Math.max(1, durDays),
+          milestone: durDays === 0,
+          start_date: sIso,
+          quantity: qNum ? `${qNum}${uStr}` : uStr,
+          note: notes.join(' ')
+        });
+      }
+      if (!extracted.length) throw new Error('未能从 .mpp 提取有效工序数据');
+      extracted.sort((a, b) => a.rowId - b.rowId);
+      const uidToSeq = {};
+      extracted.forEach((it, idx) => { uidToSeq[it.uid] = idx + 1; });
+
+      const relMap = { 0: 'FF', 1: 'FS', 2: 'SF', 3: 'SS' };
+      const predsBySeq = {};
+      extracted.forEach((_, idx) => { predsBySeq[idx + 1] = []; });
+      let linkCnt = 0;
+      if (cfm.length >= 16 && cfd.length >= 20) {
+        const cfmV = viewOf(cfm), cfdV = viewOf(cfd);
+        const cfCnt = cfmV.getUint32(8, true), cb = cfm.length - 16;
+        const cStep = (cb % 10 === 0) ? 10 : ([12, 16, 8].find(s => cb % s === 0) || 10);
+        const cSlots = Math.min(cfCnt, Math.floor(cb / cStep));
+        for (let i = 0; i < cSlots; i++) {
+          const flC = cfmV.getUint32(16 + i * cStep, true);
+          const offC = cfmV.getUint32(16 + i * cStep + 4, true);
+          if ((flC & 0x06) !== 0 || offC + 20 > cfd.length) continue;
+          const pUid = cfdV.getUint32(offC + 4, true), sUid = cfdV.getUint32(offC + 8, true);
+          const relCode = cfdV.getUint16(offC + 12, true);
+          const lagTenths = cfdV.getInt32(offC + 14, true);
+          const lagU = cfdV.getUint16(offC + 18, true);
+          const pSeq = uidToSeq[pUid], sSeq = uidToSeq[sUid];
+          if (!pSeq || !sSeq || pSeq === sSeq) continue;
+          const rel = relMap[relCode] || 'FS';
+          const lDiv = [39, 40, 55].includes(lagU & 0xFF) ? 14400 : 4800;
+          const lagDays = Math.round(lagTenths / lDiv);
+          const tok = (rel === 'FS' && lagDays === 0) ? `${pSeq}` : `${pSeq}${rel}${lagDays > 0 ? '+' + lagDays : (lagDays < 0 ? lagDays : '')}`;
+          if (!predsBySeq[sSeq].includes(tok)) { predsBySeq[sSeq].push(tok); linkCnt++; }
+        }
+      }
+
+      const isSum = extracted.map((it, i) => i + 1 < extracted.length && extracted[i + 1].level > it.level);
+      const leafStarts = extracted.filter((_, i) => !isSum[i]).map(x => x.start_date).filter(Boolean).sort();
+      const projStart = leafStarts[0] || extracted.map(x => x.start_date).filter(Boolean).sort()[0] || '2027-03-01';
+
+      project.meta.project_name = fileStem || 'MS Project (.mpp) 进度计划';
+      project.meta.start_date = projStart;
+      project.tasks = extracted.map((it, i) => {
+        const seq = i + 1;
+        const predStr = predsBySeq[seq].join(', ');
+        const fixedS = (!isSum[i] && !predStr && it.start_date && it.start_date > projStart) ? it.start_date : '';
+        return {
+          seq, wbs: '', level: it.level, name: it.name, quantity: it.quantity,
+          duration: it.duration, predecessors: predStr, fixed_start: fixedS,
+          workers_per_shift: 0, shifts: 1, equipment: '', progress_pct: 0,
+          milestone: it.milestone, note: it.note
+        };
+      });
+      syncMetaInputs();
+      rebuildAll();
+      toast(`✅ 原生直读 MS Project (.mpp) 成功：共 ${project.tasks.length} 道工序、${linkCnt} 条前置搭接！`);
+    }
+
+    // File Upload & Drag-and-Drop (.mpp / .xlsx / .csv / .xml / .json)
     async function handleFileObject(file) {
       if (!file) return;
       const ext = file.name.toLowerCase().split('.').pop();
       const stem = file.name.replace(/\.[^.]+$/, '');
       try {
-        if (ext === 'xlsx') {
+        if (ext === 'mpp') {
+          importMsProjectMppBuffer(await file.arrayBuffer(), stem);
+        } else if (ext === 'xlsx') {
           const rows = await parseXlsxInBrowser(await file.arrayBuffer());
           importRowsMatrix(rows, stem);
         } else if (ext === 'csv' || ext === 'tsv') {

@@ -31,8 +31,8 @@ def main(argv: list[str] | None = None) -> int:
     p_tpl.add_argument("--out-dir", required=True, help="输出目录")
     p_tpl.add_argument("--no-png", action="store_true", help="跳过无头浏览器 PNG 光栅化")
 
-    p_imp = sub.add_parser("import", help="导入任意 Excel (.xlsx/.csv) 或 MS Project (.xml) 并自动补链导出全套图纸")
-    p_imp.add_argument("input_file", help="输入的 .xlsx / .csv / .xml / .json 文件路径")
+    p_imp = sub.add_parser("import", help="导入任意 MS Project (.mpp/.xml)、Excel (.xlsx/.xls/.csv) 或进度表 PDF 并导出全套图纸与 CAD .dxf")
+    p_imp.add_argument("input_file", help="输入的 .mpp / .xlsx / .xls / .csv / .xml / .pdf / .json 文件路径")
     p_imp.add_argument("--out-dir", required=True, help="输出目录")
     p_imp.add_argument("--no-auto-link", action="store_true", help="禁用空白前置关系自动推导")
     p_imp.add_argument("--no-png", action="store_true", help="跳过无头浏览器 PNG 光栅化")
