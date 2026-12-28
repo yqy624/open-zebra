@@ -39,12 +39,16 @@ def export_all_deliverables(
     json_path = out / f"{safe_stem}.json"
     json_path.write_text(json.dumps(project.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
 
-    svg_combo = render_schedule_svg(sched, view=view)
+    svg_combo = render_schedule_svg(sched, adm, view=view)
     svg_path = out / f"{safe_stem}_{view}.svg"
     svg_path.write_text(svg_combo, encoding="utf-8")
 
+    svg_gantt_path = out / f"{safe_stem}_施工进度横道图.svg"
+    svg_gantt_str = render_schedule_svg(sched, adm, view="gantt")
+    svg_gantt_path.write_text(svg_gantt_str, encoding="utf-8")
+
     svg_net_path = out / f"{safe_stem}_双代号时标网络图.svg"
-    svg_net_str = render_schedule_svg(sched, view="network")
+    svg_net_str = render_schedule_svg(sched, adm, view="network")
     svg_net_path.write_text(svg_net_str, encoding="utf-8")
 
     dxf_path = export_schedule_dxf(sched, out / f"{safe_stem}_CAD双图施工附图.dxf", view=view)
@@ -60,6 +64,7 @@ def export_all_deliverables(
     files: dict[str, str] = {
         "project_json": str(json_path),
         "svg_primary": str(svg_path),
+        "svg_gantt": str(svg_gantt_path),
         "svg_network": str(svg_net_path),
         "autocad_dxf": str(dxf_path),
         "excel_xlsx": str(xlsx_path),
@@ -71,8 +76,10 @@ def export_all_deliverables(
     if include_png:
         try:
             png_path = export_svg_to_png(svg_combo, out / f"{safe_stem}_{view}_300dpi.png", scale=2.0)
+            gantt_png_path = export_svg_to_png(svg_gantt_str, out / f"{safe_stem}_施工进度横道图_300dpi.png", scale=2.0)
             net_png_path = export_svg_to_png(svg_net_str, out / f"{safe_stem}_双代号时标网络图_300dpi.png", scale=2.0)
             files["png_primary_300dpi"] = str(png_path)
+            files["png_gantt_300dpi"] = str(gantt_png_path)
             files["png_network_300dpi"] = str(net_png_path)
         except Exception as exc:
             files["png_warning"] = str(exc)

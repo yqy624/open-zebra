@@ -1395,211 +1395,380 @@
       return d;
     }
 
+    function fmtSlashDate(iso) {
+      if (!iso || iso.length < 10) return iso || '';
+      const p = iso.slice(0, 10).split('-');
+      return p.length === 3 ? `${+p[0]}/${+p[1]}/${+p[2]}` : iso;
+    }
+
+    function splitQtyUnitJs(qRaw) {
+      const s = String(qRaw || '').trim();
+      if (!s) return ['', ''];
+      const m = s.match(/^([+-]?\d+(?:\.\d+)?)\s*([A-Za-z㎡³²项座根束榀台套处个孔延米tkg]*)$/);
+      if (m) return [m[2] || '', String(parseFloat(m[1]))];
+      return ['', s];
+    }
+
+    function fmtPredCellJs(links) {
+      if (!links || !links.length) return '';
+      return links.map(lk => {
+        if (lk.rel === 'FS' && lk.lag === 0) return `${lk.target_seq}`;
+        if (lk.lag > 0) return `${lk.target_seq}${lk.rel}+${lk.lag} d`;
+        if (lk.lag < 0) return `${lk.target_seq}${lk.rel}${lk.lag} d`;
+        return `${lk.target_seq}${lk.rel}`;
+      }).join(',');
+    }
+
+    function buildCalendarTiersJs(baseMs, dispHorizon) {
+      const dates = [];
+      for (let d = 0; d <= dispHorizon; d++) dates.push(new Date(baseMs + d * MS_DAY));
+      const topSpans = [], botCells = [];
+      if (dispHorizon <= 65) {
+        let curYm = `${dates[0].getUTCFullYear()}-${dates[0].getUTCMonth() + 1}`, ymStart = 0;
+        let curLbl = `${dates[0].getUTCFullYear()}年${dates[0].getUTCMonth() + 1}月`;
+        for (let d = 0; d < dispHorizon; d++) {
+          const dt = dates[d];
+          botCells.push([d, d + 1, String(dt.getUTCDate())]);
+          const ym = `${dt.getUTCFullYear()}-${dt.getUTCMonth() + 1}`;
+          if (ym !== curYm) {
+            topSpans.push([ymStart, d, curLbl]);
+            curYm = ym;
+            curLbl = `${dt.getUTCFullYear()}年${dt.getUTCMonth() + 1}月`;
+            ymStart = d;
+          }
+        }
+        topSpans.push([ymStart, dispHorizon, curLbl]);
+        return { topSpans, botCells, topUnit: '年月', botUnit: '日' };
+      }
+      if (dispHorizon <= 560) {
+        let y0 = dates[0].getUTCFullYear(), m0 = dates[0].getUTCMonth() + 1, q0 = Math.floor((m0 - 1) / 3) + 1;
+        let yqStart = 0, ymStart = 0;
+        for (let d = 1; d <= dispHorizon; d++) {
+          const dt = dates[Math.min(d, dispHorizon - 1)];
+          const y = dt.getUTCFullYear(), m = dt.getUTCMonth() + 1, q = Math.floor((m - 1) / 3) + 1;
+          if (d === dispHorizon || y !== y0 || m !== m0) {
+            botCells.push([ymStart, d, String(m0)]);
+            ymStart = d;
+            m0 = m;
+          }
+          if (d === dispHorizon || y !== y0 || q !== q0) {
+            topSpans.push([yqStart, d, `${y0}年第${q0}季度`]);
+            yqStart = d;
+            y0 = y;
+            q0 = q;
+          }
+        }
+        return { topSpans, botCells, topUnit: '年季', botUnit: '月' };
+      }
+      let y0 = dates[0].getUTCFullYear(), q0 = Math.floor(dates[0].getUTCMonth() / 3) + 1;
+      let yStart = 0, yqStart = 0;
+      for (let d = 1; d <= dispHorizon; d++) {
+        const dt = dates[Math.min(d, dispHorizon - 1)];
+        const y = dt.getUTCFullYear(), q = Math.floor(dt.getUTCMonth() / 3) + 1;
+        if (d === dispHorizon || y !== y0 || q !== q0) {
+          botCells.push([yqStart, d, `Q${q0}`]);
+          yqStart = d;
+          q0 = q;
+        }
+        if (d === dispHorizon || y !== y0) {
+          topSpans.push([yStart, d, `${y0}年`]);
+          yStart = d;
+          y0 = y;
+        }
+      }
+      return { topSpans, botCells, topUnit: '年', botUnit: '季' };
+    }
+
     function renderSvg(sc, net) {
-      const horizon = sc.horizon;
+      const horizon = Math.max(1, sc.horizon);
+      const dispHorizon = horizon + Math.max(3, Math.ceil(horizon * 0.10));
       const incGantt = viewMode === 'combo' || viewMode === 'gantt';
       const incNet = viewMode === 'combo' || viewMode === 'network';
-      const incLabor = (viewMode === 'combo' && sc.peakSingle <= 0) ? false : (viewMode !== 'network' && viewMode !== 'gantt' || sc.peakSingle > 0);
+      const incLabor = viewMode === 'labor' || (viewMode === 'combo' && sc.peakSingle > 0);
 
-      const pxDay = horizon <= 45 ? 24 : (horizon <= 110 ? 14 : (horizon <= 240 ? 8.5 : Math.max(4.2, 1280 / horizon)));
-      const tickStep = horizon <= 45 ? 1 : (horizon <= 110 ? 5 : (horizon <= 240 ? 10 : 15));
+      const pxDay = horizon <= 45 ? 22 : (horizon <= 110 ? 12.5 : (horizon <= 260 ? 7.2 : Math.max(1.15, 980 / dispHorizon)));
+      const { topSpans, botCells, topUnit, botUnit } = buildCalendarTiersJs(sc.baseMs, dispHorizon);
 
-      const leftW = incGantt ? 510 : 145;
-      const pad = 22;
-      const chartX0 = pad + leftW;
-      const chartW = Math.max(620, horizon * pxDay + 185);
-      const totalW = chartX0 + chartW + 34;
-      const innerW = totalW - 2 * pad;
+      const colsDef = [
+        ['标识号', 38, 'middle'],
+        ['大纲数字', 52, 'start'],
+        ['任务名称', 214, 'start'],
+        ['单位', 36, 'middle'],
+        ['工程量', 54, 'middle'],
+        ['工期', 48, 'end'],
+        ['开始时间', 76, 'middle'],
+        ['完成时间', 76, 'middle'],
+        ['前置任务', 62, 'middle']
+      ];
+      const ganttTableW = colsDef.reduce((s, c) => s + c[1], 0); // 656
+      const leftW = incGantt ? ganttTableW : 32;
+      const chartW = Math.max(560, dispHorizon * pxDay);
+      const margin = 18;
+      const frameX = margin, frameY = margin;
+      const chartX0 = frameX + leftW;
+      const frameW = leftW + chartW;
+      const totalW = frameW + 2 * margin;
 
-      const hdrH = 64, axisH = 48, rowH = 29;
-      const ganttH = incGantt ? (sc.tasks.length * rowH + 10) : 0;
-      const laneH = 68;
-      const netH = incNet ? (28 + Math.max(2, net.laneCount) * laneH + 42) : 0;
-      const laborH = incLabor ? 152 : 0;
-      const footH = 72;
+      const titleH = 34, rulerRowH = 17, rulerH = 34, rowH = 24;
+      const ganttH = incGantt ? (sc.tasks.length * rowH) : 0;
+      const laneH = 64;
+      const netTopRulerH = incNet ? (incGantt ? 24 : rulerH) : 0;
+      const netBodyH = incNet ? (Math.max(2, net.laneCount) * laneH + 36) : 0;
+      const netBotRulerH = incNet ? rulerH : 0;
+      const netH = netTopRulerH + netBodyH + netBotRulerH;
+      const laborH = incLabor ? 132 : 0;
+      const footH = (incGantt && !incNet && !incLabor) ? 28 : 58;
 
-      const yAxis = pad + hdrH;
-      const yGantt = yAxis + axisH;
-      const yNet = yGantt + ganttH;
-      const yLabor = yNet + netH;
-      const yFoot = yLabor + laborH;
-      const totalH = yFoot + footH + pad;
+      const frameH = titleH + (incGantt ? rulerH : 0) + ganttH + netH + laborH + footH;
+      const totalH = frameH + 2 * margin;
       const xAt = d => chartX0 + d * pxDay;
 
-      // Spotlight opacity helper
       const spInfo = spotlightSeq && sc.spotlight[spotlightSeq] ? sc.spotlight[spotlightSeq] : null;
       const spSet = spInfo ? new Set([spotlightSeq, ...spInfo.upstream, ...spInfo.downstream]) : null;
-      const opOf = seq => (!spSet || spSet.has(seq)) ? 1 : 0.17;
+      const opOf = seq => (!spSet || spSet.has(seq)) ? 1 : 0.18;
 
       const out = [
-        `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(totalW)}" height="${Math.round(totalH)}" viewBox="0 0 ${Math.round(totalW)} ${Math.round(totalH)}" style="background:#fff;font-family:'Noto Sans CJK SC','Microsoft YaHei',sans-serif;">`,
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(totalW)}" height="${Math.round(totalH)}" viewBox="0 0 ${Math.round(totalW)} ${Math.round(totalH)}" style="background:#ffffff;font-family:'SimSun','Songti SC','Noto Serif CJK SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif;">`,
         `<defs>
-          <marker id="mCrit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0,1.5 L10,5 L0,8.5 z" fill="#d92d20"/></marker>
-          <marker id="mNorm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1.5 L10,5 L0,8.5 z" fill="#155eef"/></marker>
-          <marker id="mDum" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,1.5 L10,5 L0,8.5 z" fill="#475467"/></marker>
+          <marker id="arrRed" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1.5 L10,5 L0,8.5 z" fill="#ff0000"/></marker>
+          <marker id="arrBlk" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto"><path d="M0,1.5 L10,5 L0,8.5 z" fill="#000000"/></marker>
+          <marker id="arrBlu" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,1.5 L10,5 L0,8.5 z" fill="#0000ff"/></marker>
         </defs>`,
-        `<rect x="7" y="7" width="${totalW - 14}" height="${totalH - 14}" fill="#fff" stroke="#0f172a" stroke-width="2.2"/>`,
-        `<rect x="${pad}" y="${pad}" width="${innerW}" height="${totalH - 2 * pad}" fill="none" stroke="#1e293b" stroke-width="1.1"/>`,
-        `<rect x="${pad}" y="${pad}" width="${innerW}" height="${hdrH}" fill="#f8fafc" stroke="#334155" stroke-width="1"/>`,
-        `<text x="${pad + 16}" y="${pad + 27}" font-size="19" font-weight="800" fill="#0f172a">${escHtml(project.meta.project_name)}</text>`,
-        `<text x="${pad + 16}" y="${pad + 48}" font-size="12" font-weight="600" fill="#475569">计划工期：${sc.start_date} 至 ${sc.end_date}（总工期 ${horizon} 日历天） ｜ 单班高峰劳动力：${sc.peakSingle} 人（两班在册峰值 ${sc.peakReg} 人）</text>`
+        `<rect x="0" y="0" width="${Math.round(totalW)}" height="${Math.round(totalH)}" fill="#ffffff"/>`,
+        `<rect x="${frameX}" y="${frameY}" width="${frameW}" height="${frameH}" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>`,
+        `<line x1="${frameX}" y1="${frameY + titleH}" x2="${frameX + frameW}" y2="${frameY + titleH}" stroke="#000000" stroke-width="1.0"/>`,
+        `<text x="${frameX + frameW * 0.5}" y="${frameY + 23}" text-anchor="middle" font-size="16" font-weight="700" fill="#000000">${escHtml(project.meta.project_name)}</text>`
       ];
 
-      // Legend
-      const lx = totalW - pad - 500, ly = pad + 22;
-      out.push(
-        `<line x1="${lx}" y1="${ly}" x2="${lx + 32}" y2="${ly}" stroke="#d92d20" stroke-width="4" marker-end="url(#mCrit)"/>`,
-        `<text x="${lx + 38}" y="${ly + 4}" font-size="11" font-weight="700" fill="#b42318">关键线路</text>`,
-        `<line x1="${lx + 106}" y1="${ly}" x2="${lx + 138}" y2="${ly}" stroke="#155eef" stroke-width="2.5" marker-end="url(#mNorm)"/>`,
-        `<text x="${lx + 144}" y="${ly + 4}" font-size="11" fill="#1e293b">非关键工序</text>`,
-        `<path d="${wavePath(lx + 216, lx + 252, ly, 2.8, 7)}" fill="none" stroke="#0d9488" stroke-width="1.8"/>`,
-        `<text x="${lx + 258}" y="${ly + 4}" font-size="11" fill="#0f766e">自由时差波形线(FF)</text>`,
-        `<line x1="${lx + 372}" y1="${ly}" x2="${lx + 404}" y2="${ly}" stroke="#475467" stroke-width="1.6" stroke-dasharray="5,3" marker-end="url(#mDum)"/>`,
-        `<text x="${lx + 410}" y="${ly + 4}" font-size="11" fill="#334155">虚工作/搭接</text>`
-      );
-
-      // Time scale header
-      out.push(
-        `<rect x="${pad}" y="${yAxis}" width="${innerW}" height="${axisH}" fill="#f1f5f9" stroke="#334155" stroke-width="1"/>`,
-        `<line x1="${chartX0}" y1="${yAxis}" x2="${chartX0}" y2="${yFoot}" stroke="#1e293b" stroke-width="1.2"/>`,
-        `<line x1="${chartX0}" y1="${yAxis + 24}" x2="${totalW - pad}" y2="${yAxis + 24}" stroke="#94a3b8" stroke-width="0.9"/>`
-      );
-
-      let curMonth = '', mStart = 0;
-      for (let d = 0; d <= horizon; d++) {
-        const dt = new Date(sc.baseMs + d * MS_DAY);
-        const ym = `${dt.getUTCFullYear()}年${String(dt.getUTCMonth() + 1).padStart(2, '0')}月`;
-        if (ym !== curMonth) {
-          if (curMonth) {
-            const mx1 = xAt(mStart), mx2 = xAt(d);
-            out.push(`<line x1="${mx1}" y1="${yAxis}" x2="${mx1}" y2="${yFoot}" stroke="#cbd5e1" stroke-width="0.9"/>`);
-            if (mx2 - mx1 >= 46) out.push(`<text x="${(mx1 + mx2) / 2}" y="${yAxis + 16}" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">${curMonth}</text>`);
-          }
-          curMonth = ym;
-          mStart = d;
+      const draw2TierRuler = (yTop, mirrored, showLeftBox) => {
+        const r1Y = yTop, r2Y = yTop + rulerRowH;
+        const spA = mirrored ? botCells : topSpans, spB = mirrored ? topSpans : botCells;
+        const uA = mirrored ? botUnit : topUnit, uB = mirrored ? topUnit : botUnit;
+        out.push(
+          `<rect x="${chartX0}" y="${yTop}" width="${chartW}" height="${rulerH}" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>`,
+          `<line x1="${chartX0}" y1="${r2Y}" x2="${chartX0 + chartW}" y2="${r2Y}" stroke="#000000" stroke-width="0.8"/>`
+        );
+        if (showLeftBox && chartX0 > frameX + 4) {
+          const lw = chartX0 - frameX;
+          out.push(
+            `<rect x="${frameX}" y="${yTop}" width="${lw}" height="${rulerH}" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>`,
+            `<line x1="${frameX}" y1="${r2Y}" x2="${chartX0}" y2="${r2Y}" stroke="#000000" stroke-width="0.8"/>`,
+            `<text x="${frameX + lw * 0.5}" y="${r1Y + 12.5}" text-anchor="middle" font-size="10" fill="#000000">${uA}</text>`,
+            `<text x="${frameX + lw * 0.5}" y="${r2Y + 12.5}" text-anchor="middle" font-size="10" fill="#000000">${uB}</text>`
+          );
         }
-      }
-      if (curMonth) {
-        const mx1 = xAt(mStart), mx2 = xAt(horizon);
-        out.push(`<line x1="${mx1}" y1="${yAxis}" x2="${mx1}" y2="${yFoot}" stroke="#cbd5e1" stroke-width="0.9"/>`);
-        if (mx2 - mx1 >= 46) out.push(`<text x="${(mx1 + mx2) / 2}" y="${yAxis + 16}" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">${curMonth}</text>`);
-      }
+        for (const [d1, d2, lb] of spA) {
+          const sx1 = xAt(d1), sx2 = xAt(d2);
+          out.push(`<line x1="${sx1}" y1="${r1Y}" x2="${sx1}" y2="${r1Y + rulerRowH}" stroke="#000000" stroke-width="0.7"/>`);
+          if (sx2 - sx1 >= 14) out.push(`<text x="${(sx1 + sx2) * 0.5}" y="${r1Y + 12.5}" text-anchor="middle" font-size="10.5" fill="#000000">${escHtml(lb)}</text>`);
+        }
+        for (const [d1, d2, lb] of spB) {
+          const sx1 = xAt(d1), sx2 = xAt(d2);
+          out.push(`<line x1="${sx1}" y1="${r2Y}" x2="${sx1}" y2="${r2Y + rulerRowH}" stroke="#000000" stroke-width="0.7"/>`);
+          if (sx2 - sx1 >= 10) out.push(`<text x="${(sx1 + sx2) * 0.5}" y="${r2Y + 12.5}" text-anchor="middle" font-size="10" fill="#000000">${escHtml(lb)}</text>`);
+        }
+      };
 
-      for (let d = 0; d <= horizon; d += tickStep) {
-        const tx = xAt(d);
-        const dt = new Date(sc.baseMs + d * MS_DAY);
-        out.push(`<line x1="${tx}" y1="${yAxis + 24}" x2="${tx}" y2="${yFoot}" stroke="#e2e8f0" stroke-width="0.75"/>`);
-        const lbl = tickStep === 1 ? String(dt.getUTCDate()).padStart(2, '0') : `D${d}(${dt.getUTCMonth() + 1}/${dt.getUTCDate()})`;
-        out.push(`<text x="${tx + 2}" y="${yAxis + 40}" font-size="9.5" fill="#475569">${lbl}</text>`);
-      }
+      let curY = frameY + titleH;
 
-      // 1. GANTT SECTION
-      const rowCy = {};
+      // 1. 1:1 MS PROJECT / ZEBRA 9-COLUMN ENGINEERING GANTT
       if (incGantt) {
-        const cols = [[0, 38, '序号'], [38, 232, 'WBS 分部分项 / 工序名称'], [270, 72, '工程量'], [342, 46, '工期'], [388, 74, '前置'], [462, 48, '时差']];
-        for (const [cx, cw, ct] of cols) {
-          if (cx > 0) out.push(`<line x1="${pad + cx}" y1="${yAxis}" x2="${pad + cx}" y2="${yGantt + ganttH}" stroke="#cbd5e1" stroke-width="0.8"/>`);
-          out.push(`<text x="${pad + cx + cw / 2}" y="${yAxis + 30}" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">${ct}</text>`);
+        out.push(`<rect x="${frameX}" y="${curY}" width="${ganttTableW}" height="${rulerH}" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>`);
+        let cxRun = frameX;
+        const colX = [];
+        for (const [cTitle, cw] of colsDef) {
+          colX.push(cxRun);
+          if (cxRun > frameX) out.push(`<line x1="${cxRun}" y1="${curY}" x2="${cxRun}" y2="${curY + rulerH + ganttH}" stroke="#808080" stroke-width="0.65"/>`);
+          out.push(`<text x="${cxRun + cw * 0.5}" y="${curY + 21}" text-anchor="middle" font-size="11" font-weight="600" fill="#000000">${cTitle}</text>`);
+          cxRun += cw;
         }
+        out.push(`<line x1="${chartX0}" y1="${curY}" x2="${chartX0}" y2="${curY + rulerH + ganttH}" stroke="#000000" stroke-width="1.0"/>`);
+        draw2TierRuler(curY, false, false);
+
+        const yRowsTop = curY + rulerH, yRowsBot = yRowsTop + ganttH;
+        for (const [d1] of botCells) out.push(`<line x1="${xAt(d1)}" y1="${yRowsTop}" x2="${xAt(d1)}" y2="${yRowsBot}" stroke="#d4d4d4" stroke-width="0.6"/>`);
+        for (const [d1] of topSpans) out.push(`<line x1="${xAt(d1)}" y1="${yRowsTop}" x2="${xAt(d1)}" y2="${yRowsBot}" stroke="#999999" stroke-width="0.75"/>`);
+
+        const barCoords = {};
+        const bySeq = {};
         sc.tasks.forEach((t, i) => {
-          const ry = yGantt + i * rowH, cy = ry + rowH * 0.5;
-          rowCy[t.seq] = cy;
+          bySeq[t.seq] = t;
+          const ry = yRowsTop + i * rowH, cy = ry + rowH * 0.5;
           const op = opOf(t.seq);
-          const bg = t.is_summary ? '#f8fafc' : (t.is_critical ? '#fff5f5' : (i % 2 === 0 ? '#ffffff' : '#fcfcfd'));
-          out.push(
-            `<g class="svg-task-hit" data-seq="${t.seq}" opacity="${op}">`,
-            `<rect x="${pad}" y="${ry}" width="${innerW}" height="${rowH}" fill="${bg}"/>`,
-            `<line x1="${pad}" y1="${ry + rowH}" x2="${totalW - pad}" y2="${ry + rowH}" stroke="#e2e8f0" stroke-width="0.8"/>`
-          );
-          const fw = t.is_summary ? '800' : (t.is_critical ? '700' : '500');
-          const tc = (!t.is_summary && t.is_critical) ? '#b42318' : '#0f172a';
-          const ind = (t.level - 1) * 11;
-          const pfx = t.is_summary ? '▼ ' : (t.milestone ? '◆ ' : '');
-          out.push(
-            `<text x="${pad + 19}" y="${cy + 4}" text-anchor="middle" font-size="10.5" font-weight="${fw}" fill="${tc}">${t.seq}</text>`,
-            `<text x="${pad + 44 + ind}" y="${cy + 4}" font-size="11" font-weight="${fw}" fill="${tc}">${escHtml((pfx + t.name).slice(0, 19))}</text>`,
-            `<text x="${pad + 306}" y="${cy + 4}" text-anchor="middle" font-size="10" fill="#475569">${escHtml(t.quantity.slice(0, 9))}</text>`,
-            `<text x="${pad + 365}" y="${cy + 4}" text-anchor="middle" font-size="10.5" font-weight="${fw}" fill="${tc}">${t.milestone ? '节点' : t.duration + 'd'}</text>`,
-            `<text x="${pad + 425}" y="${cy + 4}" text-anchor="middle" font-size="10" fill="#334155">${escHtml(t.predecessors_fmt.slice(0, 10))}</text>`,
-            `<text x="${pad + 486}" y="${cy + 4}" text-anchor="middle" font-size="10" fill="#64748b">${t.is_summary ? '-' : t.tf + 'd'}</text>`
-          );
+          const fw = t.is_summary ? '700' : '400';
+          out.push(`<line x1="${frameX}" y1="${ry + rowH}" x2="${frameX + frameW}" y2="${ry + rowH}" stroke="#c0c0c0" stroke-width="0.6"/>`);
+          out.push(`<g class="svg-task-hit" data-seq="${t.seq}" opacity="${op}">`);
+
+          const [uStr, qStr] = splitQtyUnitJs(t.quantity);
+          const ind = (t.level - 1) * 10;
+          const maxCh = Math.max(8, Math.floor((colsDef[2][1] - 10 - ind) / 11));
+          const dispNm = t.name.length <= maxCh ? t.name : (t.name.slice(0, maxCh - 1) + '…');
+          const cells = [
+            String(t.seq), t.wbs, dispNm, uStr, qStr,
+            `${t.duration} d`, fmtSlashDate(t.start_date), fmtSlashDate(t.end_date), fmtPredCellJs(t.links)
+          ];
+          const ty = ry + 16;
+          cells.forEach((val, ci) => {
+            if (!val) return;
+            const x0c = colX[ci], cw = colsDef[ci][1], al = colsDef[ci][2];
+            let tx = x0c + cw * 0.5, anc = 'middle';
+            if (ci === 2) { tx = x0c + 5 + ind; anc = 'start'; }
+            else if (al === 'start') { tx = x0c + 5; anc = 'start'; }
+            else if (al === 'end') { tx = x0c + cw - 5; anc = 'end'; }
+            out.push(`<text x="${tx}" y="${ty}" text-anchor="${anc}" font-size="${[2,5,6,7].includes(ci) ? 10.5 : 10}" font-weight="${fw}" fill="#000000">${escHtml(val)}</text>`);
+          });
 
           const bx1 = xAt(t.es), bx2 = xAt(t.ef);
           if (t.is_summary) {
-            const bw = Math.max(6, bx2 - bx1);
-            out.push(`<rect x="${bx1}" y="${cy - 5}" width="${bw}" height="6" rx="2" fill="#1e293b"/>`);
+            const bw = Math.max(4, bx2 - bx1), sy = ry + 8;
+            out.push(
+              `<rect x="${bx1}" y="${sy}" width="${bw}" height="3.2" fill="#000000"/>`,
+              `<polygon points="${bx1},${sy} ${bx1 + 5},${sy} ${bx1},${sy + 7.2}" fill="#000000"/>`,
+              `<polygon points="${bx1 + bw},${sy} ${bx1 + bw - 5},${sy} ${bx1 + bw},${sy + 7.2}" fill="#000000"/>`
+            );
+            const estW = Math.min(18, t.name.length) * 11 + 10;
+            if ((chartX0 + chartW) - (bx1 + bw) >= estW) {
+              out.push(`<text x="${bx1 + bw + 6}" y="${sy + 6.5}" font-size="10" fill="#000000">${escHtml(t.name.slice(0, 18))}</text>`);
+            } else if (bx1 - chartX0 >= estW) {
+              out.push(`<text x="${bx1 - 6}" y="${sy + 6.5}" text-anchor="end" font-size="10" fill="#000000">${escHtml(t.name.slice(0, 18))}</text>`);
+            }
+            barCoords[t.seq] = [bx1, bx1 + bw, sy + 1.6, sy, sy + 7];
           } else if (t.milestone) {
-            out.push(`<polygon points="${bx1},${cy - 7} ${bx1 + 7},${cy} ${bx1},${cy + 7} ${bx1 - 7},${cy}" fill="#d92d20"/>`);
-            out.push(`<text x="${bx1 + 10}" y="${cy + 4}" font-size="10" font-weight="700" fill="#b42318">${escHtml(t.name)} (${t.start_date.slice(5)})</text>`);
+            const dr = 5.2, mc = t.is_critical ? '#ff0000' : '#000000';
+            out.push(
+              `<polygon points="${bx1},${cy - dr} ${bx1 + dr},${cy} ${bx1},${cy + dr} ${bx1 - dr},${cy}" fill="${mc}"/>`,
+              `<text x="${bx1 + 8}" y="${cy + 3.5}" font-size="9.5" fill="#000000">${fmtSlashDate(t.start_date)}</text>`
+            );
+            barCoords[t.seq] = [bx1, bx1, cy, cy - dr, cy + dr];
           } else {
-            const bw = Math.max(4, bx2 - bx1);
-            out.push(`<rect x="${bx1}" y="${cy - 7}" width="${bw}" height="14" rx="3" fill="${t.is_critical ? '#d92d20' : '#2563eb'}"/>`);
-            if (t.progress_pct > 0) out.push(`<rect x="${bx1}" y="${cy + 3}" width="${bw * t.progress_pct / 100}" height="4" rx="1.5" fill="#16a34a"/>`);
-            if (t.ff > 0) out.push(`<path d="${wavePath(bx2, xAt(t.ef + t.ff), cy, 2.5, 7)}" fill="none" stroke="#0d9488" stroke-width="1.5"/>`);
-            out.push(`<text x="${bx2 + (t.ff > 0 ? t.ff * pxDay : 0) + 6}" y="${cy + 4}" font-size="10" fill="#334155">${escHtml(t.name.slice(0, 14))} (${t.duration}d)</text>`);
+            const bw = Math.max(2.5, bx2 - bx1), bh = 10.5, by = ry + (rowH - bh) * 0.5;
+            out.push(`<rect x="${bx1}" y="${by}" width="${bw}" height="${bh}" fill="${t.is_critical ? '#ff0000' : '#0000ff'}"/>`);
+            if (t.progress_pct > 0) out.push(`<rect x="${bx1}" y="${by + 3.2}" width="${bw * Math.min(1, t.progress_pct / 100)}" height="4" fill="#000000"/>`);
+            barCoords[t.seq] = [bx1, bx1 + bw, cy, by, by + bh];
           }
           out.push(`</g>`);
         });
 
-        // Optional Frontline (前锋线)
+        // Orthogonal Gantt dependency arrows
+        for (const t of sc.tasks) {
+          if (t.is_summary || !barCoords[t.seq]) continue;
+          const [sx1, sx2, scy, sTop, sBot] = barCoords[t.seq];
+          for (const lk of t.links) {
+            const pt = bySeq[lk.target_seq];
+            if (!pt || !barCoords[lk.target_seq]) continue;
+            const [px1, px2, pcy] = barCoords[lk.target_seq];
+            const bothCrit = pt.is_critical && t.is_critical && !pt.is_summary;
+            const lCol = bothCrit ? '#ff0000' : '#0000ff';
+            const mk = bothCrit ? 'url(#arrRed)' : 'url(#arrBlu)';
+            const opLk = Math.min(opOf(t.seq), opOf(lk.target_seq));
+            const targetY = scy >= pcy ? (sTop - 0.8) : (sBot + 0.8);
+            if (lk.rel === 'SS') {
+              const tx = Math.max(chartX0 + 1.5, Math.min(px1, sx1) - 4.5);
+              out.push(`<path d="M ${px1} ${pcy} L ${tx} ${pcy} L ${tx} ${scy} L ${sx1 - 1} ${scy}" fill="none" stroke="${lCol}" stroke-width="1.0" opacity="${opLk}" marker-end="${mk}"/>`);
+            } else if (lk.rel === 'FF') {
+              const tx = Math.max(px2, sx2) + 5;
+              out.push(`<path d="M ${px2} ${pcy} L ${tx} ${pcy} L ${tx} ${scy} L ${sx2 + 1} ${scy}" fill="none" stroke="${lCol}" stroke-width="1.0" opacity="${opLk}" marker-end="${mk}"/>`);
+            } else if (sx1 >= px2 - 0.5) {
+              const tx = Math.max(px2 + 3.5, sx1 + 3);
+              out.push(`<path d="M ${px2} ${pcy} L ${tx} ${pcy} L ${tx} ${targetY}" fill="none" stroke="${lCol}" stroke-width="1.0" opacity="${opLk}" marker-end="${mk}"/>`);
+            } else {
+              const my = (pcy + scy) * 0.5;
+              out.push(`<path d="M ${px2} ${pcy} L ${px2 + 4} ${pcy} L ${px2 + 4} ${my} L ${sx1 - 5} ${my} L ${sx1 - 5} ${scy} L ${sx1 - 1} ${scy}" fill="none" stroke="${lCol}" stroke-width="1.0" opacity="${opLk}" marker-end="${mk}"/>`);
+            }
+          }
+        }
+
         if (project.meta.status_date) {
           const stOff = Math.round((parseDateUTC(project.meta.status_date, sc.baseMs) - sc.baseMs) / MS_DAY);
           if (stOff > 0 && stOff <= horizon) {
-            const sx = xAt(stOff);
-            const pts = [`${sx},${yGantt}`];
+            const sx = xAt(stOff), pts = [`${sx},${yRowsTop}`];
             for (const t of sc.tasks) {
-              if (!t.is_summary && !t.milestone && (t.es < stOff && stOff < t.ef || t.progress_pct > 0)) {
-                pts.push(`${xAt(t.es + t.duration * (t.progress_pct / 100))},${rowCy[t.seq]}`);
+              if (!t.is_summary && !t.milestone && barCoords[t.seq] && ((t.es < stOff && stOff < t.ef) || t.progress_pct > 0)) {
+                pts.push(`${xAt(t.es + t.duration * (t.progress_pct / 100))},${barCoords[t.seq][2]}`);
               }
             }
-            pts.push(`${sx},${yGantt + ganttH}`);
-            out.push(`<polyline points="${pts.join(' ')}" fill="none" stroke="#e11d48" stroke-width="2.2" stroke-dasharray="6,3"/>`);
+            pts.push(`${sx},${yRowsBot}`);
+            out.push(`<polyline points="${pts.join(' ')}" fill="none" stroke="#ff0000" stroke-width="1.6" stroke-dasharray="5,3"/>`);
           }
         }
-        out.push(`<line x1="${pad}" y1="${yGantt + ganttH}" x2="${totalW - pad}" y2="${yGantt + ganttH}" stroke="#1e293b" stroke-width="1.4"/>`);
+        out.push(`<line x1="${frameX}" y1="${yRowsBot}" x2="${frameX + frameW}" y2="${yRowsBot}" stroke="#000000" stroke-width="1.0"/>`);
+        curY = yRowsBot;
       }
 
-      // 2. DUAL-CODE TIME-SCALED NETWORK SECTION (双代号时标网络图)
+      // 2. 1:1 JGJ/T 121 RED/BLACK DUAL-CODE TIME-SCALED NETWORK DIAGRAM
       if (incNet) {
-        out.push(
-          `<rect x="${pad}" y="${yNet}" width="${innerW}" height="28" fill="#eff6ff" stroke="#334155" stroke-width="0.9"/>`,
-          `<text x="${pad + 14}" y="${yNet + 19}" font-size="12" font-weight="800" fill="#1e3a8a">双代号时标网络图（节点 ①→${net.nodes.length} 拓扑递增 · 关键主线双红线置顶 · 水平波形线表征自由时差 FF）</text>`
-        );
-        const laneY = ln => yNet + 56 + ln * laneH;
-        for (let ln = 0; ln < Math.max(1, net.laneCount); ln++) {
-          const lyVal = laneY(ln);
+        let yNetBody;
+        if (!incGantt) {
+          draw2TierRuler(curY, false, true);
+          yNetBody = curY + rulerH;
+        } else {
           out.push(
-            `<line x1="${chartX0}" y1="${lyVal}" x2="${totalW - pad}" y2="${lyVal}" stroke="#f1f5f9" stroke-width="1"/>`,
-            `<text x="${chartX0 - 12}" y="${lyVal + 4}" text-anchor="end" font-size="10.5" font-weight="${ln === 0 ? '800' : '600'}" fill="${ln === 0 ? '#b42318' : '#475569'}">${ln === 0 ? '关键主线脊' : '平行流水 ' + ln}</text>`
+            `<rect x="${frameX}" y="${curY}" width="${frameW}" height="24" fill="#ffffff" stroke="#000000" stroke-width="0.8"/>`,
+            `<text x="${frameX + 10}" y="${curY + 16.5}" font-size="11.5" font-weight="700" fill="#000000">双代号时标网络图（JGJ/T 121 国标规程 · 同轴时间标尺）</text>`
           );
+          yNetBody = curY + 24;
         }
-        const nPos = {}, nr = 10.5;
+        const yNetBot = yNetBody + netBodyH;
+
+        for (const [d1] of botCells) out.push(`<line x1="${xAt(d1)}" y1="${yNetBody}" x2="${xAt(d1)}" y2="${yNetBot}" stroke="#d4d4d4" stroke-width="0.6" stroke-dasharray="2,3"/>`);
+        for (const [d1] of topSpans) out.push(`<line x1="${xAt(d1)}" y1="${yNetBody}" x2="${xAt(d1)}" y2="${yNetBot}" stroke="#aaaaaa" stroke-width="0.8" stroke-dasharray="3,3"/>`);
+
+        if (incGantt) {
+          out.push(`<line x1="${chartX0}" y1="${yNetBody}" x2="${chartX0}" y2="${yNetBot + netBotRulerH}" stroke="#000000" stroke-width="1.0"/>`);
+          const lx = frameX + 16, ly = yNetBody + 24;
+          out.push(
+            `<text x="${lx}" y="${ly}" font-size="11.5" font-weight="700" fill="#000000">图例与网络说明：</text>`,
+            `<text x="${lx}" y="${ly + 26}" font-size="10.5" fill="#000000">关键工作</text>`,
+            `<line x1="${lx + 58}" y1="${ly + 22}" x2="${lx + 110}" y2="${ly + 22}" stroke="#ff0000" stroke-width="1.9" marker-end="url(#arrRed)"/>`,
+            `<text x="${lx}" y="${ly + 46}" font-size="10.5" fill="#000000">一般工作</text>`,
+            `<line x1="${lx + 58}" y1="${ly + 42}" x2="${lx + 110}" y2="${ly + 42}" stroke="#000000" stroke-width="1.2" marker-end="url(#arrBlk)"/>`,
+            `<text x="${lx}" y="${ly + 66}" font-size="10.5" fill="#000000">虚工作</text>`,
+            `<line x1="${lx + 58}" y1="${ly + 62}" x2="${lx + 110}" y2="${ly + 62}" stroke="#000000" stroke-width="1.1" stroke-dasharray="4,2.5" marker-end="url(#arrBlk)"/>`,
+            `<text x="${lx}" y="${ly + 86}" font-size="10.5" fill="#000000">自由时差</text>`,
+            `<path d="${wavePath(lx + 58, lx + 112, ly + 82, 2.2, 6)}" fill="none" stroke="#000000" stroke-width="1.0"/>`
+          );
+          if (ly + 132 < yNetBot) {
+            out.push(
+              `<text x="${lx}" y="${ly + 112}" font-size="10" fill="#000000">（1）计划工期：${sc.start_date} 至 ${sc.end_date}（共 ${horizon} 日历天）。</text>`,
+              `<text x="${lx}" y="${ly + 130}" font-size="10" fill="#000000">（2）箭线上方为工序名称，下方为持续天数(d)，波形线括号内为自由时差。</text>`
+            );
+          }
+        }
+
+        // Red start baseline
+        out.push(
+          `<line x1="${chartX0}" y1="${yNetBody}" x2="${chartX0}" y2="${yNetBot}" stroke="#ff0000" stroke-width="1.2"/>`,
+          `<polygon points="${chartX0},${yNetBody} ${chartX0 - 3.5},${yNetBody + 6} ${chartX0 + 3.5},${yNetBody + 6}" fill="none" stroke="#ff0000" stroke-width="0.9"/>`,
+          `<polygon points="${chartX0},${yNetBot} ${chartX0 - 3.5},${yNetBot - 6} ${chartX0 + 3.5},${yNetBot - 6}" fill="none" stroke="#ff0000" stroke-width="0.9"/>`
+        );
+
+        const laneY = ln => yNetBody + 34 + ln * laneH;
+        const nPos = {}, nr = 9.5;
         net.nodes.forEach(nd => { nPos[nd.num] = [xAt(nd.time), laneY(nd.lane)]; });
 
         for (const dm of net.dummies) {
           const [x1, y1] = nPos[dm.i], [x2, y2] = nPos[dm.j];
-          const col = dm.crit ? '#d92d20' : '#475467', mk = dm.crit ? 'url(#mCrit)' : 'url(#mDum)';
+          const col = dm.crit ? '#ff0000' : '#000000', mk = dm.crit ? 'url(#arrRed)' : 'url(#arrBlk)';
           if (Math.abs(x2 - x1) < 1.5) {
-            const sy1 = y1 + (y2 > y1 ? nr : -nr), sy2 = y2 + (y2 > y1 ? -(nr + 2) : (nr + 2));
-            out.push(`<line x1="${x1}" y1="${sy1}" x2="${x2}" y2="${sy2}" stroke="${col}" stroke-width="1.5" stroke-dasharray="5,3" marker-end="${mk}"/>`);
+            const sy1 = y1 + (y2 > y1 ? nr : -nr), sy2 = y2 + (y2 > y1 ? -(nr + 1.5) : (nr + 1.5));
+            out.push(`<line x1="${x1}" y1="${sy1}" x2="${x2}" y2="${sy2}" stroke="${col}" stroke-width="1.05" stroke-dasharray="4,2.5" marker-end="${mk}"/>`);
           } else if (Math.abs(y2 - y1) < 3) {
-            out.push(`<line x1="${x1 + nr}" y1="${y1}" x2="${x2 - nr - 2}" y2="${y2}" stroke="${col}" stroke-width="1.5" stroke-dasharray="5,3" marker-end="${mk}"/>`);
+            out.push(`<line x1="${x1 + nr}" y1="${y1}" x2="${x2 - nr - 1.5}" y2="${y2}" stroke="${col}" stroke-width="1.05" stroke-dasharray="4,2.5" marker-end="${mk}"/>`);
           } else {
-            const ey = y2 + (y2 > y1 ? -(nr + 2) : (nr + 2));
-            out.push(`<path d="M ${x1 + nr} ${y1} L ${x2} ${y1} L ${x2} ${ey}" fill="none" stroke="${col}" stroke-width="1.5" stroke-dasharray="5,3" marker-end="${mk}"/>`);
+            const ey = y2 + (y2 > y1 ? -(nr + 1.5) : (nr + 1.5));
+            out.push(`<path d="M ${x1 + nr} ${y1} L ${x2} ${y1} L ${x2} ${ey}" fill="none" stroke="${col}" stroke-width="1.05" stroke-dasharray="4,2.5" marker-end="${mk}"/>`);
           }
-          if (dm.label) out.push(`<text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 4}" text-anchor="middle" font-size="9" fill="${col}">${escHtml(dm.label)}</text>`);
         }
 
         const laneActs = {};
-        for (const a of net.acts) { (laneActs[a.lane] = laneActs[a.lane] || []).push(a); }
+        for (const a of net.acts) (laneActs[a.lane] = laneActs[a.lane] || []).push(a);
         const slotOf = {}, availOf = {};
         Object.values(laneActs).forEach(arr => {
           arr.sort((a, b) => a.es - b.es || a.ef - b.ef);
           arr.forEach((a, idx) => {
             slotOf[a.seq] = idx;
             const nxtEs = idx + 1 < arr.length ? arr[idx + 1].es : (horizon + 20);
-            availOf[a.seq] = Math.max(36, Math.max(a.duration, nxtEs - a.es) * pxDay - 8);
+            availOf[a.seq] = Math.max(34, Math.max(a.duration, nxtEs - a.es) * pxDay - 6);
           });
         });
 
@@ -1607,45 +1776,41 @@
           const op = opOf(act.seq), yLn = laneY(act.lane);
           const xs = xAt(act.es), xef = xAt(act.ef);
           const [xt, yt] = nPos[act.j], [xsn, ysn] = nPos[act.i];
+          const aCol = act.crit ? '#ff0000' : '#000000', aW = act.crit ? '1.9' : '1.2', aMk = act.crit ? 'url(#arrRed)' : 'url(#arrBlk)';
           out.push(`<g class="svg-task-hit" data-seq="${act.seq}" opacity="${op}">`);
           let ax1 = xs + nr;
           if (Math.abs(ysn - yLn) > 2 || Math.abs(xsn - xs) > 2) {
-            out.push(`<path d="M ${xsn} ${ysn + (yLn > ysn ? nr : -nr)} L ${xs} ${yLn}" fill="none" stroke="${act.crit ? '#d92d20' : '#475467'}" stroke-width="1.4" stroke-dasharray="4,3"/>`);
+            const sy0 = ysn + (yLn > ysn ? nr : -nr);
+            out.push(`<path d="M ${xsn} ${sy0} L ${xs} ${sy0} L ${xs} ${yLn}" fill="none" stroke="${aCol}" stroke-width="1.05"/>`);
             ax1 = xs;
           }
           const hasWave = act.waveFf > 0 && (xt - xef) > 3;
           const sameEnd = Math.abs(yt - yLn) <= 2;
           if (act.milestone) {
-            out.push(`<polygon points="${xs},${yLn - 7} ${xs + 7},${yLn} ${xs},${yLn + 7} ${xs - 7},${yLn}" fill="#d92d20"/>`);
+            out.push(`<polygon points="${xs},${yLn - 5.5} ${xs + 5.5},${yLn} ${xs},${yLn + 5.5} ${xs - 5.5},${yLn}" fill="#ff0000"/>`);
           } else {
-            const ax2 = Math.max(ax1 + 4, (!hasWave && sameEnd) ? (xef - nr - 2) : xef);
-            if (act.crit) {
-              out.push(`<line x1="${ax1}" y1="${yLn - 1.6}" x2="${ax2}" y2="${yLn - 1.6}" stroke="#d92d20" stroke-width="1.8"/>`);
-              out.push(`<line x1="${ax1}" y1="${yLn + 1.6}" x2="${ax2}" y2="${yLn + 1.6}" stroke="#d92d20" stroke-width="1.8"/>`);
-              if (!hasWave && sameEnd) out.push(`<line x1="${ax2 - 6}" y1="${yLn}" x2="${ax2}" y2="${yLn}" stroke="#d92d20" stroke-width="2.5" marker-end="url(#mCrit)"/>`);
-            } else {
-              out.push(`<line x1="${ax1}" y1="${yLn}" x2="${ax2}" y2="${yLn}" stroke="#155eef" stroke-width="2.3" ${(!hasWave && sameEnd) ? 'marker-end="url(#mNorm)"' : ''}/>`);
-            }
+            const ax2 = Math.max(ax1 + 3, (!hasWave && sameEnd) ? (xef - nr - 1.5) : xef);
+            out.push(`<line x1="${ax1}" y1="${yLn}" x2="${ax2}" y2="${yLn}" stroke="${aCol}" stroke-width="${aW}" ${(!hasWave && sameEnd) ? `marker-end="${aMk}"` : ''}/>`);
             if (hasWave) {
-              const wx2 = sameEnd ? (xt - nr - 2) : xt;
-              out.push(`<path d="${wavePath(xef, Math.max(xef + 3, wx2), yLn, 3.1, 8)}" fill="none" stroke="#0d9488" stroke-width="1.8" ${sameEnd ? 'marker-end="url(#mNorm)"' : ''}/>`);
+              const wx2 = sameEnd ? (xt - nr - 1.5) : xt;
+              out.push(`<path d="${wavePath(xef, Math.max(xef + 3, wx2), yLn, 2.2, 6)}" fill="none" stroke="#000000" stroke-width="1.0" ${sameEnd ? 'marker-end="url(#arrBlk)"' : ''}/>`);
+              if (wx2 - xef >= 26) out.push(`<text x="${(xef + wx2) * 0.5}" y="${yLn - 5}" text-anchor="middle" font-size="9" fill="#000000">(${act.waveFf})</text>`);
             }
             if (!sameEnd) {
-              const ey = yt + (yt > yLn ? -(nr + 2) : (nr + 2));
+              const ey = yt + (yt > yLn ? -(nr + 1.5) : (nr + 1.5));
               const vx = hasWave ? xt : xef;
-              out.push(`<path d="M ${vx} ${yLn} L ${xt} ${yLn} L ${xt} ${ey}" fill="none" stroke="${act.crit ? '#d92d20' : '#155eef'}" stroke-width="1.8" marker-end="${act.crit ? 'url(#mCrit)' : 'url(#mNorm)'}"/>`);
+              out.push(`<path d="M ${vx} ${yLn} L ${xt} ${yLn} L ${xt} ${ey}" fill="none" stroke="${hasWave ? '#000000' : aCol}" stroke-width="1.05" marker-end="${hasWave ? 'url(#arrBlk)' : aMk}"/>`);
             }
-            const midX = Math.max(chartX0 + 28, (ax1 + Math.max(ax1 + 12, xef)) * 0.5);
+            const midX = Math.max(chartX0 + 20, (ax1 + Math.max(ax1 + 10, xef)) * 0.5);
             const availW = availOf[act.seq] || 120;
-            const maxCh = Math.max(3, Math.min(16, Math.floor(availW / 11.2) - 2));
+            const maxCh = Math.max(3, Math.min(18, Math.floor(availW / 10.5)));
             const sName = act.name.slice(0, maxCh) + (act.name.length > maxCh ? '…' : '');
-            const isNar = (xef - ax1) < 84;
-            const sl = slotOf[act.seq] || 0;
-            const yAbove = isNar ? (sl % 2 === 1 ? (yLn - 25) : (yLn - 14.5)) : (yLn - 7.5);
-            const yBelow = isNar ? (sl % 2 === 1 ? (yLn + 29) : (yLn + 20)) : (yLn + 15);
+            const isNar = (xef - ax1) < 76, sl = slotOf[act.seq] || 0;
+            const yAbove = isNar ? (sl % 2 === 1 ? (yLn - 23) : (yLn - 13.5)) : (yLn - 6);
+            const yBelow = isNar ? (sl % 2 === 1 ? (yLn + 26) : (yLn + 18)) : (yLn + 13.5);
             out.push(
-              `<text x="${midX}" y="${yAbove}" text-anchor="middle" font-size="10" font-weight="700" fill="${act.crit ? '#b42318' : '#0f172a'}">[${act.seq}]${escHtml(sName)}</text>`,
-              `<text x="${midX}" y="${yBelow}" text-anchor="middle" font-size="9.5" fill="#475569">${act.duration}d${(act.waveFf > 0 && availW >= 68) ? ' FF=' + act.waveFf + 'd' : ''}</text>`
+              `<text x="${midX}" y="${yAbove}" text-anchor="middle" font-size="10" fill="#000000">${escHtml(sName)}</text>`,
+              `<text x="${midX}" y="${yBelow}" text-anchor="middle" font-size="9.5" fill="#000000">${act.duration}</text>`
             );
           }
           out.push(`</g>`);
@@ -1653,28 +1818,30 @@
 
         for (const nd of net.nodes) {
           const [nx, ny] = nPos[nd.num];
-          const c = nd.crit ? '#d92d20' : '#1e3a8a';
+          const nc = nd.crit ? '#ff0000' : '#000000';
           out.push(
-            `<circle cx="${nx}" cy="${ny}" r="${nr}" fill="${nd.crit ? '#fff1f2' : '#fff'}" stroke="${c}" stroke-width="${nd.crit ? 2.2 : 1.6}"/>`,
-            `<text x="${nx}" y="${ny + 3.8}" text-anchor="middle" font-size="10" font-weight="800" fill="${c}">${nd.num}</text>`
+            `<circle cx="${nx}" cy="${ny}" r="${nr}" fill="#ffffff" stroke="${nc}" stroke-width="${nd.crit ? 1.5 : 1.1}"/>`,
+            `<text x="${nx}" y="${ny + 3.5}" text-anchor="middle" font-size="9.5" fill="${nc}">${nd.num}</text>`
           );
         }
-        out.push(`<line x1="${pad}" y1="${yNet + netH}" x2="${totalW - pad}" y2="${yNet + netH}" stroke="#1e293b" stroke-width="1.4"/>`);
+        draw2TierRuler(yNetBot, true, !incGantt);
+        curY = yNetBot + netBotRulerH;
+        out.push(`<line x1="${frameX}" y1="${curY}" x2="${frameX + frameW}" y2="${curY}" stroke="#000000" stroke-width="1.0"/>`);
       }
 
-      // 3. CO-AXIAL LABOR CURVE
+      // 3. CO-AXIAL LABOR HISTOGRAM (only when workers > 0 or labor tab)
       if (incLabor) {
         out.push(
-          `<rect x="${pad}" y="${yLabor}" width="${innerW}" height="28" fill="#f0fdf4" stroke="#334155" stroke-width="0.9"/>`,
-          `<text x="${pad + 14}" y="${yLabor + 19}" font-size="12" font-weight="800" fill="#166534">同轴劳动力动态分布曲线（单班最高同时作业：${sc.peakSingle} 人 ｜ 两班在册峰值：${sc.peakReg} 人 ｜ 日均：${sc.avgSingle.toFixed(1)} 人）</text>`
+          `<rect x="${frameX}" y="${curY}" width="${frameW}" height="24" fill="#ffffff" stroke="#000000" stroke-width="0.8"/>`,
+          `<text x="${frameX + 10}" y="${curY + 16.5}" font-size="11" font-weight="700" fill="#000000">劳动力动态分布图（单班高峰：${sc.peakSingle}人 / 两班在册峰值：${sc.peakReg}人 / 日均：${sc.avgSingle.toFixed(1)}人）</text>`
         );
-        const pTop = yLabor + 44, pBot = yFoot - 14, pH = Math.max(36, pBot - pTop);
-        const maxW = Math.max(10, sc.peakSingle);
+        const pTop = curY + 34, pBot = curY + laborH - 10, pH = Math.max(36, pBot - pTop);
+        const maxW = Math.max(10, Math.ceil(Math.max(sc.peakSingle, 10) / 10) * 10);
         for (const f of [0, 0.5, 1]) {
           const yy = pBot - f * pH;
           out.push(
-            `<line x1="${chartX0}" y1="${yy}" x2="${totalW - pad}" y2="${yy}" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="3,3"/>`,
-            `<text x="${chartX0 - 10}" y="${yy + 4}" text-anchor="end" font-size="10" fill="#475569">${Math.round(maxW * f)}人</text>`
+            `<line x1="${chartX0}" y1="${yy}" x2="${chartX0 + chartW}" y2="${yy}" stroke="#d4d4d4" stroke-width="0.7" stroke-dasharray="3,3"/>`,
+            `<text x="${chartX0 - 6}" y="${yy + 3.5}" text-anchor="end" font-size="9.5" fill="#000000">${Math.round(maxW * f)}人</text>`
           );
         }
         if (sc.peakSingle > 0) {
@@ -1685,39 +1852,65 @@
           });
           const polyPts = [`${chartX0},${pBot}`, ...linePts, `${xAt(sc.dailySingle.length)},${pBot}`];
           out.push(
-            `<polygon points="${polyPts.join(' ')}" fill="#bbf7d0" fill-opacity="0.55"/>`,
-            `<polyline points="${linePts.join(' ')}" fill="none" stroke="#15803d" stroke-width="2.2"/>`
+            `<polygon points="${polyPts.join(' ')}" fill="#e5e7eb" fill-opacity="0.65"/>`,
+            `<polyline points="${linePts.join(' ')}" fill="none" stroke="#000000" stroke-width="1.4"/>`
           );
-          const avgY = pBot - (sc.avgSingle / maxW) * pH;
-          out.push(`<line x1="${chartX0}" y1="${avgY}" x2="${xAt(horizon)}" y2="${avgY}" stroke="#0284c7" stroke-width="1.4" stroke-dasharray="6,4"/>`);
-          const pkX = xAt(sc.peakDay + 0.5), pkY = pBot - pH;
+          const pkX = xAt(sc.peakDay + 0.5), pkY = pBot - (sc.peakSingle / maxW) * pH;
           out.push(
-            `<circle cx="${pkX}" cy="${pkY}" r="4.5" fill="#dc2626"/>`,
-            `<text x="${pkX}" y="${pkY - 6}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#b91c1c">高峰 ${sc.peakSingle}人 (${sc.peakDate.slice(5)})</text>`
+            `<circle cx="${pkX}" cy="${pkY}" r="3" fill="#ff0000"/>`,
+            `<text x="${pkX}" y="${Math.max(pTop + 9, pkY - 5)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ff0000">高峰 ${sc.peakSingle}人 (${sc.peakDate.slice(5)})</text>`
+          );
+        }
+        curY += laborH;
+        out.push(`<line x1="${frameX}" y1="${curY}" x2="${frameX + frameW}" y2="${curY}" stroke="#000000" stroke-width="1.0"/>`);
+      }
+
+      // 4. AUTHENTIC ENGINEERING FOOTER
+      if (footH <= 30) {
+        const cyF = curY + 18, lx0 = frameX + 24;
+        out.push(
+          `<rect x="${lx0}" y="${cyF - 8.5}" width="26" height="8" fill="#ff0000"/>`,
+          `<text x="${lx0 + 32}" y="${cyF - 1}" font-size="10.5" fill="#000000">关键线路</text>`,
+          `<rect x="${lx0 + 96}" y="${cyF - 8.5}" width="26" height="8" fill="#0000ff"/>`,
+          `<text x="${lx0 + 128}" y="${cyF - 1}" font-size="10.5" fill="#000000">非关键线路</text>`,
+          `<rect x="${lx0 + 202}" y="${cyF - 6.5}" width="26" height="3" fill="#000000"/>`,
+          `<polygon points="${lx0 + 202},${cyF - 6.5} ${lx0 + 206},${cyF - 6.5} ${lx0 + 202},${cyF - 1}" fill="#000000"/>`,
+          `<polygon points="${lx0 + 228},${cyF - 6.5} ${lx0 + 224},${cyF - 6.5} ${lx0 + 228},${cyF - 1}" fill="#000000"/>`,
+          `<text x="${lx0 + 235}" y="${cyF - 1}" font-size="10.5" fill="#000000">分部汇总</text>`,
+          `<text x="${frameX + frameW * 0.5}" y="${cyF - 1}" text-anchor="middle" font-size="10.5" fill="#000000">第 1 页</text>`
+        );
+      } else {
+        const legW = 138, lx = frameX + 10, nx = frameX + legW + 12;
+        const sw = 290, sx0 = frameX + frameW - sw, hasStamp = sx0 > nx + 620;
+        const availPx = (hasStamp ? sx0 : (frameX + frameW)) - (nx + 42);
+        const maxC = Math.max(24, Math.floor(availPx / 10.6) - 6);
+        const rawCrit = sc.critLeaves.map(t => t.name).join('→');
+        const critStr = rawCrit.length <= maxC ? rawCrit : (rawCrit.slice(0, maxC - 1) + '…');
+        out.push(
+          `<line x1="${frameX + legW}" y1="${curY}" x2="${frameX + legW}" y2="${curY + footH}" stroke="#000000" stroke-width="0.9"/>`,
+          `<text x="${lx}" y="${curY + 15}" font-size="10" fill="#000000">关键工作</text>`,
+          `<line x1="${lx + 48}" y1="${curY + 11.5}" x2="${lx + 112}" y2="${curY + 11.5}" stroke="#ff0000" stroke-width="1.8" marker-end="url(#arrRed)"/>`,
+          `<text x="${lx}" y="${curY + 29}" font-size="10" fill="#000000">一般工作</text>`,
+          `<line x1="${lx + 48}" y1="${curY + 25.5}" x2="${lx + 112}" y2="${curY + 25.5}" stroke="#000000" stroke-width="1.2" marker-end="url(#arrBlk)"/>`,
+          `<text x="${lx}" y="${curY + 43}" font-size="10" fill="#000000">虚工作</text>`,
+          `<line x1="${lx + 48}" y1="${curY + 39.5}" x2="${lx + 112}" y2="${curY + 39.5}" stroke="#000000" stroke-width="1.0" stroke-dasharray="4,2.5" marker-end="url(#arrBlk)"/>`,
+          `<text x="${lx}" y="${curY + 54.5}" font-size="10" fill="#000000">时差</text>`,
+          `<path d="${wavePath(lx + 48, lx + 114, curY + 51.5, 2.0, 5.5)}" fill="none" stroke="#000000" stroke-width="1.0"/>`,
+          `<text x="${nx}" y="${curY + 15}" font-size="10.5" font-weight="700" fill="#000000">说明：</text>`,
+          `<text x="${nx + 36}" y="${curY + 15}" font-size="10" fill="#000000">（1）本工程计划开工日期为 ${sc.start_date}，计划完工日期为 ${sc.end_date}，计划总工期 ${horizon} 日历天。</text>`,
+          `<text x="${nx + 36}" y="${curY + 32.5}" font-size="10" fill="#000000">（2）关键线路：${escHtml(critStr || '详见图中红线所示')}。</text>`,
+          `<text x="${nx + 36}" y="${curY + 49.5}" font-size="10" fill="#000000">（3）本图依据 JGJ/T 121《工程网络计划技术规程》编制；箭线上方为工序名称，下方为工期(d)，波形线括号内为自由时差(d)。</text>`
+        );
+        if (hasStamp) {
+          out.push(
+            `<line x1="${sx0}" y1="${curY}" x2="${sx0}" y2="${curY + footH}" stroke="#000000" stroke-width="0.9"/>`,
+            `<line x1="${sx0}" y1="${curY + footH * 0.5}" x2="${frameX + frameW}" y2="${curY + footH * 0.5}" stroke="#000000" stroke-width="0.8"/>`,
+            `<text x="${sx0 + 10}" y="${curY + 19}" font-size="10" fill="#000000">编制：${escHtml(project.meta.author || '技术部')}    审核：${escHtml(project.meta.reviewer || '项目总工')}    批准：${escHtml(project.meta.approver || '项目经理')}</text>`,
+            `<text x="${sx0 + 10}" y="${curY + 47}" font-size="10" fill="#000000">图号：${escHtml(project.meta.drawing_no || '施组-01')}    日期：${new Date().toISOString().slice(0, 10)}</text>`
           );
         }
       }
-
-      // 4. GB TITLE BLOCK
-      const critNames = sc.critLeaves.map(t => t.name).slice(0, 7).join(' → ');
-      const sw = 410, sx0 = totalW - pad - sw;
-      out.push(
-        `<rect x="${pad}" y="${yFoot}" width="${innerW}" height="${footH}" fill="#f8fafc" stroke="#1e293b" stroke-width="1.1"/>`,
-        `<text x="${pad + 14}" y="${yFoot + 23}" font-size="11.5" font-weight="700" fill="#b42318">关键线路：${escHtml(critNames)}</text>`,
-        `<text x="${pad + 14}" y="${yFoot + 44}" font-size="11" fill="#334155">建设单位：${escHtml(project.meta.owner_unit || '—')} ｜ 监理单位：${escHtml(project.meta.supervision_unit || '—')} ｜ 施工单位：${escHtml(project.meta.builder_unit || '—')}</text>`,
-        `<text x="${pad + 14}" y="${yFoot + 62}" font-size="10" fill="#64748b">编制依据：JGJ/T 121 工程网络计划技术规程 · 工序工期、资源劳动力与施工方案表3.1-1严格数学闭合</text>`,
-        `<rect x="${sx0}" y="${yFoot}" width="${sw}" height="${footH}" fill="#fff" stroke="#1e293b" stroke-width="1.1"/>`,
-        `<line x1="${sx0}" y1="${yFoot + 36}" x2="${sx0 + sw}" y2="${yFoot + 36}" stroke="#334155"/>`,
-        `<line x1="${sx0 + 136}" y1="${yFoot}" x2="${sx0 + 136}" y2="${yFoot + footH}" stroke="#334155"/>`,
-        `<line x1="${sx0 + 272}" y1="${yFoot}" x2="${sx0 + 272}" y2="${yFoot + footH}" stroke="#334155"/>`,
-        `<text x="${sx0 + 10}" y="${yFoot + 23}" font-size="11" fill="#0f172a">编制：${escHtml(project.meta.author || '技术部')}</text>`,
-        `<text x="${sx0 + 146}" y="${yFoot + 23}" font-size="11" fill="#0f172a">审核：${escHtml(project.meta.reviewer || '项目总工')}</text>`,
-        `<text x="${sx0 + 282}" y="${yFoot + 23}" font-size="11" fill="#0f172a">批准：${escHtml(project.meta.approver || '项目经理')}</text>`,
-        `<text x="${sx0 + 10}" y="${yFoot + 58}" font-size="11" font-weight="700" fill="#0f172a">图号：${escHtml(project.meta.drawing_no || '施组-01')}</text>`,
-        `<text x="${sx0 + 146}" y="${yFoot + 58}" font-size="11" fill="#0f172a">日期：${new Date().toISOString().slice(0, 10)}</text>`,
-        `<text x="${sx0 + 282}" y="${yFoot + 58}" font-size="11" fill="#475569">OpenZebra 制图</text>`,
-        `</svg>`
-      );
+      out.push(`</svg>`);
       return out.join('\n');
     }
 
@@ -1729,67 +1922,137 @@
       const line = (x1, y1, x2, y2, lay = '0', lt = '') => {
         ent.push(`0\nLINE\n8\n${lay}${lt ? '\n6\n' + lt : ''}\n10\n${x1.toFixed(2)}\n20\n${y1.toFixed(2)}\n30\n0\n11\n${x2.toFixed(2)}\n21\n${y2.toFixed(2)}\n31\n0`);
       };
-      const poly = (pts, lay = '0', closed = false) => {
+      const solidBox = (x, y, w, h, lay = '0') => {
+        ent.push(`0\nSOLID\n8\n${lay}\n10\n${x.toFixed(2)}\n20\n${y.toFixed(2)}\n30\n0\n11\n${(x + w).toFixed(2)}\n21\n${y.toFixed(2)}\n31\n0\n12\n${x.toFixed(2)}\n22\n${(y + h).toFixed(2)}\n32\n0\n13\n${(x + w).toFixed(2)}\n23\n${(y + h).toFixed(2)}\n33\n0`);
+      };
+      const poly = (pts, lay = '0', closed = false, lt = '') => {
         if (pts.length < 2) return;
-        let s = `0\nPOLYLINE\n8\n${lay}\n66\n1\n10\n0\n20\n0\n30\n0\n70\n${closed ? 1 : 0}`;
+        let s = `0\nPOLYLINE\n8\n${lay}${lt ? '\n6\n' + lt : ''}\n66\n1\n10\n0\n20\n0\n30\n0\n70\n${closed ? 1 : 0}`;
         for (const [x, y] of pts) s += `\n0\nVERTEX\n8\n${lay}\n10\n${x.toFixed(2)}\n20\n${y.toFixed(2)}\n30\n0`;
         s += `\n0\nSEQEND\n8\n${lay}`;
         ent.push(s);
       };
       const rect = (x, y, w, h, lay) => poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], lay, true);
       const circle = (cx, cy, r, lay) => ent.push(`0\nCIRCLE\n8\n${lay}\n10\n${cx.toFixed(2)}\n20\n${cy.toFixed(2)}\n30\n0\n40\n${r.toFixed(2)}`);
-      const text = (x, y, txt, h = 3.0, lay = '9_TEXT_NOTES') => {
-        const clean = String(txt || '').replace(/[\r\n]+/g, ' ');
-        if (clean) ent.push(`0\nTEXT\n8\n${lay}\n7\nSTANDARD\n10\n${x.toFixed(2)}\n20\n${y.toFixed(2)}\n30\n0\n40\n${h.toFixed(2)}\n1\n${clean}`);
+      const arrowHead = (tx, ty, ang, sz = 2.4, lay = '3_CRITICAL_PATH') => {
+        const a1 = ang + Math.PI - 0.36, a2 = ang + Math.PI + 0.36;
+        const x1 = tx + sz * Math.cos(a1), y1 = ty + sz * Math.sin(a1);
+        const x2 = tx + sz * Math.cos(a2), y2 = ty + sz * Math.sin(a2);
+        ent.push(`0\nSOLID\n8\n${lay}\n10\n${tx.toFixed(2)}\n20\n${ty.toFixed(2)}\n30\n0\n11\n${x1.toFixed(2)}\n21\n${y1.toFixed(2)}\n31\n0\n12\n${x2.toFixed(2)}\n22\n${y2.toFixed(2)}\n32\n0\n13\n${x2.toFixed(2)}\n23\n${y2.toFixed(2)}\n33\n0`);
       };
-      const wave = (x1, x2, y, lay = '5_WAVE_FF') => {
+      const text = (x, y, txt, h = 2.7, lay = '9_TEXT_NOTES', center = false) => {
+        const clean = String(txt || '').replace(/[\r\n]+/g, ' ');
+        if (!clean) return;
+        let s = `0\nTEXT\n8\n${lay}\n7\nSTANDARD\n10\n${x.toFixed(2)}\n20\n${y.toFixed(2)}\n30\n0\n40\n${h.toFixed(2)}\n1\n${clean}`;
+        if (center) s += `\n72\n1\n11\n${x.toFixed(2)}\n21\n${y.toFixed(2)}\n31\n0`;
+        ent.push(s);
+      };
+      const wave = (x1, x2, y, lay = '5_ADM_NORMAL_WORK') => {
         const sp = x2 - x1;
         if (sp <= 1) { line(x1, y, x2, y, lay); return; }
-        const st = Math.max(6, Math.round(sp * 1.2));
+        const st = Math.max(6, Math.round(sp * 1.1));
         const pts = [];
         for (let i = 0; i <= st; i++) {
           const t = i / st;
-          pts.push([x1 + sp * t, y + 1.4 * Math.sin(2 * Math.PI * (sp * t) / 4.5)]);
+          pts.push([x1 + sp * t, y + 1.1 * Math.sin(2 * Math.PI * (sp * t) / 3.6)]);
         }
         poly(pts, lay);
       };
 
-      const du = sc.horizon <= 60 ? 11 : Math.max(3.5, 860 / sc.horizon);
-      const tw = 210, cw = Math.max(300, sc.horizon * du + 20), m = 15;
-      const gH = sc.tasks.length * 12 + 6, nH = Math.max(2, net.laneCount) * 24 + 22, lH = 60, fH = 32;
-      const inW = tw + cw + 15, inH = 26 + 18 + gH + nH + lH + fH;
-      rect(5, 5, inW + 2 * m - 10, inH + 2 * m - 10, '0_TITLE_BLOCK');
+      const dispH = Math.max(1, sc.horizon) + Math.max(3, Math.ceil(sc.horizon * 0.10));
+      const du = sc.horizon <= 45 ? 11 : (sc.horizon <= 150 ? 6.5 : Math.max(0.85, 520 / dispH));
+      const { topSpans, botCells } = buildCalendarTiersJs(sc.baseMs, dispH);
+      const colsMm = [['标识号', 18], ['大纲数字', 26], ['任务名称', 104], ['单位', 18], ['工程量', 26], ['工期', 24], ['开始时间', 38], ['完成时间', 38], ['前置任务', 28]];
+      const tw = colsMm.reduce((s, c) => s + c[1], 0), cw = Math.max(280, dispH * du), m = 12;
+      const gH = sc.tasks.length * 11.5, nH = 12 + Math.max(2, net.laneCount) * 26 + 32, lH = sc.peakSingle > 0 ? 56 : 0, fH = 28;
+      const inW = tw + cw, inH = 18 + 16 + gH + nH + lH + fH;
       rect(m, m, inW, inH, '0_TITLE_BLOCK');
 
       const cx0 = m + tw, topY = m + inH, xAt = d => cx0 + d * du;
-      text(m + 8, topY - 12, project.meta.project_name, 7.0, '0_TITLE_BLOCK');
-      text(m + 8, topY - 22, `工期: ${sc.start_date} ~ ${sc.end_date} (${sc.horizon}天)  高峰劳动力: ${sc.peakSingle}人`, 3.5, '9_TEXT_NOTES');
-      const yAxisBot = topY - 44, yFootTop = m + fH;
-      line(m, topY - 26, m + inW, topY - 26, '0_TITLE_BLOCK');
-      line(m, yAxisBot, m + inW, yAxisBot, '1_TIME_AXIS');
-      line(cx0, topY - 26, cx0, yFootTop, '0_TITLE_BLOCK');
+      const yHdrBot = topY - 18, yAxisMid = yHdrBot - 8, yAxisBot = yHdrBot - 16, yGanttBot = yAxisBot - gH;
+      line(m, yHdrBot, m + inW, yHdrBot, '0_TITLE_BLOCK');
+      text(m + inW * 0.5, topY - 11.8, project.meta.project_name, 6.0, '0_TITLE_BLOCK', true);
+      line(m, yAxisBot, m + inW, yAxisBot, '0_TITLE_BLOCK');
+      line(cx0, yHdrBot, cx0, yGanttBot, '0_TITLE_BLOCK');
+      line(cx0, yAxisMid, m + inW, yAxisMid, '0_TITLE_BLOCK');
 
-      const step = sc.horizon <= 45 ? 1 : (sc.horizon <= 120 ? 5 : 10);
-      for (let d = 0; d <= sc.horizon; d += step) {
-        line(xAt(d), topY - 34, xAt(d), yFootTop, '1_TIME_AXIS');
-        text(xAt(d) + 0.6, yAxisBot + 2.5, `D${d}`, 2.4, '1_TIME_AXIS');
+      let cxCur = m;
+      const colXs = [];
+      for (const [cn, cwMm] of colsMm) {
+        colXs.push(cxCur);
+        if (cxCur > m) line(cxCur, yHdrBot, cxCur, yGanttBot, '1_TIME_AXIS');
+        text(cxCur + cwMm * 0.5, yAxisBot + 6.2, cn, 3.0, '2_WBS_TABLE', true);
+        cxCur += cwMm;
+      }
+      for (const [d1, d2, lb] of topSpans) {
+        const sx1 = xAt(d1), sx2 = xAt(d2);
+        line(sx1, yHdrBot, sx1, yGanttBot, '1_TIME_AXIS');
+        if (sx2 - sx1 >= 8) text((sx1 + sx2) * 0.5, yAxisMid + 2.5, lb, 2.7, '2_WBS_TABLE', true);
+      }
+      for (const [d1, d2, lb] of botCells) {
+        const sx1 = xAt(d1), sx2 = xAt(d2);
+        line(sx1, yAxisMid, sx1, yGanttBot, '1_TIME_AXIS');
+        if (sx2 - sx1 >= 5) text((sx1 + sx2) * 0.5, yAxisBot + 2.5, lb, 2.5, '2_WBS_TABLE', true);
       }
 
-      // Gantt
+      const barXy = {}, bySeq = {};
       sc.tasks.forEach((t, i) => {
-        const rb = yAxisBot - (i + 1) * 12, cy = rb + 6;
+        bySeq[t.seq] = t;
+        const rb = yAxisBot - (i + 1) * 11.5, cy = rb + 5.75;
         line(m, rb, m + inW, rb, '1_TIME_AXIS');
-        text(m + 4 + (t.level - 1) * 4, cy - 1.5, `${t.seq}. ${t.name.slice(0, 22)}`, 2.9, '2_WBS_TABLE');
+        const [uStr, qStr] = splitQtyUnitJs(t.quantity);
+        text(colXs[0] + 9, cy - 1.3, String(t.seq), 2.6, '2_WBS_TABLE', true);
+        text(colXs[1] + 2, cy - 1.3, t.wbs, 2.6, '2_WBS_TABLE');
+        text(colXs[2] + 2 + (t.level - 1) * 3, cy - 1.3, t.name.slice(0, 20), 2.7, '2_WBS_TABLE');
+        if (uStr) text(colXs[3] + 9, cy - 1.3, uStr, 2.5, '2_WBS_TABLE', true);
+        if (qStr) text(colXs[4] + 13, cy - 1.3, qStr, 2.5, '2_WBS_TABLE', true);
+        text(colXs[5] + 12, cy - 1.3, `${t.duration} d`, 2.6, '2_WBS_TABLE', true);
+        text(colXs[6] + 19, cy - 1.3, fmtSlashDate(t.start_date), 2.5, '2_WBS_TABLE', true);
+        text(colXs[7] + 19, cy - 1.3, fmtSlashDate(t.end_date), 2.5, '2_WBS_TABLE', true);
+        const ps = fmtPredCellJs(t.links);
+        if (ps) text(colXs[8] + 14, cy - 1.3, ps.slice(0, 10), 2.4, '2_WBS_TABLE', true);
+
         const bx1 = xAt(t.es), bx2 = xAt(t.ef);
-        const lay = t.is_critical ? '3_CRITICAL_PATH' : '4_NORMAL_WORK';
-        rect(bx1, cy - 2.2, Math.max(2, bx2 - bx1), 4.4, t.is_summary ? '2_WBS_TABLE' : lay);
-        if (!t.is_summary && t.ff > 0) wave(bx2, xAt(t.ef + t.ff), cy);
+        if (t.is_summary) {
+          const bw = Math.max(2, bx2 - bx1);
+          solidBox(bx1, cy + 1.0, bw, 1.4, '2_WBS_TABLE');
+          arrowHead(bx1, cy - 1.6, -Math.PI / 2, 2.2, '2_WBS_TABLE');
+          arrowHead(bx1 + bw, cy - 1.6, -Math.PI / 2, 2.2, '2_WBS_TABLE');
+          barXy[t.seq] = [bx1, bx1 + bw, cy + 1.5];
+        } else {
+          const bw = Math.max(1.5, bx2 - bx1);
+          solidBox(bx1, cy - 2.2, bw, 4.4, t.is_critical ? '3_CRITICAL_PATH' : '4_GANTT_BLUE');
+          barXy[t.seq] = [bx1, bx1 + bw, cy];
+        }
       });
 
+      for (const t of sc.tasks) {
+        if (t.is_summary || !barXy[t.seq]) continue;
+        const [sx1, , scy] = barXy[t.seq];
+        for (const lk of t.links) {
+          const pt = bySeq[lk.target_seq];
+          if (!pt || !barXy[lk.target_seq]) continue;
+          const [px1, px2, pcy] = barXy[lk.target_seq];
+          const lay = (pt.is_critical && t.is_critical && !pt.is_summary) ? '3_CRITICAL_PATH' : '4_GANTT_BLUE';
+          if (lk.rel === 'SS') {
+            const tx = Math.max(cx0 + 0.5, Math.min(px1, sx1) - 2.5);
+            poly([[px1, pcy], [tx, pcy], [tx, scy], [sx1, scy]], lay);
+            arrowHead(sx1, scy, 0, 1.8, lay);
+          } else {
+            const tx = Math.max(px2 + 1.8, sx1 + 1.5), ey = scy < pcy ? scy + 2.3 : scy - 2.3;
+            poly([[px2, pcy], [tx, pcy], [tx, ey]], lay);
+            arrowHead(tx, ey, scy < pcy ? -Math.PI / 2 : Math.PI / 2, 1.8, lay);
+          }
+        }
+      }
+
       // Dual-Code Network
-      const netTop = yAxisBot - gH;
-      line(m, netTop, m + inW, netTop, '0_TITLE_BLOCK');
-      const laneY = ln => netTop - 15 - ln * 24;
+      line(m, yGanttBot, m + inW, yGanttBot, '0_TITLE_BLOCK');
+      const yNetTop = yGanttBot - 12, yNetBot = yGanttBot - nH + 16, yBotRuler = yGanttBot - nH;
+      line(m, yNetTop, m + inW, yNetTop, '0_TITLE_BLOCK');
+      text(m + 5, yGanttBot - 8.2, '双代号时标网络图（JGJ/T 121 国标规程）', 3.4, '0_TITLE_BLOCK');
+      line(cx0, yNetTop, cx0, yNetBot, '3_CRITICAL_PATH');
+      const laneY = ln => yNetTop - 14 - ln * 26;
       const nPos = {}, nr = 4.0;
       net.nodes.forEach(nd => { nPos[nd.num] = [xAt(nd.time), laneY(nd.lane)]; });
       for (const dm of net.dummies) {
@@ -1798,46 +2061,36 @@
       }
       for (const act of net.acts) {
         const yl = laneY(act.lane), xs = xAt(act.es), xe = xAt(act.ef), [xt, yt] = nPos[act.j];
-        const lay = act.crit ? '3_CRITICAL_PATH' : '4_NORMAL_WORK';
-        if (act.crit) { line(xs + nr, yl + 0.6, Math.max(xs + nr + 1, xe), yl + 0.6, lay); line(xs + nr, yl - 0.6, Math.max(xs + nr + 1, xe), yl - 0.6, lay); }
-        else line(xs + nr, yl, Math.max(xs + nr + 1, xe), yl, lay);
+        const lay = act.crit ? '3_CRITICAL_PATH' : '5_ADM_NORMAL_WORK';
+        line(xs + nr, yl, Math.max(xs + nr + 1, xe), yl, lay);
         if (act.waveFf > 0) wave(xe, xt, yl);
-        if (Math.abs(yt - yl) > 1) poly([[act.waveFf > 0 ? xt : xe, yl], [xt, yl], [xt, yt]], lay);
-        text((xs + Math.max(xs + 6, xe)) * 0.5 - 6, yl + 2.2, `${act.name.slice(0, 12)}(${act.duration}d)`, 2.5, lay);
+        if (Math.abs(yt - yl) > 1) poly([[act.waveFf > 0 ? xt : xe, yl], [xt, yl], [xt, yt]], act.waveFf > 0 ? '5_ADM_NORMAL_WORK' : lay);
+        const mx = (xs + Math.max(xs + 6, xe)) * 0.5;
+        text(mx, yl + 2.2, act.name.slice(0, 14), 2.5, '9_TEXT_NOTES', true);
+        text(mx, yl - 4.4, String(act.duration), 2.3, '9_TEXT_NOTES', true);
       }
       for (const nd of net.nodes) {
         const [nx, ny] = nPos[nd.num];
-        circle(nx, ny, nr, nd.crit ? '3_CRITICAL_PATH' : '7_EVENT_NODES');
-        text(nx - 1.2, ny - 1.2, String(nd.num), 2.6, nd.crit ? '3_CRITICAL_PATH' : '7_EVENT_NODES');
+        const nLay = nd.crit ? '3_CRITICAL_PATH' : '7_EVENT_NODES';
+        circle(nx, ny, nr, nLay);
+        text(nx, ny - 1.2, String(nd.num), 2.6, nLay, true);
       }
+      line(m, yBotRuler, m + inW, yBotRuler, '0_TITLE_BLOCK');
 
-      // Labor curve
-      const labTop = netTop - nH, pBot = yFootTop + 6, pH = Math.max(18, labTop - 8 - pBot);
-      line(m, labTop, m + inW, labTop, '0_TITLE_BLOCK');
-      if (sc.peakSingle > 0) {
-        const pts = [[cx0, pBot]];
-        sc.dailySingle.forEach((w, d) => {
-          const yy = pBot + (w / sc.peakSingle) * pH;
-          pts.push([xAt(d), yy], [xAt(d + 1), yy]);
-        });
-        pts.push([xAt(sc.dailySingle.length), pBot]);
-        poly(pts, '8_LABOR_CURVE');
-      }
-
-      text(m + 6, m + 18, `关键线路: ${sc.critLeaves.map(t => t.name).slice(0, 6).join(' -> ')}`, 3.2, '3_CRITICAL_PATH');
-      text(m + 6, m + 7, `建设: ${project.meta.owner_unit}  监理: ${project.meta.supervision_unit}  施工: ${project.meta.builder_unit}  图号: ${project.meta.drawing_no}`, 2.9, '0_TITLE_BLOCK');
+      text(m + 6, m + 18, `说明: (1) 计划开工: ${sc.start_date}, 计划完工: ${sc.end_date}, 总工期 ${sc.horizon} 日历天。`, 2.8, '9_TEXT_NOTES');
+      text(m + 6, m + 9, `      (2) 关键线路: ${sc.critLeaves.map(t => t.name).slice(0, 7).join(' -> ')}`, 2.8, '3_CRITICAL_PATH');
 
       const layers = [
         ['0', 7, 'CONTINUOUS'], ['0_TITLE_BLOCK', 7, 'CONTINUOUS'], ['1_TIME_AXIS', 8, 'CONTINUOUS'],
-        ['2_WBS_TABLE', 7, 'CONTINUOUS'], ['3_CRITICAL_PATH', 1, 'CONTINUOUS'], ['4_NORMAL_WORK', 5, 'CONTINUOUS'],
-        ['5_WAVE_FF', 4, 'CONTINUOUS'], ['6_DUMMY_WORK', 8, 'DASHED'], ['7_EVENT_NODES', 1, 'CONTINUOUS'],
-        ['8_LABOR_CURVE', 3, 'CONTINUOUS'], ['9_TEXT_NOTES', 7, 'CONTINUOUS']
+        ['2_WBS_TABLE', 7, 'CONTINUOUS'], ['3_CRITICAL_PATH', 1, 'CONTINUOUS'], ['4_GANTT_BLUE', 5, 'CONTINUOUS'],
+        ['5_ADM_NORMAL_WORK', 7, 'CONTINUOUS'], ['6_DUMMY_WORK', 7, 'DASHED'], ['7_EVENT_NODES', 7, 'CONTINUOUS'],
+        ['8_LABOR_CURVE', 7, 'CONTINUOUS'], ['9_TEXT_NOTES', 7, 'CONTINUOUS']
       ];
       return [
         '0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n9\n$DWGCODEPAGE\n3\nUTF-8\n0\nENDSEC',
         '0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLTYPE\n70\n2',
         '0\nLTYPE\n2\nCONTINUOUS\n70\n0\n3\nSolid\n72\n65\n73\n0\n40\n0.0',
-        '0\nLTYPE\n2\nDASHED\n70\n0\n3\nDashed\n72\n65\n73\n2\n40\n6.0\n49\n3.8\n49\n-2.2\n0\nENDTAB',
+        '0\nLTYPE\n2\nDASHED\n70\n0\n3\nDashed\n72\n65\n73\n2\n40\n5.0\n49\n3.2\n49\n-1.8\n0\nENDTAB',
         `0\nTABLE\n2\nLAYER\n70\n${layers.length}`,
         ...layers.map(([n, c, lt]) => `0\nLAYER\n2\n${n}\n70\n0\n62\n${c}\n6\n${lt}`),
         '0\nENDTAB\n0\nTABLE\n2\nSTYLE\n70\n1\n0\nSTYLE\n2\nSTANDARD\n70\n0\n40\n0.0\n41\n0.85\n50\n0.0\n71\n0\n42\n3.0\n3\ntxt\n4\n\n0\nENDTAB\n0\nENDSEC',

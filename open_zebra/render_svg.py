@@ -1,400 +1,754 @@
-"""Zebra-Grade Synchronized 3-Chart Vector SVG + 300DPI PNG/PDF Renderer.
+"""Field-Authentic Engineering Schedule Vector SVG Renderer.
 
-Renders on a unified horizontal Engineering Time Scale:
-  1. WBS Hierarchical Gantt Chart (国标分部分项横道图，带自由时差虚线拖尾、里程碑菱形、停工期灰影、前锋线)
-  2. Dual-Code Time-Scaled Network Diagram (国标双代号时标网络图：①→②圆圈节点、双红线关键线路、水平波形线自由时差 FF、虚箭线虚工作)
-  3. Co-axial Daily Labor Dynamic Curve (下部同轴《劳动力动态分布曲线图》：阶梯折线 + 平均线 + 高峰人数标注)
-  4. National-Standard Construction Title Block (国标工程会签图签栏)
+1:1 visual fidelity with real Chinese construction industry deliverables:
+  1. Gantt Chart (`横道图`): Matches Microsoft Project & Glodon Zebra construction plan attachments
+     - Pure white paper, thin black/gray full-cell gridlines, centered black title banner;
+     - Full 9-column left schedule table: 标识号 | 大纲数字 | 任务名称 | 单位 | 工程量 | 工期 | 开始时间 | 完成时间 | 前置任务;
+     - Natural calendar 2-tier time ruler (年+月 / 年第X季度+月 / 年+Q1..Q4 / 年月+日 — zero synthetic 'D15' ticks);
+     - Sharp zero-radius solid bars: Bright Red (#FF0000) critical bars, Royal Blue (#0000FF) non-critical bars,
+       Black horizontal summary beams with downward bracket pendants (┏━━━━┓), solid diamonds (◆) for milestones;
+     - Orthogonal right-angle dependency connector arrows (┐▼ / ┌►) between Gantt bars (zero wavy lines on Gantt!).
+  2. Dual-Code Time-Scaled Network (`双代号时标网络图`): Matches JGJ/T 121 & EPC Bid Network Blueprints
+     - Pure Red / Black / White monochrome-plus-red CAD blueprint palette (zero SaaS blue/teal clutter);
+     - Top & bottom mirrored 年/月(或日/季) calendar rulers + red vertical start baseline;
+     - Red solid critical arrows & red circle event nodes ①..Ⓝ, Black solid normal arrows & black circle nodes;
+     - Fine black wavy lines (水平波形线) for Free Float with `(FF)` annotated in parentheses above the wave;
+     - Fine black/red dashed orthogonal dummy arrows (虚工作);
+     - Standard bottom-left `图例` (关键工作 / 一般工作 / 虚工作 / 时差) + `说明：(1)(2)(3)` engineering notes box.
 """
 
 from __future__ import annotations
 
 import datetime
-import html
 import math
 import pathlib
+import re
 import shutil
 import subprocess
 import tempfile
 from typing import Any
 
 from .adm import AdmNetwork, build_adm_network
-from .cpm import ComputedSchedule, EngineeringCalendar, parse_date
+from .cpm import ComputedSchedule, ComputedTask, EngineeringCalendar, parse_date
 
 
-def _esc(s: str) -> str:
-    return html.escape(str(s or ""), quote=True)
+def _esc(s: Any) -> str:
+    return (
+        str(s if s is not None else "")
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+    )
 
 
-def _wave_path(x1: float, x2: float, y: float, amp: float = 3.2, pitch: float = 8.0) -> str:
-    """Generate crisp horizontal sine-wave SVG path (水平波形线自由时差 FF)."""
+def _fmt_slash_date(iso_s: str) -> str:
+    """Format '2025-10-01' -> '2025/10/1' matching MS Project engineering printouts."""
+    if not iso_s or len(iso_s) < 10:
+        return iso_s or ""
+    parts = iso_s[:10].split("-")
+    if len(parts) == 3 and all(p.isdigit() for p in parts):
+        return f"{int(parts[0])}/{int(parts[1])}/{int(parts[2])}"
+    return iso_s
+
+
+def _split_qty_unit(t: ComputedTask) -> tuple[str, str]:
+    """Return (unit_str, qty_number_str) for separate 单位 and 工程量 columns."""
+    u = (t.unit or "").strip()
+    if u in ("无", "-", "/"):
+        u = ""
+    if t.numeric_qty > 0:
+        return u, f"{t.numeric_qty:g}"
+    raw_q = (t.quantity or "").strip()
+    if not raw_q:
+        return u, ""
+    m = re.match(r"^([+-]?\d+(?:\.\d+)?)\s*([A-Za-z㎡³²项座根束榀台套处个孔延米tkg]*)$", raw_q)
+    if m:
+        num_s = f"{float(m.group(1)):g}"
+        u_out = u or m.group(2)
+        return u_out, num_s
+    return u, raw_q
+
+
+def _fmt_pred_cell(t: ComputedTask) -> str:
+    if not t.links:
+        return ""
+    tokens: list[str] = []
+    for lk in t.links:
+        if lk.rel == "FS" and lk.lag == 0:
+            tokens.append(f"{lk.target_seq}")
+        elif lk.lag > 0:
+            tokens.append(f"{lk.target_seq}{lk.rel}+{lk.lag} d")
+        elif lk.lag < 0:
+            tokens.append(f"{lk.target_seq}{lk.rel}{lk.lag} d")
+        else:
+            tokens.append(f"{lk.target_seq}{lk.rel}")
+    return ",".join(tokens)
+
+
+def _wave_path(x1: float, x2: float, y: float, amp: float = 2.3, pitch: float = 6.0) -> str:
+    """Fine engineering sine/saw wave for JGJ/T 121 Free Float (时差波形线)."""
     span = x2 - x1
-    if span <= 2.0:
+    if span <= 3.0:
         return f"M {x1:.1f} {y:.1f} L {x2:.1f} {y:.1f}"
-    waves = max(1, int(round(span / pitch)))
-    step = span / waves
+    cycles = max(1, int(round(span / pitch)))
+    step = span / cycles
     cmds = [f"M {x1:.1f} {y:.1f}"]
     cur = x1
-    for _ in range(waves):
-        mid = cur + step * 0.5
-        nxt = cur + step
-        c1 = cur + step * 0.25
-        c2 = cur + step * 0.75
-        cmds.append(f"Q {c1:.1f} {y - amp:.1f} {mid:.1f} {y:.1f}")
-        cmds.append(f"Q {c2:.1f} {y + amp:.1f} {nxt:.1f} {y:.1f}")
-        cur = nxt
+    for _ in range(cycles):
+        cmds.append(f"Q {cur + step * 0.25:.1f} {y - amp:.1f} {cur + step * 0.5:.1f} {y:.1f}")
+        cmds.append(f"Q {cur + step * 0.75:.1f} {y + amp:.1f} {cur + step:.1f} {y:.1f}")
+        cur += step
     return " ".join(cmds)
+
+
+def _build_calendar_tiers(
+    cal: EngineeringCalendar,
+    display_horizon: int,
+) -> tuple[list[tuple[int, int, str]], list[tuple[int, int, str]], str, str]:
+    """Build natural 2-tier calendar headers (top_spans, bottom_cells, top_unit_name, bot_unit_name)."""
+    dates = [cal.work_offset_to_date(d) for d in range(display_horizon + 1)]
+    if display_horizon <= 65:
+        # Tier 1: YYYY年M月, Tier 2: Day of month (1..31)
+        top_unit, bot_unit = "年月", "日"
+        top_spans: list[tuple[int, int, str]] = []
+        bot_cells: list[tuple[int, int, str]] = []
+        cur_ym = (dates[0].year, dates[0].month)
+        ym_start = 0
+        for d in range(display_horizon):
+            dt = dates[d]
+            bot_cells.append((d, d + 1, str(dt.day)))
+            ym = (dt.year, dt.month)
+            if ym != cur_ym:
+                top_spans.append((ym_start, d, f"{cur_ym[0]}年{cur_ym[1]}月"))
+                cur_ym = ym
+                ym_start = d
+        top_spans.append((ym_start, display_horizon, f"{cur_ym[0]}年{cur_ym[1]}月"))
+        return top_spans, bot_cells, top_unit, bot_unit
+
+    if display_horizon <= 560:
+        # Tier 1: YYYY年第X季度 (exact match to 02_msp_powerhouse), Tier 2: Month (1..12)
+        top_unit, bot_unit = "年季", "月"
+        top_spans = []
+        bot_cells = []
+        cur_yq = (dates[0].year, (dates[0].month - 1) // 3 + 1)
+        yq_start = 0
+        cur_ym = (dates[0].year, dates[0].month)
+        ym_start = 0
+        for d in range(1, display_horizon + 1):
+            dt = dates[min(d, display_horizon - 1)]
+            yq = (dt.year, (dt.month - 1) // 3 + 1)
+            ym = (dt.year, dt.month)
+            if d == display_horizon or ym != cur_ym:
+                end_d = display_horizon if d == display_horizon else d
+                bot_cells.append((ym_start, end_d, str(cur_ym[1])))
+                cur_ym = ym
+                ym_start = d
+            if d == display_horizon or yq != cur_yq:
+                end_d = display_horizon if d == display_horizon else d
+                top_spans.append((yq_start, end_d, f"{cur_yq[0]}年第{cur_yq[1]}季度"))
+                cur_yq = yq
+                yq_start = d
+        return top_spans, bot_cells, top_unit, bot_unit
+
+    # Long multi-year project (>560d, e.g. 757d cavern or 2400d master plan):
+    # Tier 1: YYYY年, Tier 2: Q1..Q4 (or Month 1..12 if <= 1000d and wide enough)
+    top_unit, bot_unit = "年", "季"
+    top_spans = []
+    bot_cells = []
+    cur_y = dates[0].year
+    y_start = 0
+    cur_yq = (dates[0].year, (dates[0].month - 1) // 3 + 1)
+    yq_start = 0
+    for d in range(1, display_horizon + 1):
+        dt = dates[min(d, display_horizon - 1)]
+        y = dt.year
+        yq = (dt.year, (dt.month - 1) // 3 + 1)
+        if d == display_horizon or yq != cur_yq:
+            end_d = display_horizon if d == display_horizon else d
+            bot_cells.append((yq_start, end_d, f"Q{cur_yq[1]}"))
+            cur_yq = yq
+            yq_start = d
+        if d == display_horizon or y != cur_y:
+            end_d = display_horizon if d == display_horizon else d
+            top_spans.append((y_start, end_d, f"{cur_y}年"))
+            cur_y = y
+            y_start = d
+    return top_spans, bot_cells, top_unit, bot_unit
+
+
+def _draw_2tier_ruler(
+    out: list[str],
+    x_left_label: float,
+    chart_x0: float,
+    chart_w: float,
+    y_top: float,
+    h_row: float,
+    px_per_day: float,
+    top_spans: list[tuple[int, int, str]],
+    bot_cells: list[tuple[int, int, str]],
+    top_unit: str,
+    bot_unit: str,
+    mirrored: bool = False,
+    show_left_unit_box: bool = False,
+) -> None:
+    """Draw crisp black-bordered 2-row calendar ruler (top or mirrored bottom)."""
+    r1_y = y_top
+    r2_y = y_top + h_row
+    spans_a = bot_cells if mirrored else top_spans
+    spans_b = top_spans if mirrored else bot_cells
+    unit_a = bot_unit if mirrored else top_unit
+    unit_b = top_unit if mirrored else bot_unit
+
+    out.append(
+        f'<rect x="{chart_x0:.1f}" y="{y_top:.1f}" width="{chart_w:.1f}" height="{h_row * 2:.1f}" '
+        f'fill="#ffffff" stroke="#000000" stroke-width="0.9"/>'
+    )
+    out.append(
+        f'<line x1="{chart_x0:.1f}" y1="{r2_y:.1f}" x2="{chart_x0 + chart_w:.1f}" y2="{r2_y:.1f}" '
+        f'stroke="#000000" stroke-width="0.8"/>'
+    )
+
+    if show_left_unit_box and chart_x0 > x_left_label + 4:
+        lw = chart_x0 - x_left_label
+        out.append(
+            f'<rect x="{x_left_label:.1f}" y="{y_top:.1f}" width="{lw:.1f}" height="{h_row * 2:.1f}" '
+            f'fill="#ffffff" stroke="#000000" stroke-width="0.9"/>'
+        )
+        out.append(
+            f'<line x1="{x_left_label:.1f}" y1="{r2_y:.1f}" x2="{chart_x0:.1f}" y2="{r2_y:.1f}" '
+            f'stroke="#000000" stroke-width="0.8"/>'
+        )
+        out.append(
+            f'<text x="{x_left_label + lw * 0.5:.1f}" y="{r1_y + h_row * 0.72:.1f}" text-anchor="middle" '
+            f'font-size="10" fill="#000000">{_esc(unit_a)}</text>'
+        )
+        out.append(
+            f'<text x="{x_left_label + lw * 0.5:.1f}" y="{r2_y + h_row * 0.72:.1f}" text-anchor="middle" '
+            f'font-size="10" fill="#000000">{_esc(unit_b)}</text>'
+        )
+
+    for d1, d2, lbl in spans_a:
+        sx1 = chart_x0 + d1 * px_per_day
+        sx2 = chart_x0 + d2 * px_per_day
+        out.append(f'<line x1="{sx1:.1f}" y1="{r1_y:.1f}" x2="{sx1:.1f}" y2="{r1_y + h_row:.1f}" stroke="#000000" stroke-width="0.7"/>')
+        if sx2 - sx1 >= 14.0:
+            out.append(
+                f'<text x="{(sx1 + sx2) * 0.5:.1f}" y="{r1_y + h_row * 0.73:.1f}" text-anchor="middle" '
+                f'font-size="10.5" fill="#000000">{_esc(lbl)}</text>'
+            )
+
+    for d1, d2, lbl in spans_b:
+        sx1 = chart_x0 + d1 * px_per_day
+        sx2 = chart_x0 + d2 * px_per_day
+        out.append(f'<line x1="{sx1:.1f}" y1="{r2_y:.1f}" x2="{sx1:.1f}" y2="{r2_y + h_row:.1f}" stroke="#000000" stroke-width="0.7"/>')
+        if sx2 - sx1 >= 10.0:
+            out.append(
+                f'<text x="{(sx1 + sx2) * 0.5:.1f}" y="{r2_y + h_row * 0.73:.1f}" text-anchor="middle" '
+                f'font-size="10" fill="#000000">{_esc(lbl)}</text>'
+            )
 
 
 def render_schedule_svg(
     sched: ComputedSchedule,
-    view: str = "combo",          # combo | gantt | network | labor
-    spotlight_seq: int = 0,       # >0 dims unrelated tasks and highlights upstream+downstream chain
-    show_labor: bool = True,
-    show_frontline: bool = True,
+    adm: AdmNetwork | None = None,
+    view: str = "combo",
+    spotlight_seq: int = 0,
 ) -> str:
-    """Render publication-grade SVG with synchronized time axis and GB construction title block."""
-    adm: AdmNetwork = build_adm_network(sched)
-    horizon = max(1, sched.total_work_days)
+    """Render 1:1 field-authentic Engineering Gantt and/or National-Standard Dual-Code Network SVG."""
+    if adm is None:
+        adm = build_adm_network(sched)
+
     base_dt = parse_date(sched.meta.start_date)
     cal = EngineeringCalendar(base_dt, sched.meta.workweek_days, sched.meta.holidays)
+    horizon = max(1, sched.total_work_days)
+    # Add trailing calendar breathing room (~10% of horizon, at least 3 days) so end bars/labels sit cleanly inside grid
+    pad_days = max(3, int(math.ceil(horizon * 0.10)))
+    disp_horizon = horizon + pad_days
 
     include_gantt = view in ("combo", "gantt")
     include_network = view in ("combo", "network")
-    include_labor = show_labor or (view == "labor")
+    include_labor = (view == "labor") or (view == "combo" and sched.peak_single_shift_workers > 0)
     if view == "labor":
         include_gantt = False
         include_network = False
         include_labor = True
-    elif view == "combo" and sched.peak_single_shift_workers <= 0:
-        include_labor = False
 
     # Spotlight highlight set
     spot_active = spotlight_seq > 0 and spotlight_seq in sched.spotlight_graph
-    spot_up: set[int] = set()
-    spot_down: set[int] = set()
-    spot_focus: set[int] = set()
+    spot_keep: set[int] = set()
     if spot_active:
         info = sched.spotlight_graph[spotlight_seq]
-        spot_up = set(info.get("upstream", []))
-        spot_down = set(info.get("downstream", []))
-        spot_focus = {spotlight_seq} | set(info.get("descendants", []))
-
-    def _task_opacity(seq: int) -> float:
-        if not spot_active:
-            return 1.0
-        if seq in spot_focus or seq in spot_up or seq in spot_down:
-            return 1.0
-        return 0.18
-
-    # Adaptive horizontal day width so both 20-day and 500-day projects render cleanly
-    if horizon <= 45:
-        px_per_day = 24.0
-        tick_step = 1
-    elif horizon <= 110:
-        px_per_day = 14.0
-        tick_step = 5
-    elif horizon <= 240:
-        px_per_day = 8.5
-        tick_step = 10
-    else:
-        px_per_day = max(4.2, 1300.0 / horizon)
-        tick_step = 15
-
-    left_table_w = 520.0 if include_gantt else 150.0
-    pad_outer = 24.0
-    right_margin = 36.0
-    chart_x0 = pad_outer + left_table_w
-    chart_w = max(620.0, horizon * px_per_day + 185.0)
-    total_w = chart_x0 + chart_w + right_margin
-
-    header_h = 66.0
-    axis_h = 50.0
-    gantt_row_h = 30.0
-    gantt_h = (len(sched.tasks) * gantt_row_h + 12.0) if include_gantt else 0.0
-
-    net_lane_h = 68.0
-    net_header_h = 28.0 if include_network else 0.0
-    net_body_h = (max(2, adm.lane_count) * net_lane_h + 44.0) if include_network else 0.0
-    net_h = net_header_h + net_body_h
-
-    labor_header_h = 28.0 if include_labor else 0.0
-    labor_body_h = 128.0 if include_labor else 0.0
-    labor_h = labor_header_h + labor_body_h
-
-    title_block_h = 74.0
-    y_axis = pad_outer + header_h
-    y_gantt = y_axis + axis_h
-    y_net = y_gantt + gantt_h
-    y_labor = y_net + net_h
-    y_footer = y_labor + labor_h
-    total_h = y_footer + title_block_h + pad_outer
-
-    def x_at(day_offset: float) -> float:
-        return chart_x0 + day_offset * px_per_day
-
-    out: list[str] = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{total_w:.0f}" height="{total_h:.0f}" '
-        f'viewBox="0 0 {total_w:.0f} {total_h:.0f}" style="background:#ffffff;font-family:\'Noto Sans CJK SC\',\'Microsoft YaHei\',\'PingFang SC\',sans-serif;">',
-        "<defs>",
-        '  <marker id="arrCrit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">'
-        '    <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#d92d20"/></marker>',
-        '  <marker id="arrNorm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">'
-        '    <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#155eef"/></marker>',
-        '  <marker id="arrDummy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">'
-        '    <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#475467"/></marker>',
-        '  <pattern id="stopHatch" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">'
-        '    <line x1="0" y1="0" x2="0" y2="8" stroke="#cbd5e1" stroke-width="2.5"/></pattern>',
-        "</defs>",
-        # GB Outer Double Engineering Frame
-        f'<rect x="8" y="8" width="{total_w - 16:.0f}" height="{total_h - 16:.0f}" fill="#ffffff" stroke="#0f172a" stroke-width="2.2"/>',
-        f'<rect x="{pad_outer:.0f}" y="{pad_outer:.0f}" width="{total_w - 2 * pad_outer:.0f}" height="{total_h - 2 * pad_outer:.0f}" fill="none" stroke="#1e293b" stroke-width="1.1"/>',
-    ]
-
-    inner_w = total_w - 2 * pad_outer
-    # Top Banner Header + Legend
-    view_subtitle = {
-        "combo": "施工进度分部分项横道图 · 双代号时标网络图 · 劳动力动态曲线图（三图同轴联动）",
-        "gantt": "施工进度计划分部分项横道图及劳动力动态曲线图",
-        "network": "施工进度计划双代号时标网络图及劳动力动态曲线图",
-        "labor": "施工期间每日劳动力动态分布曲线图",
-    }.get(view, "施工总进度计划图")
-
-    out.extend([
-        f'<rect x="{pad_outer:.0f}" y="{pad_outer:.0f}" width="{inner_w:.0f}" height="{header_h:.0f}" fill="#f8fafc" stroke="#334155" stroke-width="1"/>',
-        f'<text x="{pad_outer + 18:.0f}" y="{pad_outer + 29:.0f}" font-size="20" font-weight="800" fill="#0f172a">{_esc(sched.meta.project_name)}</text>',
-        f'<text x="{pad_outer + 18:.0f}" y="{pad_outer + 51:.0f}" font-size="12.5" font-weight="600" fill="#475467">'
-        f'{_esc(view_subtitle)}  ｜  计划工期：{sched.start_date} 至 {sched.end_date}（共 {sched.total_calendar_days} 日历天 / {sched.total_work_days} 作业天）</text>',
-    ])
-
-    # Top-Right Legend
-    lx = total_w - pad_outer - 520
-    ly = pad_outer + 22
-    out.extend([
-        f'<line x1="{lx}" y1="{ly}" x2="{lx + 34}" y2="{ly}" stroke="#d92d20" stroke-width="4" marker-end="url(#arrCrit)"/>',
-        f'<text x="{lx + 40}" y="{ly + 4}" font-size="11.5" font-weight="700" fill="#b42318">关键线路/关键工序</text>',
-        f'<line x1="{lx + 152}" y1="{ly}" x2="{lx + 186}" y2="{ly}" stroke="#155eef" stroke-width="2.6" marker-end="url(#arrNorm)"/>',
-        f'<text x="{lx + 192}" y="{ly + 4}" font-size="11.5" fill="#1e293b">非关键工作</text>',
-        f'<path d="{_wave_path(lx + 265, lx + 303, ly, 3.0, 7.5)}" fill="none" stroke="#0d9488" stroke-width="1.8"/>',
-        f'<text x="{lx + 308}" y="{ly + 4}" font-size="11.5" fill="#0f766e">自由时差波形线(FF)</text>',
-        f'<line x1="{lx + 422}" y1="{ly}" x2="{lx + 454}" y2="{ly}" stroke="#475467" stroke-width="1.6" stroke-dasharray="5,3" marker-end="url(#arrDummy)"/>',
-        f'<text x="{lx + 460}" y="{ly + 4}" font-size="11.5" fill="#334155">虚工作</text>',
-    ])
-
-    # Time Scale Header (Month Band + Day/Offset Tick Band) & Vertical Grid Lines
-    grid_bottom = y_footer
-    out.append(
-        f'<rect x="{pad_outer:.0f}" y="{y_axis:.0f}" width="{inner_w:.0f}" height="{axis_h:.0f}" fill="#f1f5f9" stroke="#334155" stroke-width="1"/>'
-    )
-    out.append(
-        f'<line x1="{chart_x0:.1f}" y1="{y_axis:.1f}" x2="{chart_x0:.1f}" y2="{grid_bottom:.1f}" stroke="#1e293b" stroke-width="1.2"/>'
-    )
-    out.append(
-        f'<line x1="{chart_x0:.1f}" y1="{y_axis + 25:.1f}" x2="{total_w - pad_outer:.1f}" y2="{y_axis + 25:.1f}" stroke="#94a3b8" stroke-width="0.9"/>'
-    )
-
-    # Month groupings across horizon
-    month_spans: list[tuple[str, int, int]] = []
-    for d_idx in range(horizon + 1):
-        dt = cal.work_offset_to_date(d_idx)
-        m_lbl = f"{dt.year}年{dt.month:02d}月"
-        if not month_spans or month_spans[-1][0] != m_lbl:
-            if month_spans:
-                prev_lbl, prev_s, _ = month_spans[-1]
-                month_spans[-1] = (prev_lbl, prev_s, d_idx)
-            month_spans.append((m_lbl, d_idx, d_idx + 1))
-        else:
-            prev_lbl, prev_s, _ = month_spans[-1]
-            month_spans[-1] = (prev_lbl, prev_s, d_idx + 1)
-
-    for m_lbl, ds, de in month_spans:
-        mx1 = x_at(ds)
-        mx2 = x_at(min(horizon, de))
-        out.append(f'<line x1="{mx1:.1f}" y1="{y_axis:.1f}" x2="{mx1:.1f}" y2="{grid_bottom:.1f}" stroke="#cbd5e1" stroke-width="0.9"/>')
-        if mx2 - mx1 >= 48:
-            out.append(
-                f'<text x="{(mx1 + mx2) / 2:.1f}" y="{y_axis + 17:.1f}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">{m_lbl}</text>'
-            )
-
-    for d_idx in range(0, horizon + 1, tick_step):
-        tx = x_at(d_idx)
-        dt = cal.work_offset_to_date(d_idx)
-        out.append(f'<line x1="{tx:.1f}" y1="{y_axis + 25:.1f}" x2="{tx:.1f}" y2="{grid_bottom:.1f}" stroke="#e2e8f0" stroke-width="0.75"/>')
-        lbl = f"{dt.day:02d}" if tick_step == 1 else f"D{d_idx}({dt.month}/{dt.day})"
-        out.append(
-            f'<text x="{tx + 2:.1f}" y="{y_axis + 42:.1f}" font-size="10" fill="#475467">{lbl}</text>'
+        spot_keep = (
+            {spotlight_seq}
+            | set(info.get("upstream", []))
+            | set(info.get("downstream", []))
+            | set(info.get("descendants", []))
         )
 
+    def _op(seq: int) -> float:
+        return 1.0 if (not spot_active or seq in spot_keep) else 0.18
+
+    # Adaptive pixel scale per working day
+    if horizon <= 45:
+        px_per_day = 22.0
+    elif horizon <= 110:
+        px_per_day = 12.5
+    elif horizon <= 260:
+        px_per_day = 7.2
+    else:
+        px_per_day = max(1.15, 980.0 / disp_horizon)
+
+    top_spans, bot_cells, top_unit, bot_unit = _build_calendar_tiers(cal, disp_horizon)
+    chart_w = max(560.0, disp_horizon * px_per_day)
+
+    # Exact 9-column MS Project / Zebra engineering table layout (width = 656px)
+    # [标识号, 大纲数字, 任务名称, 单位, 工程量, 工期, 开始时间, 完成时间, 前置任务]
+    cols_def = [
+        ("标识号", 38.0, "middle"),
+        ("大纲数字", 52.0, "start"),
+        ("任务名称", 214.0, "start"),
+        ("单位", 36.0, "middle"),
+        ("工程量", 54.0, "middle"),
+        ("工期", 48.0, "end"),
+        ("开始时间", 76.0, "middle"),
+        ("完成时间", 76.0, "middle"),
+        ("前置任务", 62.0, "middle"),
+    ]
+    gantt_table_w = sum(c[1] for c in cols_def)  # 656.0
+    left_w = gantt_table_w if include_gantt else 32.0
+
+    margin = 18.0
+    frame_x = margin
+    chart_x0 = frame_x + left_w
+    frame_w = left_w + chart_w
+    total_w = frame_w + 2 * margin
+
+    title_banner_h = 34.0
+    ruler_row_h = 17.0
+    ruler_h = ruler_row_h * 2  # 34.0
+    gantt_row_h = 24.0
+    gantt_h = (len(sched.tasks) * gantt_row_h) if include_gantt else 0.0
+
+    net_lane_h = 64.0
+    net_top_ruler_h = ruler_h if (include_network and not include_gantt) else (24.0 if include_network else 0.0)
+    net_body_h = (max(2, adm.lane_count) * net_lane_h + 36.0) if include_network else 0.0
+    net_bot_ruler_h = ruler_h if include_network else 0.0
+    net_h = net_top_ruler_h + net_body_h + net_bot_ruler_h
+
+    labor_h = 132.0 if include_labor else 0.0
+    footer_h = 28.0 if (include_gantt and not include_network and not include_labor) else 58.0
+
+    frame_y = margin
+    frame_h = title_banner_h + (ruler_h if include_gantt else 0.0) + gantt_h + net_h + labor_h + footer_h
+    total_h = frame_h + 2 * margin
+
+    def x_at(day_off: float) -> float:
+        return chart_x0 + day_off * px_per_day
+
+    font_stack = "'SimSun','Songti SC','Noto Serif CJK SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif"
+    out: list[str] = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{total_w:.0f}" height="{total_h:.0f}" '
+        f'viewBox="0 0 {total_w:.0f} {total_h:.0f}" '
+        f'style="background:#ffffff;font-family:{font_stack};">',
+        "<defs>",
+        '  <marker id="arrRed" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="6" markerHeight="6" orient="auto">'
+        '    <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#ff0000"/>'
+        "  </marker>",
+        '  <marker id="arrBlk" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">'
+        '    <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#000000"/>'
+        "  </marker>",
+        '  <marker id="arrBlu" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">'
+        '    <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#0000ff"/>'
+        "  </marker>",
+        "</defs>",
+        # Pure white sheet & crisp black outer engineering border
+        f'<rect x="0" y="0" width="{total_w:.0f}" height="{total_h:.0f}" fill="#ffffff"/>',
+        f'<rect x="{frame_x:.1f}" y="{frame_y:.1f}" width="{frame_w:.1f}" height="{frame_h:.1f}" '
+        f'fill="#ffffff" stroke="#000000" stroke-width="1.2"/>',
+        # Centered Engineering Title Row (exact MS Project / Bid Blueprint style)
+        f'<line x1="{frame_x:.1f}" y1="{frame_y + title_banner_h:.1f}" x2="{frame_x + frame_w:.1f}" y2="{frame_y + title_banner_h:.1f}" '
+        f'stroke="#000000" stroke-width="1.0"/>',
+        f'<text x="{frame_x + frame_w * 0.5:.1f}" y="{frame_y + 23.0:.1f}" text-anchor="middle" '
+        f'font-size="16" font-weight="700" fill="#000000">{_esc(sched.meta.project_name)}</text>',
+    ]
+
+    cur_y = frame_y + title_banner_h
+
     # =========================================================================
-    # SECTION 1: WBS HIERARCHICAL GANTT CHART
+    # SECTION 1: 1:1 MS PROJECT / ZEBRA 9-COLUMN ENGINEERING GANTT CHART
     # =========================================================================
     if include_gantt:
-        # Left Table Column Headers
-        cols = [
-            (0, 42, "序号"),
-            (42, 232, "WBS 分部分项 / 工序名称"),
-            (274, 72, "工程量"),
-            (346, 48, "工期"),
-            (394, 72, "前置关系"),
-            (466, 54, "总时差"),
-        ]
-        for cx, cw, ctitle in cols:
-            gx = pad_outer + cx
-            if cx > 0:
-                out.append(f'<line x1="{gx:.1f}" y1="{y_axis:.1f}" x2="{gx:.1f}" y2="{y_gantt + gantt_h:.1f}" stroke="#cbd5e1" stroke-width="0.8"/>')
+        # 1A. Top Table Header + 2-Tier Calendar Ruler
+        out.append(
+            f'<rect x="{frame_x:.1f}" y="{cur_y:.1f}" width="{gantt_table_w:.1f}" height="{ruler_h:.1f}" '
+            f'fill="#ffffff" stroke="#000000" stroke-width="0.9"/>'
+        )
+        cx_run = frame_x
+        col_x_starts: list[float] = []
+        for c_title, c_w, _ in cols_def:
+            col_x_starts.append(cx_run)
+            if cx_run > frame_x:
+                out.append(
+                    f'<line x1="{cx_run:.1f}" y1="{cur_y:.1f}" x2="{cx_run:.1f}" y2="{cur_y + ruler_h + gantt_h:.1f}" '
+                    f'stroke="#808080" stroke-width="0.65"/>'
+                )
             out.append(
-                f'<text x="{gx + cw / 2:.1f}" y="{y_axis + 31:.1f}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">{ctitle}</text>'
+                f'<text x="{cx_run + c_w * 0.5:.1f}" y="{cur_y + 21.0:.1f}" text-anchor="middle" '
+                f'font-size="11" font-weight="600" fill="#000000">{_esc(c_title)}</text>'
+            )
+            cx_run += c_w
+
+        # Vertical black divider between Left Table and Right Gantt Chart
+        out.append(
+            f'<line x1="{chart_x0:.1f}" y1="{cur_y:.1f}" x2="{chart_x0:.1f}" y2="{cur_y + ruler_h + gantt_h:.1f}" '
+            f'stroke="#000000" stroke-width="1.0"/>'
+        )
+        _draw_2tier_ruler(
+            out, frame_x, chart_x0, chart_w, cur_y, ruler_row_h, px_per_day,
+            top_spans, bot_cells, top_unit, bot_unit, mirrored=False, show_left_unit_box=False,
+        )
+
+        y_rows_top = cur_y + ruler_h
+        y_rows_bot = y_rows_top + gantt_h
+
+        # 1B. Vertical Calendar Gridlines through Gantt Chart Area
+        for d1, _d2, _lbl in bot_cells:
+            gx = x_at(d1)
+            out.append(
+                f'<line x1="{gx:.1f}" y1="{y_rows_top:.1f}" x2="{gx:.1f}" y2="{y_rows_bot:.1f}" '
+                f'stroke="#d4d4d4" stroke-width="0.6"/>'
+            )
+        for d1, _d2, _lbl in top_spans:
+            gx = x_at(d1)
+            out.append(
+                f'<line x1="{gx:.1f}" y1="{y_rows_top:.1f}" x2="{gx:.1f}" y2="{y_rows_bot:.1f}" '
+                f'stroke="#999999" stroke-width="0.75"/>'
             )
 
-        bar_cy_of: dict[int, float] = {}
-        for r_i, t in enumerate(sched.tasks):
-            ry = y_gantt + r_i * gantt_row_h
+        # Optional holiday shading
+        for d_idx in range(horizon):
+            dt = cal.work_offset_to_date(d_idx)
+            for hs, he, _hname in cal.season_ranges:
+                if hs <= dt <= he:
+                    out.append(
+                        f'<rect x="{x_at(d_idx):.1f}" y="{y_rows_top:.1f}" width="{px_per_day:.1f}" height="{gantt_h:.1f}" '
+                        f'fill="#fef9c3" opacity="0.35"/>'
+                    )
+
+        # 1C. Table Cells & Gantt Bars (pure white rows, full horizontal gridlines, sharp MS Project bars)
+        bar_coords: dict[int, tuple[float, float, float, float, float]] = {}
+        # stores seq -> (bx1, bx2, cy, bar_top, bar_bot)
+        by_seq_map = {t.seq: t for t in sched.tasks}
+
+        for r_idx, t in enumerate(sched.tasks):
+            ry = y_rows_top + r_idx * gantt_row_h
             cy = ry + gantt_row_h * 0.5
-            bar_cy_of[t.seq] = cy
-            op = _task_opacity(t.seq)
-            row_bg = "#f8fafc" if t.is_summary else ("#fff5f5" if (t.is_critical and op == 1.0) else ("#ffffff" if r_i % 2 == 0 else "#fcfcfd"))
+            op = _op(t.seq)
+            fw = "700" if t.is_summary else "400"
+
+            # Full-width thin horizontal row border across table + chart
             out.append(
-                f'<rect x="{pad_outer:.1f}" y="{ry:.1f}" width="{inner_w:.1f}" height="{gantt_row_h:.1f}" fill="{row_bg}" fill-opacity="{0.75 * op:.2f}"/>'
-            )
-            out.append(
-                f'<line x1="{pad_outer:.1f}" y1="{ry + gantt_row_h:.1f}" x2="{total_w - pad_outer:.1f}" y2="{ry + gantt_row_h:.1f}" stroke="#e2e8f0" stroke-width="0.8"/>'
+                f'<line x1="{frame_x:.1f}" y1="{ry + gantt_row_h:.1f}" x2="{frame_x + frame_w:.1f}" y2="{ry + gantt_row_h:.1f}" '
+                f'stroke="#c0c0c0" stroke-width="0.6"/>'
             )
 
-            # Table cells
-            fw = "800" if t.is_summary else ("700" if t.is_critical else "500")
-            txt_col = "#b42318" if (t.is_critical and not t.is_summary) else "#0f172a"
-            indent = (t.level - 1) * 12
-            prefix = "▼ " if t.is_summary else ("◆ " if t.milestone else "")
-            disp_name = (prefix + t.name)[:20]
-            pred_str = (", ".join(l.format_code() for l in t.links))[:10]
+            out.append(f'<g opacity="{op:.2f}">')
+            unit_s, qty_s = _split_qty_unit(t)
+            pred_s = _fmt_pred_cell(t)
+            indent_px = (t.level - 1) * 10.0
+            max_name_chars = max(8, int((cols_def[2][1] - 10.0 - indent_px) / 11.0))
+            disp_name = t.name if len(t.name) <= max_name_chars else (t.name[: max_name_chars - 1] + "…")
 
-            out.extend([
-                f'<g opacity="{op:.2f}">',
-                f'  <text x="{pad_outer + 21:.1f}" y="{cy + 4:.1f}" text-anchor="middle" font-size="11" font-weight="{fw}" fill="{txt_col}">{t.seq}</text>',
-                f'  <text x="{pad_outer + 48 + indent:.1f}" y="{cy + 4:.1f}" font-size="11.5" font-weight="{fw}" fill="{txt_col}">{_esc(disp_name)}</text>',
-                f'  <text x="{pad_outer + 310:.1f}" y="{cy + 4:.1f}" text-anchor="middle" font-size="10.5" fill="#475467">{_esc(t.quantity[:9])}</text>',
-                f'  <text x="{pad_outer + 370:.1f}" y="{cy + 4:.1f}" text-anchor="middle" font-size="11" font-weight="{fw}" fill="{txt_col}">{"里程碑" if t.milestone else f"{t.duration}d"}</text>',
-                f'  <text x="{pad_outer + 430:.1f}" y="{cy + 4:.1f}" text-anchor="middle" font-size="10.5" fill="#334155">{_esc(pred_str)}</text>',
-                f'  <text x="{pad_outer + 493:.1f}" y="{cy + 4:.1f}" text-anchor="middle" font-size="10.5" fill="#64748b">{"-" if t.is_summary else f"{t.tf}d"}</text>',
-            ])
+            cell_values = [
+                str(t.seq),
+                t.wbs,
+                disp_name,
+                unit_s if not t.is_summary else unit_s,
+                qty_s,
+                f"{t.duration} d",
+                _fmt_slash_date(t.start_date),
+                _fmt_slash_date(t.end_date),
+                pred_s,
+            ]
 
-            # Right Gantt Bar / Summary Bracket / Milestone Diamond
+            ty = ry + 16.0
+            for c_i, val in enumerate(cell_values):
+                if not val:
+                    continue
+                cx0 = col_x_starts[c_i]
+                cw = cols_def[c_i][1]
+                align = cols_def[c_i][2]
+                if c_i == 2:
+                    tx = cx0 + 5.0 + indent_px
+                    anc = "start"
+                elif align == "start":
+                    tx = cx0 + 5.0
+                    anc = "start"
+                elif align == "end":
+                    tx = cx0 + cw - 5.0
+                    anc = "end"
+                else:
+                    tx = cx0 + cw * 0.5
+                    anc = "middle"
+                fsize = "10.5" if c_i in (2, 5, 6, 7) else "10"
+                out.append(
+                    f'  <text x="{tx:.1f}" y="{ty:.1f}" text-anchor="{anc}" font-size="{fsize}" '
+                    f'font-weight="{fw}" fill="#000000">{_esc(val)}</text>'
+                )
+
+            # Right Gantt Bar Geometry
             bx1 = x_at(t.es)
             bx2 = x_at(t.ef)
             if t.is_summary:
-                bw = max(6.0, bx2 - bx1)
-                out.append(f'  <rect x="{bx1:.1f}" y="{cy - 5:.1f}" width="{bw:.1f}" height="6" rx="2" fill="#1e293b"/>')
-                out.append(f'  <polygon points="{bx1:.1f},{cy - 5:.1f} {bx1 + 6:.1f},{cy + 1:.1f} {bx1:.1f},{cy + 6:.1f}" fill="#1e293b"/>')
-                out.append(f'  <polygon points="{bx1 + bw:.1f},{cy - 5:.1f} {bx1 + bw - 6:.1f},{cy + 1:.1f} {bx1 + bw:.1f},{cy + 6:.1f}" fill="#1e293b"/>')
-            elif t.milestone:
-                out.append(
-                    f'  <polygon points="{bx1:.1f},{cy - 7:.1f} {bx1 + 7:.1f},{cy:.1f} {bx1:.1f},{cy + 7:.1f} {bx1 - 7:.1f},{cy:.1f}" '
-                    f'fill="#d92d20" stroke="#7f1d1d" stroke-width="1.2"/>'
-                )
-                out.append(f'  <text x="{bx1 + 11:.1f}" y="{cy + 4:.1f}" font-size="10.5" font-weight="700" fill="#b42318">{_esc(t.name)} ({t.start_date[5:]})</text>')
-            else:
                 bw = max(4.0, bx2 - bx1)
-                b_fill = "#d92d20" if t.is_critical else "#2563eb"
-                out.append(f'  <rect x="{bx1:.1f}" y="{cy - 7:.1f}" width="{bw:.1f}" height="14" rx="3" fill="{b_fill}"/>')
-                if t.progress_pct > 0:
-                    pw = bw * (t.progress_pct / 100.0)
-                    out.append(f'  <rect x="{bx1:.1f}" y="{cy + 3:.1f}" width="{pw:.1f}" height="4" rx="1.5" fill="#16a34a"/>')
-                if t.ff > 0:
-                    fx2 = x_at(t.ef + t.ff)
-                    out.append(f'  <path d="{_wave_path(bx2, fx2, cy, 2.5, 7.0)}" fill="none" stroke="#0d9488" stroke-width="1.5"/>')
+                sy = ry + 8.0
+                # Classic MS Project / Zebra black summary bracket: solid horizontal bar + downward triangle pendants at ends
+                out.append(f'  <rect x="{bx1:.1f}" y="{sy:.1f}" width="{bw:.1f}" height="3.2" fill="#000000"/>')
                 out.append(
-                    f'  <text x="{bx2 + (t.ff * px_per_day if t.ff > 0 else 0) + 6:.1f}" y="{cy + 4:.1f}" font-size="10" fill="#334155">'
-                    f'{_esc(t.name[:14])} ({t.duration}d)</text>'
+                    f'  <polygon points="{bx1:.1f},{sy:.1f} {bx1 + 5.0:.1f},{sy:.1f} {bx1:.1f},{sy + 7.2:.1f}" fill="#000000"/>'
                 )
+                out.append(
+                    f'  <polygon points="{bx1 + bw:.1f},{sy:.1f} {bx1 + bw - 5.0:.1f},{sy:.1f} {bx1 + bw:.1f},{sy + 7.2:.1f}" fill="#000000"/>'
+                )
+                # Summary title annotation beside summary bracket (left if room or if right edge is tight, else right)
+                est_lbl_w = len(t.name[:18]) * 11.0 + 10.0
+                right_room = (chart_x0 + chart_w) - (bx1 + bw)
+                if right_room >= est_lbl_w:
+                    out.append(
+                        f'  <text x="{bx1 + bw + 6.0:.1f}" y="{sy + 6.5:.1f}" font-size="10" fill="#000000">{_esc(t.name[:18])}</text>'
+                    )
+                elif bx1 - chart_x0 >= est_lbl_w:
+                    out.append(
+                        f'  <text x="{bx1 - 6.0:.1f}" y="{sy + 6.5:.1f}" text-anchor="end" font-size="10" fill="#000000">{_esc(t.name[:18])}</text>'
+                    )
+                bar_coords[t.seq] = (bx1, bx1 + bw, sy + 1.6, sy, sy + 7.0)
+            elif t.milestone:
+                d_r = 5.2
+                m_col = "#ff0000" if t.is_critical else "#000000"
+                out.append(
+                    f'  <polygon points="{bx1:.1f},{cy - d_r:.1f} {bx1 + d_r:.1f},{cy:.1f} {bx1:.1f},{cy + d_r:.1f} {bx1 - d_r:.1f},{cy:.1f}" fill="{m_col}"/>'
+                )
+                out.append(
+                    f'  <text x="{bx1 + 8.0:.1f}" y="{cy + 3.5:.1f}" font-size="9.5" fill="#000000">{_fmt_slash_date(t.start_date)}</text>'
+                )
+                bar_coords[t.seq] = (bx1, bx1, cy, cy - d_r, cy + d_r)
+            else:
+                bw = max(2.5, bx2 - bx1)
+                bh = 10.5
+                by = ry + (gantt_row_h - bh) * 0.5
+                b_col = "#ff0000" if t.is_critical else "#0000ff"
+                # Sharp zero-radius solid bar (rx=0!)
+                out.append(
+                    f'  <rect x="{bx1:.1f}" y="{by:.1f}" width="{bw:.1f}" height="{bh:.1f}" fill="{b_col}"/>'
+                )
+                if t.progress_pct > 0:
+                    pw = bw * min(1.0, t.progress_pct / 100.0)
+                    out.append(
+                        f'  <rect x="{bx1:.1f}" y="{by + 3.2:.1f}" width="{pw:.1f}" height="4.0" fill="#000000"/>'
+                    )
+                bar_coords[t.seq] = (bx1, bx1 + bw, cy, by, by + bh)
             out.append("</g>")
 
-        # Optional Frontline (前锋线) on Gantt when status_date is set
-        if show_frontline and sched.meta.status_date:
-            st_off = cal.date_to_work_offset(parse_date(sched.meta.status_date, base_dt))
+        # 1D. Orthogonal Right-Angle Dependency Connector Arrows between Gantt Bars (exact MS Project style!)
+        for t in sched.tasks:
+            if t.is_summary or t.seq not in bar_coords:
+                continue
+            sx1, sx2, scy, s_top, s_bot = bar_coords[t.seq]
+            for lk in t.links:
+                p_seq = lk.target_seq
+                pt = by_seq_map.get(p_seq)
+                if not pt or p_seq not in bar_coords:
+                    continue
+                px1, px2, pcy, _p_top, _p_bot = bar_coords[p_seq]
+                both_crit = pt.is_critical and t.is_critical and not pt.is_summary
+                l_col = "#ff0000" if both_crit else "#0000ff"
+                mk = "url(#arrRed)" if both_crit else "url(#arrBlu)"
+                op_lk = min(_op(t.seq), _op(p_seq))
+                going_down = scy >= pcy
+                target_y_edge = (s_top - 0.8) if going_down else (s_bot + 0.8)
+
+                if lk.rel == "SS":
+                    turn_x = max(chart_x0 + 1.5, min(px1, sx1) - 4.5)
+                    out.append(
+                        f'<path d="M {px1:.1f} {pcy:.1f} L {turn_x:.1f} {pcy:.1f} L {turn_x:.1f} {scy:.1f} L {sx1 - 1.0:.1f} {scy:.1f}" '
+                        f'fill="none" stroke="{l_col}" stroke-width="1.0" opacity="{op_lk:.2f}" marker-end="{mk}"/>'
+                    )
+                elif lk.rel == "FF":
+                    turn_x = max(px2, sx2) + 5.0
+                    out.append(
+                        f'<path d="M {px2:.1f} {pcy:.1f} L {turn_x:.1f} {pcy:.1f} L {turn_x:.1f} {scy:.1f} L {sx2 + 1.0:.1f} {scy:.1f}" '
+                        f'fill="none" stroke="{l_col}" stroke-width="1.0" opacity="{op_lk:.2f}" marker-end="{mk}"/>'
+                    )
+                else:
+                    # Standard FS: horizontal step out from pred right end, then straight vertical drop onto succ top edge!
+                    drop_x = sx1 + 3.0 if sx1 >= px2 - 0.5 else sx1 - 4.0
+                    if sx1 >= px2 - 0.5:
+                        turn_x = max(px2 + 3.5, drop_x)
+                        out.append(
+                            f'<path d="M {px2:.1f} {pcy:.1f} L {turn_x:.1f} {pcy:.1f} L {turn_x:.1f} {target_y_edge:.1f}" '
+                            f'fill="none" stroke="{l_col}" stroke-width="1.0" opacity="{op_lk:.2f}" marker-end="{mk}"/>'
+                        )
+                    else:
+                        # Negative lag (FS-lag overlap): step right 4px, go mid-row, step back left to sx1-5, enter left side of succ
+                        mid_y = (pcy + scy) * 0.5
+                        out.append(
+                            f'<path d="M {px2:.1f} {pcy:.1f} L {px2 + 4.0:.1f} {pcy:.1f} L {px2 + 4.0:.1f} {mid_y:.1f} '
+                            f'L {sx1 - 5.0:.1f} {mid_y:.1f} L {sx1 - 5.0:.1f} {scy:.1f} L {sx1 - 1.0:.1f} {scy:.1f}" '
+                            f'fill="none" stroke="{l_col}" stroke-width="1.0" opacity="{op_lk:.2f}" marker-end="{mk}"/>'
+                        )
+
+        # Optional status frontline (前锋线)
+        if sched.meta.status_date:
+            st_dt = parse_date(sched.meta.status_date, base_dt)
+            st_off = cal.date_to_work_offset(st_dt)
             if 0 < st_off <= horizon:
                 sx = x_at(st_off)
-                pts = [f"{sx:.1f},{y_gantt:.1f}"]
+                pts = [f"{sx:.1f},{y_rows_top:.1f}"]
                 for t in sched.tasks:
-                    if t.is_summary or t.milestone:
-                        continue
-                    if t.es < st_off < t.ef or (t.progress_pct > 0 and t.es <= st_off):
-                        actual_off = t.es + t.duration * (t.progress_pct / 100.0)
-                        pts.append(f"{x_at(actual_off):.1f},{bar_cy_of[t.seq]:.1f}")
-                pts.append(f"{sx:.1f},{y_gantt + gantt_h:.1f}")
-                out.append(f'<polyline points="{" ".join(pts)}" fill="none" stroke="#e11d48" stroke-width="2.2" stroke-dasharray="6,3"/>')
+                    if not t.is_summary and not t.milestone and t.seq in bar_coords:
+                        if (t.es < st_off < t.ef) or t.progress_pct > 0:
+                            prog_day = t.es + t.duration * (t.progress_pct / 100.0)
+                            pts.append(f"{x_at(prog_day):.1f},{bar_coords[t.seq][2]:.1f}")
+                pts.append(f"{sx:.1f},{y_rows_bot:.1f}")
+                out.append(
+                    f'<polyline points="{" ".join(pts)}" fill="none" stroke="#ff0000" stroke-width="1.6" stroke-dasharray="5,3"/>'
+                )
 
-        out.append(f'<line x1="{pad_outer:.1f}" y1="{y_gantt + gantt_h:.1f}" x2="{total_w - pad_outer:.1f}" y2="{y_gantt + gantt_h:.1f}" stroke="#1e293b" stroke-width="1.4"/>')
+        out.append(
+            f'<line x1="{frame_x:.1f}" y1="{y_rows_bot:.1f}" x2="{frame_x + frame_w:.1f}" y2="{y_rows_bot:.1f}" '
+            f'stroke="#000000" stroke-width="1.0"/>'
+        )
+        cur_y = y_rows_bot
 
     # =========================================================================
-    # SECTION 2: DUAL-CODE TIME-SCALED NETWORK DIAGRAM (国标双代号时标网络图)
+    # SECTION 2: 1:1 JGJ/T 121 NATIONAL-STANDARD DUAL-CODE TIME-SCALED NETWORK
+    # (Matches 0713投标-...进度网络图.png: Red/Black monochrome blueprint + top/bottom rulers)
     # =========================================================================
     if include_network:
-        out.append(
-            f'<rect x="{pad_outer:.1f}" y="{y_net:.1f}" width="{inner_w:.1f}" height="{net_header_h:.1f}" fill="#eff6ff" stroke="#334155" stroke-width="0.9"/>'
-        )
-        out.append(
-            f'<text x="{pad_outer + 14:.1f}" y="{y_net + 19:.1f}" font-size="12.5" font-weight="800" fill="#1e3a8a">'
-            f'双代号时标网络图（节点编号 ①→{len(adm.nodes)} 严格拓扑递增 · 主关键线路置顶双红线 · 水平波形线表征自由时差 FF）</text>'
-        )
-
-        net_lane_h = 62.0
-        def lane_y(ln: int) -> float:
-            return y_net + net_header_h + 32.0 + ln * net_lane_h
-
-        # Left Swimlane Labels
-        for ln in range(max(1, adm.lane_count)):
-            ly_val = lane_y(ln)
-            lbl = "关键主线脊" if ln == 0 else f"平行流水线 {ln}"
-            out.append(f'<line x1="{chart_x0:.1f}" y1="{ly_val:.1f}" x2="{total_w - pad_outer:.1f}" y2="{ly_val:.1f}" stroke="#f1f5f9" stroke-width="1"/>')
+        if not include_gantt:
+            _draw_2tier_ruler(
+                out, frame_x, chart_x0, chart_w, cur_y, ruler_row_h, px_per_day,
+                top_spans, bot_cells, top_unit, bot_unit, mirrored=False, show_left_unit_box=True,
+            )
+            y_net_body = cur_y + ruler_h
+        else:
+            # Section divider strip in combo view
             out.append(
-                f'<text x="{chart_x0 - 12:.1f}" y="{ly_val + 4:.1f}" text-anchor="end" font-size="11" font-weight="{"800" if ln == 0 else "600"}" '
-                f'fill="{"#b42318" if ln == 0 else "#475467"}">{lbl}</text>'
+                f'<rect x="{frame_x:.1f}" y="{cur_y:.1f}" width="{frame_w:.1f}" height="24.0" '
+                f'fill="#ffffff" stroke="#000000" stroke-width="0.8"/>'
+            )
+            out.append(
+                f'<text x="{frame_x + 10.0:.1f}" y="{cur_y + 16.5:.1f}" font-size="11.5" font-weight="700" '
+                f'fill="#000000">双代号时标网络图（JGJ/T 121 国标规程 · 同轴时间标尺）</text>'
+            )
+            y_net_body = cur_y + 24.0
+
+        y_net_body_bot = y_net_body + net_body_h
+
+        # Vertical dotted calendar gridlines across network canvas (exact match to 0713投标 network!)
+        for d1, _d2, _lbl in bot_cells:
+            gx = x_at(d1)
+            out.append(
+                f'<line x1="{gx:.1f}" y1="{y_net_body:.1f}" x2="{gx:.1f}" y2="{y_net_body_bot:.1f}" '
+                f'stroke="#d4d4d4" stroke-width="0.6" stroke-dasharray="2,3"/>'
+            )
+        for d1, _d2, _lbl in top_spans:
+            gx = x_at(d1)
+            out.append(
+                f'<line x1="{gx:.1f}" y1="{y_net_body:.1f}" x2="{gx:.1f}" y2="{y_net_body_bot:.1f}" '
+                f'stroke="#aaaaaa" stroke-width="0.8" stroke-dasharray="3,3"/>'
             )
 
+        # In Combo mode, use the left 656px panel beside the network nicely for the standard JGJ/T 121 Legend & Notes!
+        if include_gantt:
+            out.append(
+                f'<line x1="{chart_x0:.1f}" y1="{y_net_body:.1f}" x2="{chart_x0:.1f}" y2="{y_net_body_bot + net_bot_ruler_h:.1f}" '
+                f'stroke="#000000" stroke-width="1.0"/>'
+            )
+            lx = frame_x + 16.0
+            ly = y_net_body + 24.0
+            out.append(f'<text x="{lx:.1f}" y="{ly:.1f}" font-size="11.5" font-weight="700" fill="#000000">图例与网络说明：</text>')
+            # 4 standard JGJ/T 121 legend items
+            leg_items = [
+                ("关键工作", "#ff0000", "1.9", "", "url(#arrRed)", False),
+                ("一般工作", "#000000", "1.2", "", "url(#arrBlk)", False),
+                ("虚工作", "#000000", "1.1", "4,2.5", "url(#arrBlk)", False),
+                ("自由时差", "#000000", "1.0", "", "", True),
+            ]
+            for idx_l, (l_txt, l_c, l_w, l_dash, l_mk, is_w) in enumerate(leg_items):
+                iy = ly + 22.0 + idx_l * 20.0
+                out.append(f'<text x="{lx:.1f}" y="{iy + 4.0:.1f}" font-size="10.5" fill="#000000">{l_txt}</text>')
+                if is_w:
+                    out.append(f'<path d="{_wave_path(lx + 58.0, lx + 112.0, iy, 2.2, 6.0)}" fill="none" stroke="#000000" stroke-width="1.0"/>')
+                else:
+                    dash_attr = f'stroke-dasharray="{l_dash}"' if l_dash else ""
+                    mk_attr = f'marker-end="{l_mk}"' if l_mk else ""
+                    out.append(
+                        f'<line x1="{lx + 58.0:.1f}" y1="{iy:.1f}" x2="{lx + 110.0:.1f}" y2="{iy:.1f}" '
+                        f'stroke="{l_c}" stroke-width="{l_w}" {dash_attr} {mk_attr}/>'
+                    )
+            ny_note = ly + 112.0
+            if ny_note + 24.0 < y_net_body_bot:
+                out.append(
+                    f'<text x="{lx:.1f}" y="{ny_note:.1f}" font-size="10" fill="#000000">'
+                    f'（1）计划工期：{sched.start_date} 至 {sched.end_date}（总工期 {sched.total_calendar_days} 日历天）。</text>'
+                )
+            if ny_note + 42.0 < y_net_body_bot:
+                out.append(
+                    f'<text x="{lx:.1f}" y="{ny_note + 18.0:.1f}" font-size="10" fill="#000000">'
+                    f'（2）箭线上方为工序名称，下方为持续天数(d)，波形线括号内为自由时差。</text>'
+                )
+
+        # Red Vertical Project Start Baseline with top/bottom small red triangles (exact match to 0713投标 network!)
+        out.append(
+            f'<line x1="{chart_x0:.1f}" y1="{y_net_body:.1f}" x2="{chart_x0:.1f}" y2="{y_net_body_bot:.1f}" '
+            f'stroke="#ff0000" stroke-width="1.2"/>'
+        )
+        out.append(
+            f'<polygon points="{chart_x0:.1f},{y_net_body:.1f} {chart_x0 - 3.5:.1f},{y_net_body + 6.0:.1f} {chart_x0 + 3.5:.1f},{y_net_body + 6.0:.1f}" '
+            f'fill="none" stroke="#ff0000" stroke-width="0.9"/>'
+        )
+        out.append(
+            f'<polygon points="{chart_x0:.1f},{y_net_body_bot:.1f} {chart_x0 - 3.5:.1f},{y_net_body_bot - 6.0:.1f} {chart_x0 + 3.5:.1f},{y_net_body_bot - 6.0:.1f}" '
+            f'fill="none" stroke="#ff0000" stroke-width="0.9"/>'
+        )
+
+        def lane_y(ln: int) -> float:
+            return y_net_body + 34.0 + ln * net_lane_h
+
+        node_r = 9.5
         node_pos: dict[int, tuple[float, float]] = {
             nd.num: (x_at(nd.time), lane_y(nd.lane)) for nd in adm.nodes
         }
-        node_r = 10.5
 
-        # Draw Dashed Dummy / Lag Connector Arrows first
+        # Draw Dashed Dummy / Connector Arrows (虚工作: crisp #000000 or #ff0000)
         for dm in adm.dummies:
             x1, y1 = node_pos[dm.i]
             x2, y2 = node_pos[dm.j]
-            dx, dy = x2 - x1, y2 - y1
-            dist = math.hypot(dx, dy)
-            if dist < 1.0:
-                continue
-            sx1 = x1 + (dx / dist) * node_r
-            sy1 = y1 + (dy / dist) * node_r
-            sx2 = x2 - (dx / dist) * (node_r + 2)
-            sy2 = y2 - (dy / dist) * (node_r + 2)
-            col = "#d92d20" if dm.is_critical else "#475467"
-            mk = "url(#arrCrit)" if dm.is_critical else "url(#arrDummy)"
+            col = "#ff0000" if dm.is_critical else "#000000"
+            mk = "url(#arrRed)" if dm.is_critical else "url(#arrBlk)"
             if abs(x2 - x1) < 1.5:
+                sy1 = y1 + (node_r if y2 > y1 else -node_r)
+                sy2 = y2 + (-node_r - 1.5 if y2 > y1 else node_r + 1.5)
                 out.append(
-                    f'<line x1="{sx1:.1f}" y1="{sy1:.1f}" x2="{sx2:.1f}" y2="{sy2:.1f}" '
-                    f'stroke="{col}" stroke-width="1.6" stroke-dasharray="5,3" marker-end="{mk}"/>'
+                    f'<line x1="{x1:.1f}" y1="{sy1:.1f}" x2="{x2:.1f}" y2="{sy2:.1f}" '
+                    f'stroke="{col}" stroke-width="1.05" stroke-dasharray="4,2.5" marker-end="{mk}"/>'
+                )
+            elif abs(y2 - y1) <= 3.0:
+                out.append(
+                    f'<line x1="{x1 + node_r:.1f}" y1="{y1:.1f}" x2="{x2 - node_r - 1.5:.1f}" y2="{y2:.1f}" '
+                    f'stroke="{col}" stroke-width="1.05" stroke-dasharray="4,2.5" marker-end="{mk}"/>'
                 )
             else:
-                # Orthogonal time-scaled connector: horizontal dashed lag then vertical drop
-                mid_y = y2 + (-node_r - 2 if y2 > y1 else node_r + 2) if abs(y2 - y1) > 4 else y2
-                if abs(y2 - y1) <= 4:
-                    out.append(
-                        f'<line x1="{sx1:.1f}" y1="{y1:.1f}" x2="{x2 - node_r - 2:.1f}" y2="{y2:.1f}" '
-                        f'stroke="{col}" stroke-width="1.6" stroke-dasharray="5,3" marker-end="{mk}"/>'
-                    )
-                else:
-                    out.append(
-                        f'<path d="M {x1 + node_r:.1f} {y1:.1f} L {x2:.1f} {y1:.1f} L {x2:.1f} {mid_y:.1f}" '
-                        f'fill="none" stroke="{col}" stroke-width="1.5" stroke-dasharray="5,3" marker-end="{mk}"/>'
-                    )
-            if dm.label:
+                ey = y2 + (-node_r - 1.5 if y2 > y1 else node_r + 1.5)
                 out.append(
-                    f'<text x="{(x1 + x2) / 2:.1f}" y="{(y1 + y2) / 2 - 4:.1f}" text-anchor="middle" font-size="9.5" fill="{col}">{_esc(dm.label)}</text>'
+                    f'<path d="M {x1 + node_r:.1f} {y1:.1f} L {x2:.1f} {y1:.1f} L {x2:.1f} {ey:.1f}" '
+                    f'fill="none" stroke="{col}" stroke-width="1.05" stroke-dasharray="4,2.5" marker-end="{mk}"/>'
                 )
 
-        # Pre-compute lane neighbors to prevent horizontal text collisions on short consecutive arrows
-        lane_acts: dict[int, list[ Any ]] = {}
+        # Neighbor spacing for collision-free arrow labels
+        lane_acts: dict[int, list[Any]] = {}
         for a in adm.activities:
             lane_acts.setdefault(a.lane, []).append(a)
         for ln_list in lane_acts.values():
@@ -406,23 +760,26 @@ def render_schedule_svg(
                 act_slot_idx[a.task_seq] = idx_in_ln
                 next_es = ln_list[idx_in_ln + 1].es if idx_in_ln + 1 < len(ln_list) else (horizon + 20)
                 span_days = max(a.duration, next_es - a.es)
-                act_avail_px[a.task_seq] = max(36.0, span_days * px_per_day - 8.0)
+                act_avail_px[a.task_seq] = max(34.0, span_days * px_per_day - 6.0)
 
-        # Draw Real Activity Arrows + Free-Float Waves
+        # Draw Real Activity Arrows + Black Free-Float Waves (`(FF)` above wave!)
         for act in adm.activities:
-            op = _task_opacity(act.task_seq)
+            op = _op(act.task_seq)
             y_ln = lane_y(act.lane)
             x_start = x_at(act.es)
             x_ef = x_at(act.ef)
             x_tgt, y_tgt = node_pos[act.j]
             x_s_node, y_s_node = node_pos[act.i]
+            a_col = "#ff0000" if act.is_critical else "#000000"
+            a_w = "1.9" if act.is_critical else "1.2"
+            a_mk = "url(#arrRed)" if act.is_critical else "url(#arrBlk)"
 
             out.append(f'<g opacity="{op:.2f}">')
-            # If start node sits on another lane at same timestamp, drop vertical starter
             if abs(y_s_node - y_ln) > 2.0 or abs(x_s_node - x_start) > 2.0:
                 out.append(
-                    f'  <path d="M {x_s_node:.1f} {y_s_node + (node_r if y_ln > y_s_node else -node_r):.1f} L {x_start:.1f} {y_ln:.1f}" '
-                    f'fill="none" stroke="{"#d92d20" if act.is_critical else "#475467"}" stroke-width="1.4" stroke-dasharray="4,3"/>'
+                    f'  <path d="M {x_s_node:.1f} {y_s_node + (node_r if y_ln > y_s_node else -node_r):.1f} '
+                    f'L {x_start:.1f} {y_s_node + (node_r if y_ln > y_s_node else -node_r):.1f} L {x_start:.1f} {y_ln:.1f}" '
+                    f'fill="none" stroke="{a_col}" stroke-width="1.05"/>'
                 )
                 ax1 = x_start
             else:
@@ -433,168 +790,212 @@ def render_schedule_svg(
 
             if act.milestone:
                 out.append(
-                    f'  <polygon points="{x_start:.1f},{y_ln - 7:.1f} {x_start + 7:.1f},{y_ln:.1f} {x_start:.1f},{y_ln + 7:.1f} {x_start - 7:.1f},{y_ln:.1f}" fill="#d92d20"/>'
+                    f'  <polygon points="{x_start:.1f},{y_ln - 5.5:.1f} {x_start + 5.5:.1f},{y_ln:.1f} '
+                    f'{x_start:.1f},{y_ln + 5.5:.1f} {x_start - 5.5:.1f},{y_ln:.1f}" fill="#ff0000"/>'
                 )
             else:
-                ax2 = (x_ef - (node_r + 2)) if (not has_wave and same_end_lane) else x_ef
-                ax2 = max(ax1 + 4.0, ax2)
-                if act.is_critical:
-                    # Double-red line style for Critical Path (斑马经典双红线/粗红线)
-                    out.append(
-                        f'  <line x1="{ax1:.1f}" y1="{y_ln - 1.6:.1f}" x2="{ax2:.1f}" y2="{y_ln - 1.6:.1f}" stroke="#d92d20" stroke-width="1.8"/>'
-                    )
-                    out.append(
-                        f'  <line x1="{ax1:.1f}" y1="{y_ln + 1.6:.1f}" x2="{ax2:.1f}" y2="{y_ln + 1.6:.1f}" stroke="#d92d20" stroke-width="1.8" '
-                        f'{"" if (has_wave or not same_end_lane) else "marker-end=\"url(#arrCrit)\""}/>'
-                    )
-                    if not has_wave and same_end_lane:
-                        out.append(
-                            f'  <line x1="{ax2 - 6:.1f}" y1="{y_ln:.1f}" x2="{ax2:.1f}" y2="{y_ln:.1f}" stroke="#d92d20" stroke-width="2.6" marker-end="url(#arrCrit)"/>'
-                        )
-                else:
-                    out.append(
-                        f'  <line x1="{ax1:.1f}" y1="{y_ln:.1f}" x2="{ax2:.1f}" y2="{y_ln:.1f}" stroke="#155eef" stroke-width="2.4" '
-                        f'{"" if (has_wave or not same_end_lane) else "marker-end=\"url(#arrNorm)\""}/>'
-                    )
+                ax2 = (x_ef - (node_r + 1.5)) if (not has_wave and same_end_lane) else x_ef
+                ax2 = max(ax1 + 3.0, ax2)
+                out.append(
+                    f'  <line x1="{ax1:.1f}" y1="{y_ln:.1f}" x2="{ax2:.1f}" y2="{y_ln:.1f}" '
+                    f'stroke="{a_col}" stroke-width="{a_w}" '
+                    f'{"" if (has_wave or not same_end_lane) else f"marker-end=\"{a_mk}\""}/>'
+                )
 
-                # Horizontal wavy line for Free Float (水平波形线)
+                # Fine black wavy line for Free Float + `(FF)` above wave (exact match to 0713投标 network!)
                 if has_wave:
-                    wx2 = (x_tgt - node_r - 2) if same_end_lane else x_tgt
+                    wx2 = (x_tgt - node_r - 1.5) if same_end_lane else x_tgt
                     out.append(
-                        f'  <path d="{_wave_path(x_ef, max(x_ef + 3, wx2), y_ln, 3.2, 8.0)}" fill="none" stroke="#0d9488" stroke-width="1.8" '
-                        f'{"marker-end=\"url(#arrNorm)\"" if same_end_lane else ""}/>'
+                        f'  <path d="{_wave_path(x_ef, max(x_ef + 3.0, wx2), y_ln, 2.2, 6.0)}" '
+                        f'fill="none" stroke="#000000" stroke-width="1.0" '
+                        f'{"marker-end=\"url(#arrBlk)\"" if same_end_lane else ""}/>'
                     )
+                    if wx2 - x_ef >= 26.0:
+                        out.append(
+                            f'  <text x="{(x_ef + wx2) * 0.5:.1f}" y="{y_ln - 5.0:.1f}" text-anchor="middle" '
+                            f'font-size="9" fill="#000000">({act.wave_ff})</text>'
+                        )
 
-                # Vertical drop into target node if target node is on a different swimlane
                 if not same_end_lane:
-                    end_y = y_tgt - (node_r + 2) if y_tgt > y_ln else y_tgt + (node_r + 2)
+                    end_y = y_tgt - (node_r + 1.5) if y_tgt > y_ln else y_tgt + (node_r + 1.5)
                     vx = x_tgt if has_wave else x_ef
+                    v_col = "#000000" if has_wave else a_col
+                    v_mk = "url(#arrBlk)" if has_wave else a_mk
                     out.append(
-                        f'  <path d="M {vx:.1f} {y_ln:.1f} L {x_tgt:.1f} {y_ln:.1f} L {x_tgt:.1f} {end_y:.1f}" fill="none" '
-                        f'stroke="{"#d92d20" if act.is_critical else "#155eef"}" stroke-width="1.8" '
-                        f'marker-end="{"url(#arrCrit)" if act.is_critical else "url(#arrNorm)"}"/>'
+                        f'  <path d="M {vx:.1f} {y_ln:.1f} L {x_tgt:.1f} {y_ln:.1f} L {x_tgt:.1f} {end_y:.1f}" '
+                        f'fill="none" stroke="{v_col}" stroke-width="1.05" marker-end="{v_mk}"/>'
                     )
 
-                # Label above arrow (Task Name) & below arrow (Duration + FF) with collision-free width & stagger
-                mid_x = max(chart_x0 + 28.0, (ax1 + max(ax1 + 12.0, x_ef)) * 0.5)
-                lbl_col = "#b42318" if act.is_critical else "#0f172a"
+                # Clean task name above arrow & integer duration below arrow (all crisp black #000000!)
+                mid_x = max(chart_x0 + 20.0, (ax1 + max(ax1 + 10.0, x_ef)) * 0.5)
                 avail_w = act_avail_px.get(act.task_seq, 120.0)
-                max_chars = max(3, min(16, int(avail_w / 11.2) - 2))
+                max_chars = max(3, min(18, int(avail_w / 10.5)))
                 short_n = act.name[:max_chars] + ("…" if len(act.name) > max_chars else "")
-                is_narrow = (x_ef - ax1) < 84.0
+                is_narrow = (x_ef - ax1) < 76.0
                 slot_idx = act_slot_idx.get(act.task_seq, 0)
                 if is_narrow:
-                    y_above = (y_ln - 25.0) if (slot_idx % 2 == 1) else (y_ln - 14.5)
-                    y_below = (y_ln + 29.0) if (slot_idx % 2 == 1) else (y_ln + 20.0)
+                    y_above = (y_ln - 23.0) if (slot_idx % 2 == 1) else (y_ln - 13.5)
+                    y_below = (y_ln + 26.0) if (slot_idx % 2 == 1) else (y_ln + 18.0)
                 else:
-                    y_above = y_ln - 7.5
-                    y_below = y_ln + 15.0
-                sub_lbl = f"{act.duration}d" + (f" FF={act.wave_ff}d" if (act.wave_ff > 0 and avail_w >= 68.0) else "")
+                    y_above = y_ln - 6.0
+                    y_below = y_ln + 13.5
                 out.append(
-                    f'  <text x="{mid_x:.1f}" y="{y_above:.1f}" text-anchor="middle" font-size="10" font-weight="700" fill="{lbl_col}">[{act.task_seq}]{_esc(short_n)}</text>'
+                    f'  <text x="{mid_x:.1f}" y="{y_above:.1f}" text-anchor="middle" font-size="10" fill="#000000">{_esc(short_n)}</text>'
                 )
                 out.append(
-                    f'  <text x="{mid_x:.1f}" y="{y_below:.1f}" text-anchor="middle" font-size="9.5" fill="#475467">{sub_lbl}</text>'
+                    f'  <text x="{mid_x:.1f}" y="{y_below:.1f}" text-anchor="middle" font-size="9.5" fill="#000000">{act.duration}</text>'
                 )
             out.append("</g>")
 
-        # Draw Dual-Code Event Circle Nodes ①..Ⓝ on top
+        # Draw White Circle Event Nodes ①..Ⓝ (#FF0000 on critical path, #000000 on normal branches)
         for nd in adm.nodes:
             nx, ny = node_pos[nd.num]
-            stroke_c = "#d92d20" if nd.is_critical else "#1e3a8a"
-            fill_c = "#fff1f2" if nd.is_critical else "#ffffff"
+            nc = "#ff0000" if nd.is_critical else "#000000"
+            nw = "1.5" if nd.is_critical else "1.1"
             out.append(
-                f'<circle cx="{nx:.1f}" cy="{ny:.1f}" r="{node_r:.1f}" fill="{fill_c}" stroke="{stroke_c}" stroke-width="{"2.2" if nd.is_critical else "1.6"}"/>'
+                f'<circle cx="{nx:.1f}" cy="{ny:.1f}" r="{node_r:.1f}" fill="#ffffff" stroke="{nc}" stroke-width="{nw}"/>'
             )
             out.append(
-                f'<text x="{nx:.1f}" y="{ny + 3.8:.1f}" text-anchor="middle" font-size="10.5" font-weight="800" fill="{stroke_c}">{nd.num}</text>'
+                f'<text x="{nx:.1f}" y="{ny + 3.5:.1f}" text-anchor="middle" font-size="9.5" fill="{nc}">{nd.num}</text>'
             )
 
-        out.append(f'<line x1="{pad_outer:.1f}" y1="{y_net + net_h:.1f}" x2="{total_w - pad_outer:.1f}" y2="{y_net + net_h:.1f}" stroke="#1e293b" stroke-width="1.4"/>')
+        # Bottom Mirrored 2-Tier Calendar Ruler (月 / 年)
+        _draw_2tier_ruler(
+            out, frame_x, chart_x0, chart_w, y_net_body_bot, ruler_row_h, px_per_day,
+            top_spans, bot_cells, top_unit, bot_unit, mirrored=True, show_left_unit_box=not include_gantt,
+        )
+        cur_y = y_net_body_bot + net_bot_ruler_h
+        out.append(
+            f'<line x1="{frame_x:.1f}" y1="{cur_y:.1f}" x2="{frame_x + frame_w:.1f}" y2="{cur_y:.1f}" '
+            f'stroke="#000000" stroke-width="1.0"/>'
+        )
 
     # =========================================================================
-    # SECTION 3: CO-AXIAL DAILY LABOR DYNAMIC CURVE (同轴劳动力动态分布曲线)
+    # SECTION 3: CO-AXIAL ENGINEERING LABOR HISTOGRAM (Only when workers > 0)
     # =========================================================================
     if include_labor:
         out.append(
-            f'<rect x="{pad_outer:.1f}" y="{y_labor:.1f}" width="{inner_w:.1f}" height="{labor_header_h:.1f}" fill="#f0fdf4" stroke="#334155" stroke-width="0.9"/>'
+            f'<rect x="{frame_x:.1f}" y="{cur_y:.1f}" width="{frame_w:.1f}" height="24.0" '
+            f'fill="#ffffff" stroke="#000000" stroke-width="0.8"/>'
         )
         out.append(
-            f'<text x="{pad_outer + 14:.1f}" y="{y_labor + 19:.1f}" font-size="12.5" font-weight="800" fill="#166534">'
-            f'同轴劳动力动态分布曲线图（单班同时作业高峰：{sched.peak_single_shift_workers} 人 / 两班在册峰值：{sched.peak_registered_workers} 人 / 日均：{sched.avg_single_shift_workers:.1f} 人）</text>'
+            f'<text x="{frame_x + 10.0:.1f}" y="{cur_y + 16.5:.1f}" font-size="11" font-weight="700" fill="#000000">'
+            f'劳动力动态分布图（单班高峰：{sched.peak_single_shift_workers}人 / 两班在册峰值：{sched.peak_registered_workers}人 / 日均：{sched.avg_single_shift_workers:.1f}人）</text>'
         )
+        plot_top = cur_y + 34.0
+        plot_bot = cur_y + labor_h - 10.0
+        plot_h = plot_bot - plot_top
+        max_y_val = max(10, int(math.ceil(max(sched.peak_registered_workers, sched.peak_single_shift_workers, 10) / 10.0) * 10))
 
-        plot_top = y_labor + labor_header_h + 16.0
-        plot_bot = y_labor + labor_h - 14.0
-        plot_h = max(40.0, plot_bot - plot_top)
-        max_w_val = max(10, sched.peak_single_shift_workers)
-
-        # Y-axis ticks on left
         for frac in (0.0, 0.5, 1.0):
-            val = int(round(max_w_val * frac))
-            yy = plot_bot - frac * plot_h
-            out.append(f'<line x1="{chart_x0:.1f}" y1="{yy:.1f}" x2="{total_w - pad_outer:.1f}" y2="{yy:.1f}" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="3,3"/>')
-            out.append(f'<text x="{chart_x0 - 10:.1f}" y="{yy + 4:.1f}" text-anchor="end" font-size="10.5" fill="#475467">{val}人</text>')
+            gy = plot_bot - frac * plot_h
+            gv = int(round(frac * max_y_val))
+            out.append(
+                f'<line x1="{chart_x0:.1f}" y1="{gy:.1f}" x2="{chart_x0 + chart_w:.1f}" y2="{gy:.1f}" '
+                f'stroke="#d4d4d4" stroke-width="0.7" stroke-dasharray="3,3"/>'
+            )
+            out.append(
+                f'<text x="{chart_x0 - 6.0:.1f}" y="{gy + 3.5:.1f}" text-anchor="end" font-size="9.5" fill="#000000">{gv}人</text>'
+            )
 
         if sched.daily_single_shift_workers and sched.peak_single_shift_workers > 0:
             poly_pts = [f"{chart_x0:.1f},{plot_bot:.1f}"]
             line_pts: list[str] = []
-            for d_i, w_cnt in enumerate(sched.daily_single_shift_workers):
-                xx1 = x_at(d_i)
-                xx2 = x_at(d_i + 1)
-                yy = plot_bot - (w_cnt / max_w_val) * plot_h
-                line_pts.append(f"{xx1:.1f},{yy:.1f}")
-                line_pts.append(f"{xx2:.1f},{yy:.1f}")
+            for d_i, w_val in enumerate(sched.daily_single_shift_workers):
+                px1 = x_at(d_i)
+                px2 = x_at(d_i + 1)
+                py = plot_bot - (w_val / max_y_val) * plot_h
+                line_pts.extend([f"{px1:.1f},{py:.1f}", f"{px2:.1f},{py:.1f}"])
             poly_pts.extend(line_pts)
             poly_pts.append(f"{x_at(len(sched.daily_single_shift_workers)):.1f},{plot_bot:.1f}")
+            out.append(f'<polygon points="{" ".join(poly_pts)}" fill="#e5e7eb" opacity="0.65"/>')
+            out.append(f'<polyline points="{" ".join(line_pts)}" fill="none" stroke="#000000" stroke-width="1.4"/>')
 
-            out.append(f'<polygon points="{" ".join(poly_pts)}" fill="#bbf7d0" fill-opacity="0.55"/>')
-            out.append(f'<polyline points="{" ".join(line_pts)}" fill="none" stroke="#15803d" stroke-width="2.2"/>')
-
-            # Average dashed line
-            avg_y = plot_bot - (sched.avg_single_shift_workers / max_w_val) * plot_h
-            out.append(f'<line x1="{chart_x0:.1f}" y1="{avg_y:.1f}" x2="{x_at(horizon):.1f}" y2="{avg_y:.1f}" stroke="#0284c7" stroke-width="1.4" stroke-dasharray="6,4"/>')
-            out.append(f'<text x="{x_at(horizon) + 6:.1f}" y="{avg_y + 4:.1f}" font-size="10" font-weight="700" fill="#0369a1">均值 {sched.avg_single_shift_workers:.1f}人</text>')
-
-            # Peak callout dot
             pk_x = x_at(sched.peak_worker_day_offset + 0.5)
-            pk_y = plot_bot - (sched.peak_single_shift_workers / max_w_val) * plot_h
-            out.append(f'<circle cx="{pk_x:.1f}" cy="{pk_y:.1f}" r="4.5" fill="#dc2626"/>')
+            pk_y = plot_bot - (sched.peak_single_shift_workers / max_y_val) * plot_h
+            out.append(f'<circle cx="{pk_x:.1f}" cy="{pk_y:.1f}" r="3.0" fill="#ff0000"/>')
             out.append(
-                f'<text x="{pk_x:.1f}" y="{max(y_labor + labor_header_h + 13, pk_y - 6):.1f}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#b91c1c">'
-                f'高峰 {sched.peak_single_shift_workers}人 ({sched.peak_worker_date[5:]})</text>'
+                f'<text x="{min(chart_x0 + chart_w - 70.0, max(chart_x0 + 50.0, pk_x)):.1f}" y="{max(plot_top + 9.0, pk_y - 5.0):.1f}" '
+                f'text-anchor="middle" font-size="9.5" font-weight="700" fill="#ff0000">高峰 {sched.peak_single_shift_workers}人 ({sched.peak_worker_date[5:]})</text>'
             )
 
-        out.append(f'<line x1="{pad_outer:.1f}" y1="{y_footer:.1f}" x2="{total_w - pad_outer:.1f}" y2="{y_footer:.1f}" stroke="#1e293b" stroke-width="1.4"/>')
+        cur_y += labor_h
+        out.append(
+            f'<line x1="{frame_x:.1f}" y1="{cur_y:.1f}" x2="{frame_x + frame_w:.1f}" y2="{cur_y:.1f}" '
+            f'stroke="#000000" stroke-width="1.0"/>'
+        )
 
     # =========================================================================
-    # SECTION 4: NATIONAL-STANDARD CONSTRUCTION TITLE BLOCK (国标工程会签图签栏)
+    # SECTION 4: AUTHENTIC ENGINEERING FOOTER (Project Page Bar OR Bid Legend+Notes)
     # =========================================================================
-    crit_chain_str = " → ".join(sched.critical_path_names[:8]) + (" …" if len(sched.critical_path_names) > 8 else "")
-    out.extend([
-        f'<rect x="{pad_outer:.1f}" y="{y_footer:.1f}" width="{inner_w:.1f}" height="{title_block_h:.1f}" fill="#f8fafc" stroke="#1e293b" stroke-width="1.1"/>',
-        f'<text x="{pad_outer + 16:.1f}" y="{y_footer + 24:.1f}" font-size="11.5" font-weight="700" fill="#b42318">关键线路：{_esc(crit_chain_str)}</text>',
-        f'<text x="{pad_outer + 16:.1f}" y="{y_footer + 46:.1f}" font-size="11" fill="#334155">'
-        f'建设单位：{_esc(sched.meta.owner_unit or "—")}  ｜  监理单位：{_esc(sched.meta.supervision_unit or "—")}  ｜  施工单位：{_esc(sched.meta.builder_unit or "—")}</text>',
-        f'<text x="{pad_outer + 16:.1f}" y="{y_footer + 64:.1f}" font-size="10.5" fill="#64748b">'
-        f'编制说明：本进度计划采用确定性关键路径法（CPM）与 JGJ/T 121 网络计划规程自动核算闭合，工序工期与现场机械/劳动力资源严格匹配。</text>',
-    ])
+    if footer_h <= 30.0:
+        # Pure MS Project Gantt bottom legend + "第 1 页" (matches 01_msp_cavern / 05_msp_slab!)
+        cy_f = cur_y + 18.0
+        lx0 = frame_x + 24.0
+        out.append(f'<rect x="{lx0:.1f}" y="{cy_f - 8.5:.1f}" width="26" height="8" fill="#ff0000"/>')
+        out.append(f'<text x="{lx0 + 32:.1f}" y="{cy_f - 1.0:.1f}" font-size="10.5" fill="#000000">关键线路</text>')
+        out.append(f'<rect x="{lx0 + 96:.1f}" y="{cy_f - 8.5:.1f}" width="26" height="8" fill="#0000ff"/>')
+        out.append(f'<text x="{lx0 + 128:.1f}" y="{cy_f - 1.0:.1f}" font-size="10.5" fill="#000000">非关键线路</text>')
+        out.append(f'<rect x="{lx0 + 202:.1f}" y="{cy_f - 6.5:.1f}" width="26" height="3" fill="#000000"/>')
+        out.append(f'<polygon points="{lx0 + 202:.1f},{cy_f - 6.5:.1f} {lx0 + 206:.1f},{cy_f - 6.5:.1f} {lx0 + 202:.1f},{cy_f - 1.0:.1f}" fill="#000000"/>')
+        out.append(f'<polygon points="{lx0 + 228:.1f},{cy_f - 6.5:.1f} {lx0 + 224:.1f},{cy_f - 6.5:.1f} {lx0 + 228:.1f},{cy_f - 1.0:.1f}" fill="#000000"/>')
+        out.append(f'<text x="{lx0 + 235:.1f}" y="{cy_f - 1.0:.1f}" font-size="10.5" fill="#000000">分部汇总</text>')
+        out.append(
+            f'<text x="{frame_x + frame_w * 0.5:.1f}" y="{cy_f - 1.0:.1f}" text-anchor="middle" font-size="10.5" fill="#000000">第 1 页</text>'
+        )
+    else:
+        # Bid Network / Combo Standard Legend + `说明：(1)(2)(3)` Box (1:1 match to 0713投标 network bottom!)
+        leg_box_w = 138.0
+        out.append(
+            f'<line x1="{frame_x + leg_box_w:.1f}" y1="{cur_y:.1f}" x2="{frame_x + leg_box_w:.1f}" y2="{cur_y + footer_h:.1f}" '
+            f'stroke="#000000" stroke-width="0.9"/>'
+        )
+        # Left Legend Box
+        lx = frame_x + 10.0
+        out.append(f'<text x="{lx:.1f}" y="{cur_y + 15.0:.1f}" font-size="10" fill="#000000">关键工作</text>')
+        out.append(f'<line x1="{lx + 48.0:.1f}" y1="{cur_y + 11.5:.1f}" x2="{lx + 112.0:.1f}" y2="{cur_y + 11.5:.1f}" stroke="#ff0000" stroke-width="1.8" marker-end="url(#arrRed)"/>')
+        out.append(f'<text x="{lx:.1f}" y="{cur_y + 29.0:.1f}" font-size="10" fill="#000000">一般工作</text>')
+        out.append(f'<line x1="{lx + 48.0:.1f}" y1="{cur_y + 25.5:.1f}" x2="{lx + 112.0:.1f}" y2="{cur_y + 25.5:.1f}" stroke="#000000" stroke-width="1.2" marker-end="url(#arrBlk)"/>')
+        out.append(f'<text x="{lx:.1f}" y="{cur_y + 43.0:.1f}" font-size="10" fill="#000000">虚工作</text>')
+        out.append(f'<line x1="{lx + 48.0:.1f}" y1="{cur_y + 39.5:.1f}" x2="{lx + 112.0:.1f}" y2="{cur_y + 39.5:.1f}" stroke="#000000" stroke-width="1.0" stroke-dasharray="4,2.5" marker-end="url(#arrBlk)"/>')
+        out.append(f'<text x="{lx:.1f}" y="{cur_y + 54.5:.1f}" font-size="10" fill="#000000">时差</text>')
+        out.append(f'<path d="{_wave_path(lx + 48.0, lx + 114.0, cur_y + 51.5, 2.0, 5.5)}" fill="none" stroke="#000000" stroke-width="1.0"/>')
 
-    # Right Stamp Grid Box
-    stamp_w = 420.0
-    sx0 = total_w - pad_outer - stamp_w
-    out.extend([
-        f'<rect x="{sx0:.1f}" y="{y_footer:.1f}" width="{stamp_w:.1f}" height="{title_block_h:.1f}" fill="#ffffff" stroke="#1e293b" stroke-width="1.1"/>',
-        f'<line x1="{sx0:.1f}" y1="{y_footer + 37:.1f}" x2="{sx0 + stamp_w:.1f}" y2="{y_footer + 37:.1f}" stroke="#334155" stroke-width="0.9"/>',
-        f'<line x1="{sx0 + 140:.1f}" y1="{y_footer:.1f}" x2="{sx0 + 140:.1f}" y2="{y_footer + title_block_h:.1f}" stroke="#334155" stroke-width="0.9"/>',
-        f'<line x1="{sx0 + 280:.1f}" y1="{y_footer:.1f}" x2="{sx0 + 280:.1f}" y2="{y_footer + title_block_h:.1f}" stroke="#334155" stroke-width="0.9"/>',
-        f'<text x="{sx0 + 10:.1f}" y="{y_footer + 23:.1f}" font-size="11" fill="#0f172a">编制：{_esc(sched.meta.author)}</text>',
-        f'<text x="{sx0 + 150:.1f}" y="{y_footer + 23:.1f}" font-size="11" fill="#0f172a">审核：{_esc(sched.meta.reviewer)}</text>',
-        f'<text x="{sx0 + 290:.1f}" y="{y_footer + 23:.1f}" font-size="11" fill="#0f172a">批准：{_esc(sched.meta.approver)}</text>',
-        f'<text x="{sx0 + 10:.1f}" y="{y_footer + 59:.1f}" font-size="11" font-weight="700" fill="#0f172a">图号：{_esc(sched.meta.drawing_no)}</text>',
-        f'<text x="{sx0 + 150:.1f}" y="{y_footer + 59:.1f}" font-size="11" fill="#0f172a">日期：{datetime.date.today().isoformat()}</text>',
-        f'<text x="{sx0 + 290:.1f}" y="{y_footer + 59:.1f}" font-size="11" fill="#475467">OpenZebra 制图</text>',
-    ])
+        # Right `说明：` Engineering Notes Box + Title Stamp
+        nx = frame_x + leg_box_w + 12.0
+        stamp_w = 290.0
+        sx0 = frame_x + frame_w - stamp_w
+        has_stamp = sx0 > nx + 620.0
+        avail_notes_px = (sx0 if has_stamp else (frame_x + frame_w)) - (nx + 42.0)
+        max_crit_chars = max(24, int(avail_notes_px / 10.6) - 6)
+        raw_crit = "→".join(sched.critical_path_names)
+        crit_chain = raw_crit if len(raw_crit) <= max_crit_chars else (raw_crit[: max_crit_chars - 1] + "…")
+        out.append(f'<text x="{nx:.1f}" y="{cur_y + 15.0:.1f}" font-size="10.5" font-weight="700" fill="#000000">说明：</text>')
+        out.append(
+            f'<text x="{nx + 36.0:.1f}" y="{cur_y + 15.0:.1f}" font-size="10" fill="#000000">'
+            f'（1）本工程计划开工日期为 {sched.start_date}，计划完工日期为 {sched.end_date}，计划总工期 {sched.total_calendar_days} 日历天。</text>'
+        )
+        out.append(
+            f'<text x="{nx + 36.0:.1f}" y="{cur_y + 32.5:.1f}" font-size="10" fill="#000000">'
+            f'（2）关键线路：{_esc(crit_chain or "详见图中红线所示")}。</text>'
+        )
+        out.append(
+            f'<text x="{nx + 36.0:.1f}" y="{cur_y + 49.5:.1f}" font-size="10" fill="#000000">'
+            f'（3）本图依据 JGJ/T 121《工程网络计划技术规程》编制；箭线上方为工序名称，下方为工期(d)，波形线括号内为自由时差(d)。</text>'
+        )
+
+        # Compact right-corner title block stamp
+        if has_stamp:
+            out.append(f'<line x1="{sx0:.1f}" y1="{cur_y:.1f}" x2="{sx0:.1f}" y2="{cur_y + footer_h:.1f}" stroke="#000000" stroke-width="0.9"/>')
+            out.append(f'<line x1="{sx0:.1f}" y1="{cur_y + footer_h * 0.5:.1f}" x2="{frame_x + frame_w:.1f}" y2="{cur_y + footer_h * 0.5:.1f}" stroke="#000000" stroke-width="0.8"/>')
+            out.append(
+                f'<text x="{sx0 + 10.0:.1f}" y="{cur_y + 19.0:.1f}" font-size="10" fill="#000000">'
+                f'编制：{_esc(sched.meta.author)}    审核：{_esc(sched.meta.reviewer)}    批准：{_esc(sched.meta.approver)}</text>'
+            )
+            out.append(
+                f'<text x="{sx0 + 10.0:.1f}" y="{cur_y + 47.0:.1f}" font-size="10" fill="#000000">'
+                f'图号：{_esc(sched.meta.drawing_no)}    日期：{datetime.date.today().isoformat()}</text>'
+            )
 
     out.append("</svg>")
     return "\n".join(out)
@@ -613,9 +1014,8 @@ def export_svg_to_png(svg_content: str, out_png: pathlib.Path | str, scale: floa
     out = pathlib.Path(out_png)
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    import re as _re
-    m_w = _re.search(r'width="(\d+(?:\.\d+)?)"', svg_content)
-    m_h = _re.search(r'height="(\d+(?:\.\d+)?)"', svg_content)
+    m_w = re.search(r'width="(\d+(?:\.\d+)?)"', svg_content)
+    m_h = re.search(r'height="(\d+(?:\.\d+)?)"', svg_content)
     w = int(float(m_w.group(1))) if m_w else 1600
     h = int(float(m_h.group(1))) if m_h else 1000
 

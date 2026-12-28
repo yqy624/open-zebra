@@ -1,0 +1,327 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1672" height="564" viewBox="0 0 1672 564" style="background:#ffffff;font-family:'SimSun','Songti SC','Noto Serif CJK SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif;">
+<defs>
+  <marker id="arrRed" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="6" markerHeight="6" orient="auto">    <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#ff0000"/>  </marker>
+  <marker id="arrBlk" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">    <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#000000"/>  </marker>
+  <marker id="arrBlu" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">    <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#0000ff"/>  </marker>
+</defs>
+<rect x="0" y="0" width="1672" height="564" fill="#ffffff"/>
+<rect x="18.0" y="18.0" width="1636.0" height="528.0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<line x1="18.0" y1="52.0" x2="1654.0" y2="52.0" stroke="#000000" stroke-width="1.0"/>
+<text x="836.0" y="41.0" text-anchor="middle" font-size="16" font-weight="700" fill="#000000">某抽水蓄能电站交通洞（主洞600m）施工总进度计划</text>
+<rect x="18.0" y="52.0" width="656.0" height="34.0" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="37.0" y="73.0" text-anchor="middle" font-size="11" font-weight="600" fill="#000000">标识号</text>
+<line x1="56.0" y1="52.0" x2="56.0" y2="518.0" stroke="#808080" stroke-width="0.65"/>
+<text x="82.0" y="73.0" text-anchor="middle" font-size="11" font-weight="600" fill="#000000">大纲数字</text>
+<line x1="108.0" y1="52.0" x2="108.0" y2="518.0" stroke="#808080" stroke-width="0.65"/>
+<text x="215.0" y="73.0" text-anchor="middle" font-size="11" font-weight="600" fill="#000000">任务名称</text>
+<line x1="322.0" y1="52.0" x2="322.0" y2="518.0" stroke="#808080" stroke-width="0.65"/>
+<text x="340.0" y="73.0" text-anchor="middle" font-size="11" font-weight="600" fill="#000000">单位</text>
+<line x1="358.0" y1="52.0" x2="358.0" y2="518.0" stroke="#808080" stroke-width="0.65"/>
+<text x="385.0" y="73.0" text-anchor="middle" font-size="11" font-weight="600" fill="#000000">工程量</text>
+<line x1="412.0" y1="52.0" x2="412.0" y2="518.0" stroke="#808080" stroke-width="0.65"/>
+<text x="436.0" y="73.0" text-anchor="middle" font-size="11" font-weight="600" fill="#000000">工期</text>
+<line x1="460.0" y1="52.0" x2="460.0" y2="518.0" stroke="#808080" stroke-width="0.65"/>
+<text x="498.0" y="73.0" text-anchor="middle" font-size="11" font-weight="600" fill="#000000">开始时间</text>
+<line x1="536.0" y1="52.0" x2="536.0" y2="518.0" stroke="#808080" stroke-width="0.65"/>
+<text x="574.0" y="73.0" text-anchor="middle" font-size="11" font-weight="600" fill="#000000">完成时间</text>
+<line x1="612.0" y1="52.0" x2="612.0" y2="518.0" stroke="#808080" stroke-width="0.65"/>
+<text x="643.0" y="73.0" text-anchor="middle" font-size="11" font-weight="600" fill="#000000">前置任务</text>
+<line x1="674.0" y1="52.0" x2="674.0" y2="518.0" stroke="#000000" stroke-width="1.0"/>
+<rect x="674.0" y="52.0" width="980.0" height="34.0" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<line x1="674.0" y1="69.0" x2="1654.0" y2="69.0" stroke="#000000" stroke-width="0.8"/>
+<line x1="674.0" y1="52.0" x2="674.0" y2="69.0" stroke="#000000" stroke-width="0.7"/>
+<text x="726.0" y="64.4" text-anchor="middle" font-size="10.5" fill="#000000">2027年第1季度</text>
+<line x1="778.0" y1="52.0" x2="778.0" y2="69.0" stroke="#000000" stroke-width="0.7"/>
+<text x="930.7" y="64.4" text-anchor="middle" font-size="10.5" fill="#000000">2027年第2季度</text>
+<line x1="1083.5" y1="52.0" x2="1083.5" y2="69.0" stroke="#000000" stroke-width="0.7"/>
+<text x="1237.8" y="64.4" text-anchor="middle" font-size="10.5" fill="#000000">2027年第3季度</text>
+<line x1="1392.2" y1="52.0" x2="1392.2" y2="69.0" stroke="#000000" stroke-width="0.7"/>
+<text x="1523.1" y="64.4" text-anchor="middle" font-size="10.5" fill="#000000">2027年第4季度</text>
+<line x1="674.0" y1="69.0" x2="674.0" y2="86.0" stroke="#000000" stroke-width="0.7"/>
+<text x="726.0" y="81.4" text-anchor="middle" font-size="10" fill="#000000">3</text>
+<line x1="778.0" y1="69.0" x2="778.0" y2="86.0" stroke="#000000" stroke-width="0.7"/>
+<text x="828.4" y="81.4" text-anchor="middle" font-size="10" fill="#000000">4</text>
+<line x1="878.7" y1="69.0" x2="878.7" y2="86.0" stroke="#000000" stroke-width="0.7"/>
+<text x="930.7" y="81.4" text-anchor="middle" font-size="10" fill="#000000">5</text>
+<line x1="982.8" y1="69.0" x2="982.8" y2="86.0" stroke="#000000" stroke-width="0.7"/>
+<text x="1033.1" y="81.4" text-anchor="middle" font-size="10" fill="#000000">6</text>
+<line x1="1083.5" y1="69.0" x2="1083.5" y2="86.0" stroke="#000000" stroke-width="0.7"/>
+<text x="1135.5" y="81.4" text-anchor="middle" font-size="10" fill="#000000">7</text>
+<line x1="1187.5" y1="69.0" x2="1187.5" y2="86.0" stroke="#000000" stroke-width="0.7"/>
+<text x="1239.5" y="81.4" text-anchor="middle" font-size="10" fill="#000000">8</text>
+<line x1="1291.5" y1="69.0" x2="1291.5" y2="86.0" stroke="#000000" stroke-width="0.7"/>
+<text x="1341.9" y="81.4" text-anchor="middle" font-size="10" fill="#000000">9</text>
+<line x1="1392.2" y1="69.0" x2="1392.2" y2="86.0" stroke="#000000" stroke-width="0.7"/>
+<text x="1444.2" y="81.4" text-anchor="middle" font-size="10" fill="#000000">10</text>
+<line x1="1496.3" y1="69.0" x2="1496.3" y2="86.0" stroke="#000000" stroke-width="0.7"/>
+<text x="1546.6" y="81.4" text-anchor="middle" font-size="10" fill="#000000">11</text>
+<line x1="1596.9" y1="69.0" x2="1596.9" y2="86.0" stroke="#000000" stroke-width="0.7"/>
+<text x="1625.5" y="81.4" text-anchor="middle" font-size="10" fill="#000000">12</text>
+<line x1="674.0" y1="86.0" x2="674.0" y2="518.0" stroke="#d4d4d4" stroke-width="0.6"/>
+<line x1="778.0" y1="86.0" x2="778.0" y2="518.0" stroke="#d4d4d4" stroke-width="0.6"/>
+<line x1="878.7" y1="86.0" x2="878.7" y2="518.0" stroke="#d4d4d4" stroke-width="0.6"/>
+<line x1="982.8" y1="86.0" x2="982.8" y2="518.0" stroke="#d4d4d4" stroke-width="0.6"/>
+<line x1="1083.5" y1="86.0" x2="1083.5" y2="518.0" stroke="#d4d4d4" stroke-width="0.6"/>
+<line x1="1187.5" y1="86.0" x2="1187.5" y2="518.0" stroke="#d4d4d4" stroke-width="0.6"/>
+<line x1="1291.5" y1="86.0" x2="1291.5" y2="518.0" stroke="#d4d4d4" stroke-width="0.6"/>
+<line x1="1392.2" y1="86.0" x2="1392.2" y2="518.0" stroke="#d4d4d4" stroke-width="0.6"/>
+<line x1="1496.3" y1="86.0" x2="1496.3" y2="518.0" stroke="#d4d4d4" stroke-width="0.6"/>
+<line x1="1596.9" y1="86.0" x2="1596.9" y2="518.0" stroke="#d4d4d4" stroke-width="0.6"/>
+<line x1="674.0" y1="86.0" x2="674.0" y2="518.0" stroke="#999999" stroke-width="0.75"/>
+<line x1="778.0" y1="86.0" x2="778.0" y2="518.0" stroke="#999999" stroke-width="0.75"/>
+<line x1="1083.5" y1="86.0" x2="1083.5" y2="518.0" stroke="#999999" stroke-width="0.75"/>
+<line x1="1392.2" y1="86.0" x2="1392.2" y2="518.0" stroke="#999999" stroke-width="0.75"/>
+<line x1="18.0" y1="110.0" x2="1654.0" y2="110.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="102.0" text-anchor="middle" font-size="10" font-weight="700" fill="#000000">1</text>
+  <text x="61.0" y="102.0" text-anchor="start" font-size="10" font-weight="700" fill="#000000">1</text>
+  <text x="113.0" y="102.0" text-anchor="start" font-size="10.5" font-weight="700" fill="#000000">一、施工准备与洞口工程</text>
+  <text x="455.0" y="102.0" text-anchor="end" font-size="10.5" font-weight="700" fill="#000000">28 d</text>
+  <text x="498.0" y="102.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#000000">2027/3/1</text>
+  <text x="574.0" y="102.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#000000">2027/3/28</text>
+  <rect x="674.0" y="94.0" width="94.0" height="3.2" fill="#000000"/>
+  <polygon points="674.0,94.0 679.0,94.0 674.0,101.2" fill="#000000"/>
+  <polygon points="768.0,94.0 763.0,94.0 768.0,101.2" fill="#000000"/>
+  <text x="774.0" y="100.5" font-size="10" fill="#000000">一、施工准备与洞口工程</text>
+</g>
+<line x1="18.0" y1="134.0" x2="1654.0" y2="134.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="126.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">2</text>
+  <text x="61.0" y="126.0" text-anchor="start" font-size="10" font-weight="400" fill="#000000">1.1</text>
+  <text x="123.0" y="126.0" text-anchor="start" font-size="10.5" font-weight="400" fill="#000000">施工测量控制网复测与临建风水电布置</text>
+  <text x="340.0" y="126.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">项</text>
+  <text x="385.0" y="126.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">1</text>
+  <text x="455.0" y="126.0" text-anchor="end" font-size="10.5" font-weight="400" fill="#000000">10 d</text>
+  <text x="498.0" y="126.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/3/1</text>
+  <text x="574.0" y="126.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/3/10</text>
+  <rect x="674.0" y="116.8" width="33.6" height="10.5" fill="#ff0000"/>
+</g>
+<line x1="18.0" y1="158.0" x2="1654.0" y2="158.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="150.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">3</text>
+  <text x="61.0" y="150.0" text-anchor="start" font-size="10" font-weight="400" fill="#000000">1.2</text>
+  <text x="123.0" y="150.0" text-anchor="start" font-size="10.5" font-weight="400" fill="#000000">洞口边仰坡截水沟与分层刷坡喷锚支护</text>
+  <text x="340.0" y="150.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">m²</text>
+  <text x="385.0" y="150.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">2850</text>
+  <text x="455.0" y="150.0" text-anchor="end" font-size="10.5" font-weight="400" fill="#000000">12 d</text>
+  <text x="498.0" y="150.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/3/8</text>
+  <text x="574.0" y="150.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/3/19</text>
+  <text x="643.0" y="150.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">2FS-3 d</text>
+  <rect x="697.5" y="140.8" width="40.3" height="10.5" fill="#ff0000"/>
+</g>
+<line x1="18.0" y1="182.0" x2="1654.0" y2="182.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="174.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">4</text>
+  <text x="61.0" y="174.0" text-anchor="start" font-size="10" font-weight="400" fill="#000000">1.3</text>
+  <text x="123.0" y="174.0" text-anchor="start" font-size="10.5" font-weight="400" fill="#000000">洞口超前大管棚施作与套拱混凝土浇筑</text>
+  <text x="385.0" y="174.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">42根×30m</text>
+  <text x="455.0" y="174.0" text-anchor="end" font-size="10.5" font-weight="400" fill="#000000">9 d</text>
+  <text x="498.0" y="174.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/3/20</text>
+  <text x="574.0" y="174.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/3/28</text>
+  <text x="643.0" y="174.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">3</text>
+  <rect x="737.8" y="164.8" width="30.2" height="10.5" fill="#ff0000"/>
+</g>
+<line x1="18.0" y1="206.0" x2="1654.0" y2="206.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="198.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">5</text>
+  <text x="61.0" y="198.0" text-anchor="start" font-size="10" font-weight="400" fill="#000000">1.4</text>
+  <text x="123.0" y="198.0" text-anchor="start" font-size="10.5" font-weight="400" fill="#000000">进洞条件联合验收（里程碑）</text>
+  <text x="455.0" y="198.0" text-anchor="end" font-size="10.5" font-weight="400" fill="#000000">0 d</text>
+  <text x="498.0" y="198.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/3/29</text>
+  <text x="574.0" y="198.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/3/29</text>
+  <text x="643.0" y="198.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">4</text>
+  <polygon points="768.0,188.8 773.2,194.0 768.0,199.2 762.8,194.0" fill="#ff0000"/>
+  <text x="776.0" y="197.5" font-size="9.5" fill="#000000">2027/3/29</text>
+</g>
+<line x1="18.0" y1="230.0" x2="1654.0" y2="230.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="222.0" text-anchor="middle" font-size="10" font-weight="700" fill="#000000">6</text>
+  <text x="61.0" y="222.0" text-anchor="start" font-size="10" font-weight="700" fill="#000000">2</text>
+  <text x="113.0" y="222.0" text-anchor="start" font-size="10.5" font-weight="700" fill="#000000">二、主洞钻爆掘进与初期支护（白夜两…</text>
+  <text x="455.0" y="222.0" text-anchor="end" font-size="10.5" font-weight="700" fill="#000000">237 d</text>
+  <text x="498.0" y="222.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#000000">2027/3/29</text>
+  <text x="574.0" y="222.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#000000">2027/11/20</text>
+  <rect x="768.0" y="214.0" width="795.4" height="3.2" fill="#000000"/>
+  <polygon points="768.0,214.0 773.0,214.0 768.0,221.2" fill="#000000"/>
+  <polygon points="1563.4,214.0 1558.4,214.0 1563.4,221.2" fill="#000000"/>
+</g>
+<line x1="18.0" y1="254.0" x2="1654.0" y2="254.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="246.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">7</text>
+  <text x="61.0" y="246.0" text-anchor="start" font-size="10" font-weight="400" fill="#000000">2.1</text>
+  <text x="123.0" y="246.0" text-anchor="start" font-size="10.5" font-weight="400" fill="#000000">主洞上台阶光面爆破掘进出渣</text>
+  <text x="340.0" y="246.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">m</text>
+  <text x="385.0" y="246.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">600</text>
+  <text x="455.0" y="246.0" text-anchor="end" font-size="10.5" font-weight="400" fill="#000000">231 d</text>
+  <text x="498.0" y="246.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/3/29</text>
+  <text x="574.0" y="246.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/11/14</text>
+  <text x="643.0" y="246.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">5</text>
+  <rect x="768.0" y="236.8" width="775.3" height="10.5" fill="#ff0000"/>
+</g>
+<line x1="18.0" y1="278.0" x2="1654.0" y2="278.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="270.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">8</text>
+  <text x="61.0" y="270.0" text-anchor="start" font-size="10" font-weight="400" fill="#000000">2.2</text>
+  <text x="123.0" y="270.0" text-anchor="start" font-size="10.5" font-weight="400" fill="#000000">初期支护（系统锚杆+钢筋网+湿喷…</text>
+  <text x="340.0" y="270.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">m</text>
+  <text x="385.0" y="270.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">600</text>
+  <text x="455.0" y="270.0" text-anchor="end" font-size="10.5" font-weight="400" fill="#000000">231 d</text>
+  <text x="498.0" y="270.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/4/4</text>
+  <text x="574.0" y="270.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/11/20</text>
+  <text x="643.0" y="270.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">7SS+6 d</text>
+  <rect x="788.1" y="260.8" width="775.3" height="10.5" fill="#ff0000"/>
+</g>
+<line x1="18.0" y1="302.0" x2="1654.0" y2="302.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="294.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">9</text>
+  <text x="61.0" y="294.0" text-anchor="start" font-size="10" font-weight="400" fill="#000000">2.3</text>
+  <text x="123.0" y="294.0" text-anchor="start" font-size="10.5" font-weight="400" fill="#000000">Ⅳ/Ⅴ类围岩段钢拱架安装与随机预…</text>
+  <text x="340.0" y="294.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">m</text>
+  <text x="385.0" y="294.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">210</text>
+  <text x="455.0" y="294.0" text-anchor="end" font-size="10.5" font-weight="400" fill="#000000">115 d</text>
+  <text x="498.0" y="294.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/4/8</text>
+  <text x="574.0" y="294.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/7/31</text>
+  <text x="643.0" y="294.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">7SS+10 d</text>
+  <rect x="801.5" y="284.8" width="386.0" height="10.5" fill="#0000ff"/>
+</g>
+<line x1="18.0" y1="326.0" x2="1654.0" y2="326.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="318.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">10</text>
+  <text x="61.0" y="318.0" text-anchor="start" font-size="10" font-weight="400" fill="#000000">2.4</text>
+  <text x="123.0" y="318.0" text-anchor="start" font-size="10.5" font-weight="400" fill="#000000">主洞全线贯通里程碑</text>
+  <text x="455.0" y="318.0" text-anchor="end" font-size="10.5" font-weight="400" fill="#000000">0 d</text>
+  <text x="498.0" y="318.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/11/21</text>
+  <text x="574.0" y="318.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/11/21</text>
+  <text x="643.0" y="318.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">7,8,9</text>
+  <polygon points="1563.4,308.8 1568.6,314.0 1563.4,319.2 1558.2,314.0" fill="#ff0000"/>
+  <text x="1571.4" y="317.5" font-size="9.5" fill="#000000">2027/11/21</text>
+</g>
+<line x1="18.0" y1="350.0" x2="1654.0" y2="350.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="342.0" text-anchor="middle" font-size="10" font-weight="700" fill="#000000">11</text>
+  <text x="61.0" y="342.0" text-anchor="start" font-size="10" font-weight="700" fill="#000000">3</text>
+  <text x="113.0" y="342.0" text-anchor="start" font-size="10.5" font-weight="700" fill="#000000">三、仰拱填充、防排水与二衬台车模筑…</text>
+  <text x="455.0" y="342.0" text-anchor="end" font-size="10.5" font-weight="700" fill="#000000">83 d</text>
+  <text x="498.0" y="342.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#000000">2027/6/14</text>
+  <text x="574.0" y="342.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#000000">2027/9/4</text>
+  <rect x="1026.4" y="334.0" width="278.6" height="3.2" fill="#000000"/>
+  <polygon points="1026.4,334.0 1031.4,334.0 1026.4,341.2" fill="#000000"/>
+  <polygon points="1305.0,334.0 1300.0,334.0 1305.0,341.2" fill="#000000"/>
+  <text x="1311.0" y="340.5" font-size="10" fill="#000000">三、仰拱填充、防排水与二衬台车模筑混</text>
+</g>
+<line x1="18.0" y1="374.0" x2="1654.0" y2="374.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="366.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">12</text>
+  <text x="61.0" y="366.0" text-anchor="start" font-size="10" font-weight="400" fill="#000000">3.1</text>
+  <text x="123.0" y="366.0" text-anchor="start" font-size="10.5" font-weight="400" fill="#000000">仰拱开挖浇筑与仰拱回填层流水推进</text>
+  <text x="340.0" y="366.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">m</text>
+  <text x="385.0" y="366.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">600</text>
+  <text x="455.0" y="366.0" text-anchor="end" font-size="10.5" font-weight="400" fill="#000000">67 d</text>
+  <text x="498.0" y="366.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/6/14</text>
+  <text x="574.0" y="366.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/8/19</text>
+  <text x="643.0" y="366.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">7SS+77 d</text>
+  <rect x="1026.4" y="356.8" width="224.9" height="10.5" fill="#0000ff"/>
+</g>
+<line x1="18.0" y1="398.0" x2="1654.0" y2="398.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="390.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">13</text>
+  <text x="61.0" y="390.0" text-anchor="start" font-size="10" font-weight="400" fill="#000000">3.2</text>
+  <text x="123.0" y="390.0" text-anchor="start" font-size="10.5" font-weight="400" fill="#000000">环纵向盲管与EVA防水板铺设焊接</text>
+  <text x="340.0" y="390.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">m²</text>
+  <text x="385.0" y="390.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">10800</text>
+  <text x="455.0" y="390.0" text-anchor="end" font-size="10.5" font-weight="400" fill="#000000">67 d</text>
+  <text x="498.0" y="390.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/6/20</text>
+  <text x="574.0" y="390.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/8/25</text>
+  <text x="643.0" y="390.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">12SS+6 d</text>
+  <rect x="1046.5" y="380.8" width="224.9" height="10.5" fill="#0000ff"/>
+</g>
+<line x1="18.0" y1="422.0" x2="1654.0" y2="422.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="414.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">14</text>
+  <text x="61.0" y="414.0" text-anchor="start" font-size="10" font-weight="400" fill="#000000">3.3</text>
+  <text x="123.0" y="414.0" text-anchor="start" font-size="10.5" font-weight="400" fill="#000000">液压钢模台车二次衬砌混凝土浇筑与…</text>
+  <text x="340.0" y="414.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">m</text>
+  <text x="385.0" y="414.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">600</text>
+  <text x="455.0" y="414.0" text-anchor="end" font-size="10.5" font-weight="400" fill="#000000">72 d</text>
+  <text x="498.0" y="414.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/6/25</text>
+  <text x="574.0" y="414.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/9/4</text>
+  <text x="643.0" y="414.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">13SS+5 d</text>
+  <rect x="1063.3" y="404.8" width="241.6" height="10.5" fill="#0000ff"/>
+</g>
+<line x1="18.0" y1="446.0" x2="1654.0" y2="446.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="438.0" text-anchor="middle" font-size="10" font-weight="700" fill="#000000">15</text>
+  <text x="61.0" y="438.0" text-anchor="start" font-size="10" font-weight="700" fill="#000000">4</text>
+  <text x="113.0" y="438.0" text-anchor="start" font-size="10.5" font-weight="700" fill="#000000">四、回填固结灌浆、监测消缺与分部验收</text>
+  <text x="455.0" y="438.0" text-anchor="end" font-size="10.5" font-weight="700" fill="#000000">22 d</text>
+  <text x="498.0" y="438.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#000000">2027/9/12</text>
+  <text x="574.0" y="438.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#000000">2027/10/3</text>
+  <rect x="1328.5" y="430.0" width="73.8" height="3.2" fill="#000000"/>
+  <polygon points="1328.5,430.0 1333.5,430.0 1328.5,437.2" fill="#000000"/>
+  <polygon points="1402.3,430.0 1397.3,430.0 1402.3,437.2" fill="#000000"/>
+  <text x="1408.3" y="436.5" font-size="10" fill="#000000">四、回填固结灌浆、监测消缺与分部验收</text>
+</g>
+<line x1="18.0" y1="470.0" x2="1654.0" y2="470.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="462.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">16</text>
+  <text x="61.0" y="462.0" text-anchor="start" font-size="10" font-weight="400" fill="#000000">4.1</text>
+  <text x="123.0" y="462.0" text-anchor="start" font-size="10.5" font-weight="400" fill="#000000">拱顶回填灌浆与无损雷达检测</text>
+  <text x="340.0" y="462.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">m</text>
+  <text x="385.0" y="462.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">600</text>
+  <text x="455.0" y="462.0" text-anchor="end" font-size="10.5" font-weight="400" fill="#000000">12 d</text>
+  <text x="498.0" y="462.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/9/12</text>
+  <text x="574.0" y="462.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/9/23</text>
+  <text x="643.0" y="462.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">14FS+7 d</text>
+  <rect x="1328.5" y="452.8" width="40.3" height="10.5" fill="#0000ff"/>
+</g>
+<line x1="18.0" y1="494.0" x2="1654.0" y2="494.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="486.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">17</text>
+  <text x="61.0" y="486.0" text-anchor="start" font-size="10" font-weight="400" fill="#000000">4.2</text>
+  <text x="123.0" y="486.0" text-anchor="start" font-size="10.5" font-weight="400" fill="#000000">洞内路面电缆沟施工、场地清理及专…</text>
+  <text x="340.0" y="486.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">项</text>
+  <text x="385.0" y="486.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">1</text>
+  <text x="455.0" y="486.0" text-anchor="end" font-size="10.5" font-weight="400" fill="#000000">10 d</text>
+  <text x="498.0" y="486.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/9/24</text>
+  <text x="574.0" y="486.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/10/3</text>
+  <text x="643.0" y="486.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">16</text>
+  <rect x="1368.7" y="476.8" width="33.6" height="10.5" fill="#0000ff"/>
+</g>
+<line x1="18.0" y1="518.0" x2="1654.0" y2="518.0" stroke="#c0c0c0" stroke-width="0.6"/>
+<g opacity="1.00">
+  <text x="37.0" y="510.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">18</text>
+  <text x="61.0" y="510.0" text-anchor="start" font-size="10" font-weight="400" fill="#000000">4.3</text>
+  <text x="123.0" y="510.0" text-anchor="start" font-size="10.5" font-weight="400" fill="#000000">隧洞工程完工移交（里程碑）</text>
+  <text x="455.0" y="510.0" text-anchor="end" font-size="10.5" font-weight="400" fill="#000000">0 d</text>
+  <text x="498.0" y="510.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/10/4</text>
+  <text x="574.0" y="510.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#000000">2027/10/4</text>
+  <text x="643.0" y="510.0" text-anchor="middle" font-size="10" font-weight="400" fill="#000000">17</text>
+  <polygon points="1402.3,500.8 1407.5,506.0 1402.3,511.2 1397.1,506.0" fill="#000000"/>
+  <text x="1410.3" y="509.5" font-size="9.5" fill="#000000">2027/10/4</text>
+</g>
+<path d="M 707.6 122.0 L 711.6 122.0 L 711.6 134.0 L 692.5 134.0 L 692.5 146.0 L 696.5 146.0" fill="none" stroke="#ff0000" stroke-width="1.0" opacity="1.00" marker-end="url(#arrRed)"/>
+<path d="M 737.8 146.0 L 741.3 146.0 L 741.3 163.9" fill="none" stroke="#ff0000" stroke-width="1.0" opacity="1.00" marker-end="url(#arrRed)"/>
+<path d="M 768.0 170.0 L 771.5 170.0 L 771.5 188.0" fill="none" stroke="#ff0000" stroke-width="1.0" opacity="1.00" marker-end="url(#arrRed)"/>
+<path d="M 768.0 194.0 L 771.5 194.0 L 771.5 235.9" fill="none" stroke="#ff0000" stroke-width="1.0" opacity="1.00" marker-end="url(#arrRed)"/>
+<path d="M 768.0 242.0 L 763.5 242.0 L 763.5 266.0 L 787.1 266.0" fill="none" stroke="#ff0000" stroke-width="1.0" opacity="1.00" marker-end="url(#arrRed)"/>
+<path d="M 768.0 242.0 L 763.5 242.0 L 763.5 290.0 L 800.5 290.0" fill="none" stroke="#0000ff" stroke-width="1.0" opacity="1.00" marker-end="url(#arrBlu)"/>
+<path d="M 1543.2 242.0 L 1566.4 242.0 L 1566.4 308.0" fill="none" stroke="#ff0000" stroke-width="1.0" opacity="1.00" marker-end="url(#arrRed)"/>
+<path d="M 1563.4 266.0 L 1566.9 266.0 L 1566.9 308.0" fill="none" stroke="#ff0000" stroke-width="1.0" opacity="1.00" marker-end="url(#arrRed)"/>
+<path d="M 1187.5 290.0 L 1566.4 290.0 L 1566.4 308.0" fill="none" stroke="#0000ff" stroke-width="1.0" opacity="1.00" marker-end="url(#arrBlu)"/>
+<path d="M 768.0 242.0 L 763.5 242.0 L 763.5 362.0 L 1025.4 362.0" fill="none" stroke="#0000ff" stroke-width="1.0" opacity="1.00" marker-end="url(#arrBlu)"/>
+<path d="M 1026.4 362.0 L 1021.9 362.0 L 1021.9 386.0 L 1045.5 386.0" fill="none" stroke="#0000ff" stroke-width="1.0" opacity="1.00" marker-end="url(#arrBlu)"/>
+<path d="M 1046.5 386.0 L 1042.0 386.0 L 1042.0 410.0 L 1062.3 410.0" fill="none" stroke="#0000ff" stroke-width="1.0" opacity="1.00" marker-end="url(#arrBlu)"/>
+<path d="M 1305.0 410.0 L 1331.5 410.0 L 1331.5 451.9" fill="none" stroke="#0000ff" stroke-width="1.0" opacity="1.00" marker-end="url(#arrBlu)"/>
+<path d="M 1368.7 458.0 L 1372.2 458.0 L 1372.2 475.9" fill="none" stroke="#0000ff" stroke-width="1.0" opacity="1.00" marker-end="url(#arrBlu)"/>
+<path d="M 1402.3 482.0 L 1405.8 482.0 L 1405.8 500.0" fill="none" stroke="#0000ff" stroke-width="1.0" opacity="1.00" marker-end="url(#arrBlu)"/>
+<line x1="18.0" y1="518.0" x2="1654.0" y2="518.0" stroke="#000000" stroke-width="1.0"/>
+<rect x="42.0" y="527.5" width="26" height="8" fill="#ff0000"/>
+<text x="74.0" y="535.0" font-size="10.5" fill="#000000">关键线路</text>
+<rect x="138.0" y="527.5" width="26" height="8" fill="#0000ff"/>
+<text x="170.0" y="535.0" font-size="10.5" fill="#000000">非关键线路</text>
+<rect x="244.0" y="529.5" width="26" height="3" fill="#000000"/>
+<polygon points="244.0,529.5 248.0,529.5 244.0,535.0" fill="#000000"/>
+<polygon points="270.0,529.5 266.0,529.5 270.0,535.0" fill="#000000"/>
+<text x="277.0" y="535.0" font-size="10.5" fill="#000000">分部汇总</text>
+<text x="836.0" y="535.0" text-anchor="middle" font-size="10.5" fill="#000000">第 1 页</text>
+</svg>
