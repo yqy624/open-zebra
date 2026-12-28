@@ -1,0 +1,6 @@
+{
+  "name": "open-zebra",
+  "version": "1.0.0",
+  "description": "Construction engineering WBS Gantt, Dual-Code Time-Scaled Network Diagram (双代号时标网络图), Labor Curve, AutoCAD DXF, Excel/MS Project interoperability, and MCP server.",
+  "mcpServers": "./mcp.json"
+}

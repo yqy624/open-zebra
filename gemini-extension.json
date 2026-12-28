@@ -1,0 +1,11 @@
+{
+  "name": "open-zebra",
+  "version": "1.0.0",
+  "description": "OpenZebra construction schedule engine: Excel/MS Project to WBS Gantt + Dual-Code Time-Scaled Network Diagram + Labor Curve + AutoCAD DXF",
+  "mcpServers": {
+    "open-zebra": {
+      "command": "open-zebra",
+      "args": ["mcp"]
+    }
+  }
+}

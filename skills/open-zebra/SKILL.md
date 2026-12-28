@@ -1,0 +1,34 @@
+---
+name: open-zebra
+description: 开源斑马级施工进度计划与网络图引擎（OpenZebra）。当用户或施工方案编制任务需要排施工工期、把 Excel/MS Project 转为横道图或双代号时标网络图（带波形线自由时差、虚工作、双红线关键线路）、绘制同轴劳动力动态分布曲线、导出原生 AutoCAD .dxf 施工附图、或输出施工方案第3章《表3.1-1 施工计划工期表》与 resource_bus.json 时调用。
+---
+
+# OpenZebra · 工程进度计划与双代号时标网络图技能
+
+## 核心能力（零第三方依赖确定性引擎）
+
+1. **一表三图同轴输出**：同一时间标尺同步生成 **国标分部分项横道图 + 双代号时标网络图（`①→②` 拓扑节点、水平波形线自由时差 `FF`、虚箭线虚工作、双红线关键线路） + 下部同轴《劳动力动态分布曲线图》**。
+2. **Excel 裸表直吞与自动链逻辑**：支持任意工程 `.xlsx` / `.csv` 或 MS Project `.xml` 导入；即使原表未填前置关系，也能按日期区间或施工工艺物理顺序自动补齐 `FS` 与 `SS+Lag`（平行流水）/ `FS+7`（养护间歇）逻辑链。
+3. **全格式工程交付导出**：一次调用同时生成 `300DPI 高清 PNG`（直插 Word 施工方案）、无损 `SVG`、**原生分图层 AutoCAD `.dxf` 矢量图纸**、双向互通 `MS Project .xml`、多工作表 `Excel .xlsx`、以及锁死 7 列公共表头的施工方案第 3 章 **`表3.1-1 施工计划工期表`** 与 `resource_bus.json`（明确区分单班最高同时作业人数与白夜两班在册总人数）。
+
+## 调用方式
+
+### 方式 1：MCP 工具调用（若已挂载 `open-zebra` MCP）
+- `zebra_generate_from_template`：按工艺母板（`tunnel` 抽蓄/隧洞钻爆、`pit` 深基坑、`building` 房建高支模、`steel` 钢结构厂房、`road` 市政道路管网）+ 主控规模自动排期出全套图；
+- `zebra_import_and_convert`：把用户的 `.xlsx` / `.csv` / `.xml` 一键转为双图 + `.dxf` + 方案第 3 章表格；
+- `zebra_build_custom_schedule`：按图纸提取的真实分部分项工序列表（支持 `level` 多级 WBS、`numeric_qty` + `productivity` 工效算工期、`1SS+5` 搭接速记）确定性排期出全套图。
+
+### 方式 2：CLI 命令行直调
+```bash
+# 1. 按工艺母板排期并输出全套交付物（SVG + 300DPI PNG + AutoCAD .dxf + .xlsx + Project .xml + 表3.1-1.md）
+open-zebra template --type tunnel --name "XX隧洞施工总进度计划" --length 850 --start 2027-03-01 --out-dir ./schedule_out
+
+# 2. 把任意 Excel 工期表或 Project XML 自动补链并转为双图与 CAD .dxf
+open-zebra import ./工期表.xlsx --out-dir ./schedule_out
+
+# 3. 从自定义 JSON 生成全套图纸
+open-zebra export ./project.json --out-dir ./schedule_out --view combo
+
+# 4. 导出可拷入 U 盘免安装双击使用的单文件离线工作台 HTML
+open-zebra bundle-html -o ./OpenZebra-进度计划工作台.html
+```

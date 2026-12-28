@@ -1,0 +1,495 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2065" height="1426" viewBox="0 0 2065 1426" style="background:#ffffff;font-family:'Noto Sans CJK SC','Microsoft YaHei','PingFang SC',sans-serif;">
+<defs>
+  <marker id="arrCrit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">    <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#d92d20"/></marker>
+  <marker id="arrNorm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">    <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#155eef"/></marker>
+  <marker id="arrDummy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">    <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#475467"/></marker>
+  <pattern id="stopHatch" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">    <line x1="0" y1="0" x2="0" y2="8" stroke="#cbd5e1" stroke-width="2.5"/></pattern>
+</defs>
+<rect x="8" y="8" width="2049" height="1410" fill="#ffffff" stroke="#0f172a" stroke-width="2.2"/>
+<rect x="24" y="24" width="2017" height="1378" fill="none" stroke="#1e293b" stroke-width="1.1"/>
+<rect x="24" y="24" width="2017" height="66" fill="#f8fafc" stroke="#334155" stroke-width="1"/>
+<text x="42" y="53" font-size="20" font-weight="800" fill="#0f172a">某抽水蓄能电站交通洞（主洞600m）施工总进度计划</text>
+<text x="42" y="75" font-size="12.5" font-weight="600" fill="#475467">施工进度分部分项横道图 · 双代号时标网络图 · 劳动力动态曲线图（三图同轴联动）  ｜  计划工期：2027-03-01 至 2027-11-20（共 265 日历天 / 265 作业天）</text>
+<line x1="1521.0" y1="46.0" x2="1555.0" y2="46.0" stroke="#d92d20" stroke-width="4" marker-end="url(#arrCrit)"/>
+<text x="1561.0" y="50.0" font-size="11.5" font-weight="700" fill="#b42318">关键线路/关键工序</text>
+<line x1="1673.0" y1="46.0" x2="1707.0" y2="46.0" stroke="#155eef" stroke-width="2.6" marker-end="url(#arrNorm)"/>
+<text x="1713.0" y="50.0" font-size="11.5" fill="#1e293b">非关键工作</text>
+<path d="M 1786.0 46.0 Q 1787.9 43.0 1789.8 46.0 Q 1791.7 49.0 1793.6 46.0 Q 1795.5 43.0 1797.4 46.0 Q 1799.3 49.0 1801.2 46.0 Q 1803.1 43.0 1805.0 46.0 Q 1806.9 49.0 1808.8 46.0 Q 1810.7 43.0 1812.6 46.0 Q 1814.5 49.0 1816.4 46.0 Q 1818.3 43.0 1820.2 46.0 Q 1822.1 49.0 1824.0 46.0" fill="none" stroke="#0d9488" stroke-width="1.8"/>
+<text x="1829.0" y="50.0" font-size="11.5" fill="#0f766e">自由时差波形线(FF)</text>
+<line x1="1943.0" y1="46.0" x2="1975.0" y2="46.0" stroke="#475467" stroke-width="1.6" stroke-dasharray="5,3" marker-end="url(#arrDummy)"/>
+<text x="1981.0" y="50.0" font-size="11.5" fill="#334155">虚工作</text>
+<rect x="24" y="90" width="2017" height="50" fill="#f1f5f9" stroke="#334155" stroke-width="1"/>
+<line x1="544.0" y1="90.0" x2="544.0" y2="1328.0" stroke="#1e293b" stroke-width="1.2"/>
+<line x1="544.0" y1="115.0" x2="2041.0" y2="115.0" stroke="#94a3b8" stroke-width="0.9"/>
+<line x1="544.0" y1="90.0" x2="544.0" y2="1328.0" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="620.0" y="107.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">2027年03月</text>
+<line x1="696.1" y1="90.0" x2="696.1" y2="1328.0" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="769.7" y="107.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">2027年04月</text>
+<line x1="843.2" y1="90.0" x2="843.2" y2="1328.0" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="919.3" y="107.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">2027年05月</text>
+<line x1="995.3" y1="90.0" x2="995.3" y2="1328.0" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="1068.9" y="107.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">2027年06月</text>
+<line x1="1142.5" y1="90.0" x2="1142.5" y2="1328.0" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="1218.5" y="107.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">2027年07月</text>
+<line x1="1294.6" y1="90.0" x2="1294.6" y2="1328.0" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="1370.6" y="107.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">2027年08月</text>
+<line x1="1446.6" y1="90.0" x2="1446.6" y2="1328.0" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="1520.2" y="107.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">2027年09月</text>
+<line x1="1593.8" y1="90.0" x2="1593.8" y2="1328.0" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="1669.8" y="107.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">2027年10月</text>
+<line x1="1745.9" y1="90.0" x2="1745.9" y2="1328.0" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="1794.9" y="107.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">2027年11月</text>
+<line x1="544.0" y1="115.0" x2="544.0" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="546.0" y="132.0" font-size="10" fill="#475467">D0(3/1)</text>
+<line x1="617.6" y1="115.0" x2="617.6" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="619.6" y="132.0" font-size="10" fill="#475467">D15(3/16)</text>
+<line x1="691.2" y1="115.0" x2="691.2" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="693.2" y="132.0" font-size="10" fill="#475467">D30(3/31)</text>
+<line x1="764.8" y1="115.0" x2="764.8" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="766.8" y="132.0" font-size="10" fill="#475467">D45(4/15)</text>
+<line x1="838.3" y1="115.0" x2="838.3" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="840.3" y="132.0" font-size="10" fill="#475467">D60(4/30)</text>
+<line x1="911.9" y1="115.0" x2="911.9" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="913.9" y="132.0" font-size="10" fill="#475467">D75(5/15)</text>
+<line x1="985.5" y1="115.0" x2="985.5" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="987.5" y="132.0" font-size="10" fill="#475467">D90(5/30)</text>
+<line x1="1059.1" y1="115.0" x2="1059.1" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="1061.1" y="132.0" font-size="10" fill="#475467">D105(6/14)</text>
+<line x1="1132.7" y1="115.0" x2="1132.7" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="1134.7" y="132.0" font-size="10" fill="#475467">D120(6/29)</text>
+<line x1="1206.3" y1="115.0" x2="1206.3" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="1208.3" y="132.0" font-size="10" fill="#475467">D135(7/14)</text>
+<line x1="1279.8" y1="115.0" x2="1279.8" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="1281.8" y="132.0" font-size="10" fill="#475467">D150(7/29)</text>
+<line x1="1353.4" y1="115.0" x2="1353.4" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="1355.4" y="132.0" font-size="10" fill="#475467">D165(8/13)</text>
+<line x1="1427.0" y1="115.0" x2="1427.0" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="1429.0" y="132.0" font-size="10" fill="#475467">D180(8/28)</text>
+<line x1="1500.6" y1="115.0" x2="1500.6" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="1502.6" y="132.0" font-size="10" fill="#475467">D195(9/12)</text>
+<line x1="1574.2" y1="115.0" x2="1574.2" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="1576.2" y="132.0" font-size="10" fill="#475467">D210(9/27)</text>
+<line x1="1647.8" y1="115.0" x2="1647.8" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="1649.8" y="132.0" font-size="10" fill="#475467">D225(10/12)</text>
+<line x1="1721.4" y1="115.0" x2="1721.4" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="1723.4" y="132.0" font-size="10" fill="#475467">D240(10/27)</text>
+<line x1="1794.9" y1="115.0" x2="1794.9" y2="1328.0" stroke="#e2e8f0" stroke-width="0.75"/>
+<text x="1796.9" y="132.0" font-size="10" fill="#475467">D255(11/11)</text>
+<text x="45.0" y="121.0" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">序号</text>
+<line x1="66.0" y1="90.0" x2="66.0" y2="692.0" stroke="#cbd5e1" stroke-width="0.8"/>
+<text x="182.0" y="121.0" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">WBS 分部分项 / 工序名称</text>
+<line x1="298.0" y1="90.0" x2="298.0" y2="692.0" stroke="#cbd5e1" stroke-width="0.8"/>
+<text x="334.0" y="121.0" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">工程量</text>
+<line x1="370.0" y1="90.0" x2="370.0" y2="692.0" stroke="#cbd5e1" stroke-width="0.8"/>
+<text x="394.0" y="121.0" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">工期</text>
+<line x1="418.0" y1="90.0" x2="418.0" y2="692.0" stroke="#cbd5e1" stroke-width="0.8"/>
+<text x="454.0" y="121.0" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">前置关系</text>
+<line x1="490.0" y1="90.0" x2="490.0" y2="692.0" stroke="#cbd5e1" stroke-width="0.8"/>
+<text x="517.0" y="121.0" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">总时差</text>
+<rect x="24.0" y="140.0" width="2017.0" height="30.0" fill="#f8fafc" fill-opacity="0.75"/>
+<line x1="24.0" y1="170.0" x2="2041.0" y2="170.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="159.0" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">1</text>
+  <text x="72.0" y="159.0" font-size="11.5" font-weight="800" fill="#0f172a">▼ 一、施工准备与洞口工程</text>
+  <text x="334.0" y="159.0" text-anchor="middle" font-size="10.5" fill="#475467"></text>
+  <text x="394.0" y="159.0" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">28d</text>
+  <text x="454.0" y="159.0" text-anchor="middle" font-size="10.5" fill="#334155"></text>
+  <text x="517.0" y="159.0" text-anchor="middle" font-size="10.5" fill="#64748b">-</text>
+  <rect x="544.0" y="150.0" width="137.4" height="6" rx="2" fill="#1e293b"/>
+  <polygon points="544.0,150.0 550.0,156.0 544.0,161.0" fill="#1e293b"/>
+  <polygon points="681.4,150.0 675.4,156.0 681.4,161.0" fill="#1e293b"/>
+</g>
+<rect x="24.0" y="170.0" width="2017.0" height="30.0" fill="#fff5f5" fill-opacity="0.75"/>
+<line x1="24.0" y1="200.0" x2="2041.0" y2="200.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="189.0" text-anchor="middle" font-size="11" font-weight="700" fill="#b42318">2</text>
+  <text x="84.0" y="189.0" font-size="11.5" font-weight="700" fill="#b42318">施工测量控制网复测与临建风水电布置</text>
+  <text x="334.0" y="189.0" text-anchor="middle" font-size="10.5" fill="#475467">1项</text>
+  <text x="394.0" y="189.0" text-anchor="middle" font-size="11" font-weight="700" fill="#b42318">10d</text>
+  <text x="454.0" y="189.0" text-anchor="middle" font-size="10.5" fill="#334155"></text>
+  <text x="517.0" y="189.0" text-anchor="middle" font-size="10.5" fill="#64748b">0d</text>
+  <rect x="544.0" y="178.0" width="49.1" height="14" rx="3" fill="#d92d20"/>
+  <text x="599.1" y="189.0" font-size="10" fill="#334155">施工测量控制网复测与临建风水 (10d)</text>
+</g>
+<rect x="24.0" y="200.0" width="2017.0" height="30.0" fill="#fff5f5" fill-opacity="0.75"/>
+<line x1="24.0" y1="230.0" x2="2041.0" y2="230.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="219.0" text-anchor="middle" font-size="11" font-weight="700" fill="#b42318">3</text>
+  <text x="84.0" y="219.0" font-size="11.5" font-weight="700" fill="#b42318">洞口边仰坡截水沟与分层刷坡喷锚支护</text>
+  <text x="334.0" y="219.0" text-anchor="middle" font-size="10.5" fill="#475467">2850m²</text>
+  <text x="394.0" y="219.0" text-anchor="middle" font-size="11" font-weight="700" fill="#b42318">12d</text>
+  <text x="454.0" y="219.0" text-anchor="middle" font-size="10.5" fill="#334155">2FS-3</text>
+  <text x="517.0" y="219.0" text-anchor="middle" font-size="10.5" fill="#64748b">0d</text>
+  <rect x="578.3" y="208.0" width="58.9" height="14" rx="3" fill="#d92d20"/>
+  <text x="643.2" y="219.0" font-size="10" fill="#334155">洞口边仰坡截水沟与分层刷坡喷 (12d)</text>
+</g>
+<rect x="24.0" y="230.0" width="2017.0" height="30.0" fill="#fff5f5" fill-opacity="0.75"/>
+<line x1="24.0" y1="260.0" x2="2041.0" y2="260.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="249.0" text-anchor="middle" font-size="11" font-weight="700" fill="#b42318">4</text>
+  <text x="84.0" y="249.0" font-size="11.5" font-weight="700" fill="#b42318">洞口超前大管棚施作与套拱混凝土浇筑</text>
+  <text x="334.0" y="249.0" text-anchor="middle" font-size="10.5" fill="#475467">42根×30m</text>
+  <text x="394.0" y="249.0" text-anchor="middle" font-size="11" font-weight="700" fill="#b42318">9d</text>
+  <text x="454.0" y="249.0" text-anchor="middle" font-size="10.5" fill="#334155">3</text>
+  <text x="517.0" y="249.0" text-anchor="middle" font-size="10.5" fill="#64748b">0d</text>
+  <rect x="637.2" y="238.0" width="44.2" height="14" rx="3" fill="#d92d20"/>
+  <text x="687.4" y="249.0" font-size="10" fill="#334155">洞口超前大管棚施作与套拱混凝 (9d)</text>
+</g>
+<rect x="24.0" y="260.0" width="2017.0" height="30.0" fill="#fff5f5" fill-opacity="0.75"/>
+<line x1="24.0" y1="290.0" x2="2041.0" y2="290.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="279.0" text-anchor="middle" font-size="11" font-weight="700" fill="#b42318">5</text>
+  <text x="84.0" y="279.0" font-size="11.5" font-weight="700" fill="#b42318">◆ 进洞条件联合验收（里程碑）</text>
+  <text x="334.0" y="279.0" text-anchor="middle" font-size="10.5" fill="#475467"></text>
+  <text x="394.0" y="279.0" text-anchor="middle" font-size="11" font-weight="700" fill="#b42318">里程碑</text>
+  <text x="454.0" y="279.0" text-anchor="middle" font-size="10.5" fill="#334155">4</text>
+  <text x="517.0" y="279.0" text-anchor="middle" font-size="10.5" fill="#64748b">0d</text>
+  <polygon points="681.4,268.0 688.4,275.0 681.4,282.0 674.4,275.0" fill="#d92d20" stroke="#7f1d1d" stroke-width="1.2"/>
+  <text x="692.4" y="279.0" font-size="10.5" font-weight="700" fill="#b42318">进洞条件联合验收（里程碑） (03-29)</text>
+</g>
+<rect x="24.0" y="290.0" width="2017.0" height="30.0" fill="#f8fafc" fill-opacity="0.75"/>
+<line x1="24.0" y1="320.0" x2="2041.0" y2="320.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="309.0" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">6</text>
+  <text x="72.0" y="309.0" font-size="11.5" font-weight="800" fill="#0f172a">▼ 二、主洞钻爆掘进与初期支护（白夜两班</text>
+  <text x="334.0" y="309.0" text-anchor="middle" font-size="10.5" fill="#475467"></text>
+  <text x="394.0" y="309.0" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">237d</text>
+  <text x="454.0" y="309.0" text-anchor="middle" font-size="10.5" fill="#334155"></text>
+  <text x="517.0" y="309.0" text-anchor="middle" font-size="10.5" fill="#64748b">-</text>
+  <rect x="681.4" y="300.0" width="1162.6" height="6" rx="2" fill="#1e293b"/>
+  <polygon points="681.4,300.0 687.4,306.0 681.4,311.0" fill="#1e293b"/>
+  <polygon points="1844.0,300.0 1838.0,306.0 1844.0,311.0" fill="#1e293b"/>
+</g>
+<rect x="24.0" y="320.0" width="2017.0" height="30.0" fill="#fff5f5" fill-opacity="0.75"/>
+<line x1="24.0" y1="350.0" x2="2041.0" y2="350.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="339.0" text-anchor="middle" font-size="11" font-weight="700" fill="#b42318">7</text>
+  <text x="84.0" y="339.0" font-size="11.5" font-weight="700" fill="#b42318">主洞上台阶光面爆破掘进出渣</text>
+  <text x="334.0" y="339.0" text-anchor="middle" font-size="10.5" fill="#475467">600m</text>
+  <text x="394.0" y="339.0" text-anchor="middle" font-size="11" font-weight="700" fill="#b42318">231d</text>
+  <text x="454.0" y="339.0" text-anchor="middle" font-size="10.5" fill="#334155">5</text>
+  <text x="517.0" y="339.0" text-anchor="middle" font-size="10.5" fill="#64748b">0d</text>
+  <rect x="681.4" y="328.0" width="1133.2" height="14" rx="3" fill="#d92d20"/>
+  <text x="1820.6" y="339.0" font-size="10" fill="#334155">主洞上台阶光面爆破掘进出渣 (231d)</text>
+</g>
+<rect x="24.0" y="350.0" width="2017.0" height="30.0" fill="#fff5f5" fill-opacity="0.75"/>
+<line x1="24.0" y1="380.0" x2="2041.0" y2="380.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="369.0" text-anchor="middle" font-size="11" font-weight="700" fill="#b42318">8</text>
+  <text x="84.0" y="369.0" font-size="11.5" font-weight="700" fill="#b42318">初期支护（系统锚杆+钢筋网+湿喷混凝土平</text>
+  <text x="334.0" y="369.0" text-anchor="middle" font-size="10.5" fill="#475467">600m</text>
+  <text x="394.0" y="369.0" text-anchor="middle" font-size="11" font-weight="700" fill="#b42318">231d</text>
+  <text x="454.0" y="369.0" text-anchor="middle" font-size="10.5" fill="#334155">7SS+6</text>
+  <text x="517.0" y="369.0" text-anchor="middle" font-size="10.5" fill="#64748b">0d</text>
+  <rect x="710.8" y="358.0" width="1133.2" height="14" rx="3" fill="#d92d20"/>
+  <text x="1850.0" y="369.0" font-size="10" fill="#334155">初期支护（系统锚杆+钢筋网+ (231d)</text>
+</g>
+<rect x="24.0" y="380.0" width="2017.0" height="30.0" fill="#ffffff" fill-opacity="0.75"/>
+<line x1="24.0" y1="410.0" x2="2041.0" y2="410.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="399.0" text-anchor="middle" font-size="11" font-weight="500" fill="#0f172a">9</text>
+  <text x="84.0" y="399.0" font-size="11.5" font-weight="500" fill="#0f172a">Ⅳ/Ⅴ类围岩段钢拱架安装与随机预应力锚索</text>
+  <text x="334.0" y="399.0" text-anchor="middle" font-size="10.5" fill="#475467">210m</text>
+  <text x="394.0" y="399.0" text-anchor="middle" font-size="11" font-weight="500" fill="#0f172a">115d</text>
+  <text x="454.0" y="399.0" text-anchor="middle" font-size="10.5" fill="#334155">7SS+10</text>
+  <text x="517.0" y="399.0" text-anchor="middle" font-size="10.5" fill="#64748b">112d</text>
+  <rect x="730.4" y="388.0" width="564.2" height="14" rx="3" fill="#2563eb"/>
+  <path d="M 1294.6 395.0 Q 1296.3 392.5 1298.1 395.0 Q 1299.8 397.5 1301.6 395.0 Q 1303.4 392.5 1305.1 395.0 Q 1306.9 397.5 1308.7 395.0 Q 1310.4 392.5 1312.2 395.0 Q 1313.9 397.5 1315.7 395.0 Q 1317.5 392.5 1319.2 395.0 Q 1321.0 397.5 1322.7 395.0 Q 1324.5 392.5 1326.3 395.0 Q 1328.0 397.5 1329.8 395.0 Q 1331.5 392.5 1333.3 395.0 Q 1335.1 397.5 1336.8 395.0 Q 1338.6 392.5 1340.4 395.0 Q 1342.1 397.5 1343.9 395.0 Q 1345.6 392.5 1347.4 395.0 Q 1349.2 397.5 1350.9 395.0 Q 1352.7 392.5 1354.4 395.0 Q 1356.2 397.5 1358.0 395.0 Q 1359.7 392.5 1361.5 395.0 Q 1363.2 397.5 1365.0 395.0 Q 1366.8 392.5 1368.5 395.0 Q 1370.3 397.5 1372.1 395.0 Q 1373.8 392.5 1375.6 395.0 Q 1377.3 397.5 1379.1 395.0 Q 1380.9 392.5 1382.6 395.0 Q 1384.4 397.5 1386.1 395.0 Q 1387.9 392.5 1389.7 395.0 Q 1391.4 397.5 1393.2 395.0 Q 1394.9 392.5 1396.7 395.0 Q 1398.5 397.5 1400.2 395.0 Q 1402.0 392.5 1403.7 395.0 Q 1405.5 397.5 1407.3 395.0 Q 1409.0 392.5 1410.8 395.0 Q 1412.6 397.5 1414.3 395.0 Q 1416.1 392.5 1417.8 395.0 Q 1419.6 397.5 1421.4 395.0 Q 1423.1 392.5 1424.9 395.0 Q 1426.6 397.5 1428.4 395.0 Q 1430.2 392.5 1431.9 395.0 Q 1433.7 397.5 1435.4 395.0 Q 1437.2 392.5 1439.0 395.0 Q 1440.7 397.5 1442.5 395.0 Q 1444.3 392.5 1446.0 395.0 Q 1447.8 397.5 1449.5 395.0 Q 1451.3 392.5 1453.1 395.0 Q 1454.8 397.5 1456.6 395.0 Q 1458.3 392.5 1460.1 395.0 Q 1461.9 397.5 1463.6 395.0 Q 1465.4 392.5 1467.1 395.0 Q 1468.9 397.5 1470.7 395.0 Q 1472.4 392.5 1474.2 395.0 Q 1475.9 397.5 1477.7 395.0 Q 1479.5 392.5 1481.2 395.0 Q 1483.0 397.5 1484.8 395.0 Q 1486.5 392.5 1488.3 395.0 Q 1490.0 397.5 1491.8 395.0 Q 1493.6 392.5 1495.3 395.0 Q 1497.1 397.5 1498.8 395.0 Q 1500.6 392.5 1502.4 395.0 Q 1504.1 397.5 1505.9 395.0 Q 1507.6 392.5 1509.4 395.0 Q 1511.2 397.5 1512.9 395.0 Q 1514.7 392.5 1516.5 395.0 Q 1518.2 397.5 1520.0 395.0 Q 1521.7 392.5 1523.5 395.0 Q 1525.3 397.5 1527.0 395.0 Q 1528.8 392.5 1530.5 395.0 Q 1532.3 397.5 1534.1 395.0 Q 1535.8 392.5 1537.6 395.0 Q 1539.3 397.5 1541.1 395.0 Q 1542.9 392.5 1544.6 395.0 Q 1546.4 397.5 1548.2 395.0 Q 1549.9 392.5 1551.7 395.0 Q 1553.4 397.5 1555.2 395.0 Q 1557.0 392.5 1558.7 395.0 Q 1560.5 397.5 1562.2 395.0 Q 1564.0 392.5 1565.8 395.0 Q 1567.5 397.5 1569.3 395.0 Q 1571.0 392.5 1572.8 395.0 Q 1574.6 397.5 1576.3 395.0 Q 1578.1 392.5 1579.8 395.0 Q 1581.6 397.5 1583.4 395.0 Q 1585.1 392.5 1586.9 395.0 Q 1588.7 397.5 1590.4 395.0 Q 1592.2 392.5 1593.9 395.0 Q 1595.7 397.5 1597.5 395.0 Q 1599.2 392.5 1601.0 395.0 Q 1602.7 397.5 1604.5 395.0 Q 1606.3 392.5 1608.0 395.0 Q 1609.8 397.5 1611.5 395.0 Q 1613.3 392.5 1615.1 395.0 Q 1616.8 397.5 1618.6 395.0 Q 1620.4 392.5 1622.1 395.0 Q 1623.9 397.5 1625.6 395.0 Q 1627.4 392.5 1629.2 395.0 Q 1630.9 397.5 1632.7 395.0 Q 1634.4 392.5 1636.2 395.0 Q 1638.0 397.5 1639.7 395.0 Q 1641.5 392.5 1643.2 395.0 Q 1645.0 397.5 1646.8 395.0 Q 1648.5 392.5 1650.3 395.0 Q 1652.1 397.5 1653.8 395.0 Q 1655.6 392.5 1657.3 395.0 Q 1659.1 397.5 1660.9 395.0 Q 1662.6 392.5 1664.4 395.0 Q 1666.1 397.5 1667.9 395.0 Q 1669.7 392.5 1671.4 395.0 Q 1673.2 397.5 1674.9 395.0 Q 1676.7 392.5 1678.5 395.0 Q 1680.2 397.5 1682.0 395.0 Q 1683.7 392.5 1685.5 395.0 Q 1687.3 397.5 1689.0 395.0 Q 1690.8 392.5 1692.6 395.0 Q 1694.3 397.5 1696.1 395.0 Q 1697.8 392.5 1699.6 395.0 Q 1701.4 397.5 1703.1 395.0 Q 1704.9 392.5 1706.6 395.0 Q 1708.4 397.5 1710.2 395.0 Q 1711.9 392.5 1713.7 395.0 Q 1715.4 397.5 1717.2 395.0 Q 1719.0 392.5 1720.7 395.0 Q 1722.5 397.5 1724.3 395.0 Q 1726.0 392.5 1727.8 395.0 Q 1729.5 397.5 1731.3 395.0 Q 1733.1 392.5 1734.8 395.0 Q 1736.6 397.5 1738.3 395.0 Q 1740.1 392.5 1741.9 395.0 Q 1743.6 397.5 1745.4 395.0 Q 1747.1 392.5 1748.9 395.0 Q 1750.7 397.5 1752.4 395.0 Q 1754.2 392.5 1755.9 395.0 Q 1757.7 397.5 1759.5 395.0 Q 1761.2 392.5 1763.0 395.0 Q 1764.8 397.5 1766.5 395.0 Q 1768.3 392.5 1770.0 395.0 Q 1771.8 397.5 1773.6 395.0 Q 1775.3 392.5 1777.1 395.0 Q 1778.8 397.5 1780.6 395.0 Q 1782.4 392.5 1784.1 395.0 Q 1785.9 397.5 1787.6 395.0 Q 1789.4 392.5 1791.2 395.0 Q 1792.9 397.5 1794.7 395.0 Q 1796.5 392.5 1798.2 395.0 Q 1800.0 397.5 1801.7 395.0 Q 1803.5 392.5 1805.3 395.0 Q 1807.0 397.5 1808.8 395.0 Q 1810.5 392.5 1812.3 395.0 Q 1814.1 397.5 1815.8 395.0 Q 1817.6 392.5 1819.3 395.0 Q 1821.1 397.5 1822.9 395.0 Q 1824.6 392.5 1826.4 395.0 Q 1828.2 397.5 1829.9 395.0 Q 1831.7 392.5 1833.4 395.0 Q 1835.2 397.5 1837.0 395.0 Q 1838.7 392.5 1840.5 395.0 Q 1842.2 397.5 1844.0 395.0" fill="none" stroke="#0d9488" stroke-width="1.5"/>
+  <text x="1850.0" y="399.0" font-size="10" fill="#334155">Ⅳ/Ⅴ类围岩段钢拱架安装与随 (115d)</text>
+</g>
+<rect x="24.0" y="410.0" width="2017.0" height="30.0" fill="#fff5f5" fill-opacity="0.75"/>
+<line x1="24.0" y1="440.0" x2="2041.0" y2="440.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="429.0" text-anchor="middle" font-size="11" font-weight="700" fill="#b42318">10</text>
+  <text x="84.0" y="429.0" font-size="11.5" font-weight="700" fill="#b42318">◆ 主洞全线贯通里程碑</text>
+  <text x="334.0" y="429.0" text-anchor="middle" font-size="10.5" fill="#475467"></text>
+  <text x="394.0" y="429.0" text-anchor="middle" font-size="11" font-weight="700" fill="#b42318">里程碑</text>
+  <text x="454.0" y="429.0" text-anchor="middle" font-size="10.5" fill="#334155">7, 8, 9</text>
+  <text x="517.0" y="429.0" text-anchor="middle" font-size="10.5" fill="#64748b">0d</text>
+  <polygon points="1844.0,418.0 1851.0,425.0 1844.0,432.0 1837.0,425.0" fill="#d92d20" stroke="#7f1d1d" stroke-width="1.2"/>
+  <text x="1855.0" y="429.0" font-size="10.5" font-weight="700" fill="#b42318">主洞全线贯通里程碑 (11-21)</text>
+</g>
+<rect x="24.0" y="440.0" width="2017.0" height="30.0" fill="#f8fafc" fill-opacity="0.75"/>
+<line x1="24.0" y1="470.0" x2="2041.0" y2="470.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="459.0" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">11</text>
+  <text x="72.0" y="459.0" font-size="11.5" font-weight="800" fill="#0f172a">▼ 三、仰拱填充、防排水与二衬台车模筑混</text>
+  <text x="334.0" y="459.0" text-anchor="middle" font-size="10.5" fill="#475467"></text>
+  <text x="394.0" y="459.0" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">83d</text>
+  <text x="454.0" y="459.0" text-anchor="middle" font-size="10.5" fill="#334155"></text>
+  <text x="517.0" y="459.0" text-anchor="middle" font-size="10.5" fill="#64748b">-</text>
+  <rect x="1059.1" y="450.0" width="407.2" height="6" rx="2" fill="#1e293b"/>
+  <polygon points="1059.1,450.0 1065.1,456.0 1059.1,461.0" fill="#1e293b"/>
+  <polygon points="1466.3,450.0 1460.3,456.0 1466.3,461.0" fill="#1e293b"/>
+</g>
+<rect x="24.0" y="470.0" width="2017.0" height="30.0" fill="#fcfcfd" fill-opacity="0.75"/>
+<line x1="24.0" y1="500.0" x2="2041.0" y2="500.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="489.0" text-anchor="middle" font-size="11" font-weight="500" fill="#0f172a">12</text>
+  <text x="84.0" y="489.0" font-size="11.5" font-weight="500" fill="#0f172a">仰拱开挖浇筑与仰拱回填层流水推进</text>
+  <text x="334.0" y="489.0" text-anchor="middle" font-size="10.5" fill="#475467">600m</text>
+  <text x="394.0" y="489.0" text-anchor="middle" font-size="11" font-weight="500" fill="#0f172a">67d</text>
+  <text x="454.0" y="489.0" text-anchor="middle" font-size="10.5" fill="#334155">7SS+77</text>
+  <text x="517.0" y="489.0" text-anchor="middle" font-size="10.5" fill="#64748b">48d</text>
+  <rect x="1059.1" y="478.0" width="328.7" height="14" rx="3" fill="#2563eb"/>
+  <text x="1393.8" y="489.0" font-size="10" fill="#334155">仰拱开挖浇筑与仰拱回填层流水 (67d)</text>
+</g>
+<rect x="24.0" y="500.0" width="2017.0" height="30.0" fill="#ffffff" fill-opacity="0.75"/>
+<line x1="24.0" y1="530.0" x2="2041.0" y2="530.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="519.0" text-anchor="middle" font-size="11" font-weight="500" fill="#0f172a">13</text>
+  <text x="84.0" y="519.0" font-size="11.5" font-weight="500" fill="#0f172a">环纵向盲管与EVA防水板铺设焊接</text>
+  <text x="334.0" y="519.0" text-anchor="middle" font-size="10.5" fill="#475467">10800m²</text>
+  <text x="394.0" y="519.0" text-anchor="middle" font-size="11" font-weight="500" fill="#0f172a">67d</text>
+  <text x="454.0" y="519.0" text-anchor="middle" font-size="10.5" fill="#334155">12SS+6</text>
+  <text x="517.0" y="519.0" text-anchor="middle" font-size="10.5" fill="#64748b">48d</text>
+  <rect x="1088.5" y="508.0" width="328.7" height="14" rx="3" fill="#2563eb"/>
+  <text x="1423.2" y="519.0" font-size="10" fill="#334155">环纵向盲管与EVA防水板铺设 (67d)</text>
+</g>
+<rect x="24.0" y="530.0" width="2017.0" height="30.0" fill="#fcfcfd" fill-opacity="0.75"/>
+<line x1="24.0" y1="560.0" x2="2041.0" y2="560.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="549.0" text-anchor="middle" font-size="11" font-weight="500" fill="#0f172a">14</text>
+  <text x="84.0" y="549.0" font-size="11.5" font-weight="500" fill="#0f172a">液压钢模台车二次衬砌混凝土浇筑与养护</text>
+  <text x="334.0" y="549.0" text-anchor="middle" font-size="10.5" fill="#475467">600m</text>
+  <text x="394.0" y="549.0" text-anchor="middle" font-size="11" font-weight="500" fill="#0f172a">72d</text>
+  <text x="454.0" y="549.0" text-anchor="middle" font-size="10.5" fill="#334155">13SS+5</text>
+  <text x="517.0" y="549.0" text-anchor="middle" font-size="10.5" fill="#64748b">48d</text>
+  <rect x="1113.1" y="538.0" width="353.2" height="14" rx="3" fill="#2563eb"/>
+  <text x="1472.3" y="549.0" font-size="10" fill="#334155">液压钢模台车二次衬砌混凝土浇 (72d)</text>
+</g>
+<rect x="24.0" y="560.0" width="2017.0" height="30.0" fill="#f8fafc" fill-opacity="0.75"/>
+<line x1="24.0" y1="590.0" x2="2041.0" y2="590.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="579.0" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">15</text>
+  <text x="72.0" y="579.0" font-size="11.5" font-weight="800" fill="#0f172a">▼ 四、回填固结灌浆、监测消缺与分部验收</text>
+  <text x="334.0" y="579.0" text-anchor="middle" font-size="10.5" fill="#475467"></text>
+  <text x="394.0" y="579.0" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">22d</text>
+  <text x="454.0" y="579.0" text-anchor="middle" font-size="10.5" fill="#334155"></text>
+  <text x="517.0" y="579.0" text-anchor="middle" font-size="10.5" fill="#64748b">-</text>
+  <rect x="1500.6" y="570.0" width="107.9" height="6" rx="2" fill="#1e293b"/>
+  <polygon points="1500.6,570.0 1506.6,576.0 1500.6,581.0" fill="#1e293b"/>
+  <polygon points="1608.5,570.0 1602.5,576.0 1608.5,581.0" fill="#1e293b"/>
+</g>
+<rect x="24.0" y="590.0" width="2017.0" height="30.0" fill="#fcfcfd" fill-opacity="0.75"/>
+<line x1="24.0" y1="620.0" x2="2041.0" y2="620.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="609.0" text-anchor="middle" font-size="11" font-weight="500" fill="#0f172a">16</text>
+  <text x="84.0" y="609.0" font-size="11.5" font-weight="500" fill="#0f172a">拱顶回填灌浆与无损雷达检测</text>
+  <text x="334.0" y="609.0" text-anchor="middle" font-size="10.5" fill="#475467">600m</text>
+  <text x="394.0" y="609.0" text-anchor="middle" font-size="11" font-weight="500" fill="#0f172a">12d</text>
+  <text x="454.0" y="609.0" text-anchor="middle" font-size="10.5" fill="#334155">14FS+7</text>
+  <text x="517.0" y="609.0" text-anchor="middle" font-size="10.5" fill="#64748b">48d</text>
+  <rect x="1500.6" y="598.0" width="58.9" height="14" rx="3" fill="#2563eb"/>
+  <text x="1565.5" y="609.0" font-size="10" fill="#334155">拱顶回填灌浆与无损雷达检测 (12d)</text>
+</g>
+<rect x="24.0" y="620.0" width="2017.0" height="30.0" fill="#ffffff" fill-opacity="0.75"/>
+<line x1="24.0" y1="650.0" x2="2041.0" y2="650.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="639.0" text-anchor="middle" font-size="11" font-weight="500" fill="#0f172a">17</text>
+  <text x="84.0" y="639.0" font-size="11.5" font-weight="500" fill="#0f172a">洞内路面电缆沟施工、场地清理及专项竣工验</text>
+  <text x="334.0" y="639.0" text-anchor="middle" font-size="10.5" fill="#475467">1项</text>
+  <text x="394.0" y="639.0" text-anchor="middle" font-size="11" font-weight="500" fill="#0f172a">10d</text>
+  <text x="454.0" y="639.0" text-anchor="middle" font-size="10.5" fill="#334155">16</text>
+  <text x="517.0" y="639.0" text-anchor="middle" font-size="10.5" fill="#64748b">48d</text>
+  <rect x="1559.5" y="628.0" width="49.1" height="14" rx="3" fill="#2563eb"/>
+  <text x="1614.5" y="639.0" font-size="10" fill="#334155">洞内路面电缆沟施工、场地清理 (10d)</text>
+</g>
+<rect x="24.0" y="650.0" width="2017.0" height="30.0" fill="#fcfcfd" fill-opacity="0.75"/>
+<line x1="24.0" y1="680.0" x2="2041.0" y2="680.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<g opacity="1.00">
+  <text x="45.0" y="669.0" text-anchor="middle" font-size="11" font-weight="500" fill="#0f172a">18</text>
+  <text x="84.0" y="669.0" font-size="11.5" font-weight="500" fill="#0f172a">◆ 隧洞工程完工移交（里程碑）</text>
+  <text x="334.0" y="669.0" text-anchor="middle" font-size="10.5" fill="#475467"></text>
+  <text x="394.0" y="669.0" text-anchor="middle" font-size="11" font-weight="500" fill="#0f172a">里程碑</text>
+  <text x="454.0" y="669.0" text-anchor="middle" font-size="10.5" fill="#334155">17</text>
+  <text x="517.0" y="669.0" text-anchor="middle" font-size="10.5" fill="#64748b">48d</text>
+  <polygon points="1608.5,658.0 1615.5,665.0 1608.5,672.0 1601.5,665.0" fill="#d92d20" stroke="#7f1d1d" stroke-width="1.2"/>
+  <text x="1619.5" y="669.0" font-size="10.5" font-weight="700" fill="#b42318">隧洞工程完工移交（里程碑） (10-04)</text>
+</g>
+<line x1="24.0" y1="692.0" x2="2041.0" y2="692.0" stroke="#1e293b" stroke-width="1.4"/>
+<rect x="24.0" y="692.0" width="2017.0" height="28.0" fill="#eff6ff" stroke="#334155" stroke-width="0.9"/>
+<text x="38.0" y="711.0" font-size="12.5" font-weight="800" fill="#1e3a8a">双代号时标网络图（节点编号 ①→25 严格拓扑递增 · 主关键线路置顶双红线 · 水平波形线表征自由时差 FF）</text>
+<line x1="544.0" y1="752.0" x2="2041.0" y2="752.0" stroke="#f1f5f9" stroke-width="1"/>
+<text x="532.0" y="756.0" text-anchor="end" font-size="11" font-weight="800" fill="#b42318">关键主线脊</text>
+<line x1="544.0" y1="814.0" x2="2041.0" y2="814.0" stroke="#f1f5f9" stroke-width="1"/>
+<text x="532.0" y="818.0" text-anchor="end" font-size="11" font-weight="600" fill="#475467">平行流水线 1</text>
+<line x1="544.0" y1="876.0" x2="2041.0" y2="876.0" stroke="#f1f5f9" stroke-width="1"/>
+<text x="532.0" y="880.0" text-anchor="end" font-size="11" font-weight="600" fill="#475467">平行流水线 2</text>
+<line x1="544.0" y1="938.0" x2="2041.0" y2="938.0" stroke="#f1f5f9" stroke-width="1"/>
+<text x="532.0" y="942.0" text-anchor="end" font-size="11" font-weight="600" fill="#475467">平行流水线 3</text>
+<line x1="544.0" y1="1000.0" x2="2041.0" y2="1000.0" stroke="#f1f5f9" stroke-width="1"/>
+<text x="532.0" y="1004.0" text-anchor="end" font-size="11" font-weight="600" fill="#475467">平行流水线 4</text>
+<line x1="544.0" y1="1062.0" x2="2041.0" y2="1062.0" stroke="#f1f5f9" stroke-width="1"/>
+<text x="532.0" y="1066.0" text-anchor="end" font-size="11" font-weight="600" fill="#475467">平行流水线 5</text>
+<line x1="544.0" y1="762.5" x2="544.0" y2="801.5" stroke="#d92d20" stroke-width="1.6" stroke-dasharray="5,3" marker-end="url(#arrCrit)"/>
+<line x1="1844.0" y1="1051.5" x2="1844.0" y2="764.5" stroke="#475467" stroke-width="1.6" stroke-dasharray="5,3" marker-end="url(#arrDummy)"/>
+<path d="M 691.9 752.0 L 710.8 752.0 L 710.8 801.5" fill="none" stroke="#d92d20" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrCrit)"/>
+<text x="696.1" y="779.0" text-anchor="middle" font-size="9.5" fill="#d92d20">SS+6d</text>
+<path d="M 691.9 752.0 L 730.4 752.0 L 730.4 863.5" fill="none" stroke="#475467" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrDummy)"/>
+<text x="705.9" y="810.0" text-anchor="middle" font-size="9.5" fill="#475467">SS+10d</text>
+<line x1="1844.0" y1="803.5" x2="1844.0" y2="764.5" stroke="#d92d20" stroke-width="1.6" stroke-dasharray="5,3" marker-end="url(#arrCrit)"/>
+<line x1="1844.0" y1="865.5" x2="1844.0" y2="764.5" stroke="#475467" stroke-width="1.6" stroke-dasharray="5,3" marker-end="url(#arrDummy)"/>
+<path d="M 691.9 752.0 L 1059.1 752.0 L 1059.1 925.5" fill="none" stroke="#475467" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrDummy)"/>
+<text x="870.2" y="841.0" text-anchor="middle" font-size="9.5" fill="#475467">SS+77d</text>
+<path d="M 1069.6 938.0 L 1088.5 938.0 L 1088.5 987.5" fill="none" stroke="#475467" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrDummy)"/>
+<text x="1073.8" y="965.0" text-anchor="middle" font-size="9.5" fill="#475467">SS+6d</text>
+<path d="M 1099.0 1000.0 L 1113.1 1000.0 L 1113.1 1049.5" fill="none" stroke="#475467" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrDummy)"/>
+<text x="1100.8" y="1027.0" text-anchor="middle" font-size="9.5" fill="#475467">SS+5d</text>
+<g opacity="1.00">
+  <line x1="554.5" y1="812.4" x2="580.6" y2="812.4" stroke="#d92d20" stroke-width="1.8"/>
+  <line x1="554.5" y1="815.6" x2="580.6" y2="815.6" stroke="#d92d20" stroke-width="1.8" marker-end="url(#arrCrit)"/>
+  <line x1="574.6" y1="814.0" x2="580.6" y2="814.0" stroke="#d92d20" stroke-width="2.6" marker-end="url(#arrCrit)"/>
+  <text x="573.8" y="799.5" text-anchor="middle" font-size="10" font-weight="700" fill="#b42318">[2]施工测量控制网复测与临建…</text>
+  <text x="573.8" y="834.0" text-anchor="middle" font-size="9.5" fill="#475467">10d</text>
+</g>
+<g opacity="1.00">
+  <line x1="588.8" y1="750.4" x2="624.7" y2="750.4" stroke="#d92d20" stroke-width="1.8"/>
+  <line x1="588.8" y1="753.6" x2="624.7" y2="753.6" stroke="#d92d20" stroke-width="1.8" marker-end="url(#arrCrit)"/>
+  <line x1="618.7" y1="752.0" x2="624.7" y2="752.0" stroke="#d92d20" stroke-width="2.6" marker-end="url(#arrCrit)"/>
+  <text x="613.0" y="737.5" text-anchor="middle" font-size="10" font-weight="700" fill="#b42318">[3]洞口边…</text>
+  <text x="613.0" y="772.0" text-anchor="middle" font-size="9.5" fill="#475467">12d</text>
+</g>
+<g opacity="1.00">
+  <line x1="647.7" y1="750.4" x2="668.9" y2="750.4" stroke="#d92d20" stroke-width="1.8"/>
+  <line x1="647.7" y1="753.6" x2="668.9" y2="753.6" stroke="#d92d20" stroke-width="1.8" marker-end="url(#arrCrit)"/>
+  <line x1="662.9" y1="752.0" x2="668.9" y2="752.0" stroke="#d92d20" stroke-width="2.6" marker-end="url(#arrCrit)"/>
+  <text x="664.5" y="727.0" text-anchor="middle" font-size="10" font-weight="700" fill="#b42318">[4]洞口超…</text>
+  <text x="664.5" y="781.0" text-anchor="middle" font-size="9.5" fill="#475467">9d</text>
+</g>
+<g opacity="1.00">
+  <polygon points="681.4,745.0 688.4,752.0 681.4,759.0 674.4,752.0" fill="#d92d20"/>
+</g>
+<g opacity="1.00">
+  <line x1="691.9" y1="750.4" x2="1814.6" y2="750.4" stroke="#d92d20" stroke-width="1.8"/>
+  <line x1="691.9" y1="753.6" x2="1814.6" y2="753.6" stroke="#d92d20" stroke-width="1.8" />
+  <path d="M 1814.6 752.0 Q 1816.7 748.8 1818.8 752.0 Q 1820.9 755.2 1823.0 752.0 Q 1825.1 748.8 1827.3 752.0 Q 1829.4 755.2 1831.5 752.0" fill="none" stroke="#0d9488" stroke-width="1.8" marker-end="url(#arrNorm)"/>
+  <text x="1253.2" y="744.5" text-anchor="middle" font-size="10" font-weight="700" fill="#b42318">[7]主洞上台阶光面爆破掘进出渣</text>
+  <text x="1253.2" y="767.0" text-anchor="middle" font-size="9.5" fill="#475467">231d FF=6d</text>
+</g>
+<g opacity="1.00">
+  <line x1="721.3" y1="812.4" x2="1831.5" y2="812.4" stroke="#d92d20" stroke-width="1.8"/>
+  <line x1="721.3" y1="815.6" x2="1831.5" y2="815.6" stroke="#d92d20" stroke-width="1.8" marker-end="url(#arrCrit)"/>
+  <line x1="1825.5" y1="814.0" x2="1831.5" y2="814.0" stroke="#d92d20" stroke-width="2.6" marker-end="url(#arrCrit)"/>
+  <text x="1282.6" y="806.5" text-anchor="middle" font-size="10" font-weight="700" fill="#b42318">[8]初期支护（系统锚杆+钢筋网+湿喷…</text>
+  <text x="1282.6" y="829.0" text-anchor="middle" font-size="9.5" fill="#475467">231d</text>
+</g>
+<g opacity="1.00">
+  <line x1="740.9" y1="876.0" x2="1294.6" y2="876.0" stroke="#155eef" stroke-width="2.4" />
+  <path d="M 1294.6 876.0 Q 1296.6 872.8 1298.6 876.0 Q 1300.6 879.2 1302.6 876.0 Q 1304.6 872.8 1306.6 876.0 Q 1308.6 879.2 1310.6 876.0 Q 1312.6 872.8 1314.6 876.0 Q 1316.6 879.2 1318.6 876.0 Q 1320.6 872.8 1322.6 876.0 Q 1324.6 879.2 1326.6 876.0 Q 1328.6 872.8 1330.6 876.0 Q 1332.6 879.2 1334.6 876.0 Q 1336.6 872.8 1338.6 876.0 Q 1340.6 879.2 1342.6 876.0 Q 1344.7 872.8 1346.7 876.0 Q 1348.7 879.2 1350.7 876.0 Q 1352.7 872.8 1354.7 876.0 Q 1356.7 879.2 1358.7 876.0 Q 1360.7 872.8 1362.7 876.0 Q 1364.7 879.2 1366.7 876.0 Q 1368.7 872.8 1370.7 876.0 Q 1372.7 879.2 1374.7 876.0 Q 1376.7 872.8 1378.7 876.0 Q 1380.7 879.2 1382.7 876.0 Q 1384.7 872.8 1386.7 876.0 Q 1388.7 879.2 1390.7 876.0 Q 1392.7 872.8 1394.7 876.0 Q 1396.7 879.2 1398.7 876.0 Q 1400.8 872.8 1402.8 876.0 Q 1404.8 879.2 1406.8 876.0 Q 1408.8 872.8 1410.8 876.0 Q 1412.8 879.2 1414.8 876.0 Q 1416.8 872.8 1418.8 876.0 Q 1420.8 879.2 1422.8 876.0 Q 1424.8 872.8 1426.8 876.0 Q 1428.8 879.2 1430.8 876.0 Q 1432.8 872.8 1434.8 876.0 Q 1436.8 879.2 1438.8 876.0 Q 1440.8 872.8 1442.8 876.0 Q 1444.8 879.2 1446.8 876.0 Q 1448.8 872.8 1450.8 876.0 Q 1452.8 879.2 1454.8 876.0 Q 1456.8 872.8 1458.9 876.0 Q 1460.9 879.2 1462.9 876.0 Q 1464.9 872.8 1466.9 876.0 Q 1468.9 879.2 1470.9 876.0 Q 1472.9 872.8 1474.9 876.0 Q 1476.9 879.2 1478.9 876.0 Q 1480.9 872.8 1482.9 876.0 Q 1484.9 879.2 1486.9 876.0 Q 1488.9 872.8 1490.9 876.0 Q 1492.9 879.2 1494.9 876.0 Q 1496.9 872.8 1498.9 876.0 Q 1500.9 879.2 1502.9 876.0 Q 1504.9 872.8 1506.9 876.0 Q 1508.9 879.2 1510.9 876.0 Q 1512.9 872.8 1514.9 876.0 Q 1517.0 879.2 1519.0 876.0 Q 1521.0 872.8 1523.0 876.0 Q 1525.0 879.2 1527.0 876.0 Q 1529.0 872.8 1531.0 876.0 Q 1533.0 879.2 1535.0 876.0 Q 1537.0 872.8 1539.0 876.0 Q 1541.0 879.2 1543.0 876.0 Q 1545.0 872.8 1547.0 876.0 Q 1549.0 879.2 1551.0 876.0 Q 1553.0 872.8 1555.0 876.0 Q 1557.0 879.2 1559.0 876.0 Q 1561.0 872.8 1563.0 876.0 Q 1565.0 879.2 1567.0 876.0 Q 1569.0 872.8 1571.0 876.0 Q 1573.1 879.2 1575.1 876.0 Q 1577.1 872.8 1579.1 876.0 Q 1581.1 879.2 1583.1 876.0 Q 1585.1 872.8 1587.1 876.0 Q 1589.1 879.2 1591.1 876.0 Q 1593.1 872.8 1595.1 876.0 Q 1597.1 879.2 1599.1 876.0 Q 1601.1 872.8 1603.1 876.0 Q 1605.1 879.2 1607.1 876.0 Q 1609.1 872.8 1611.1 876.0 Q 1613.1 879.2 1615.1 876.0 Q 1617.1 872.8 1619.1 876.0 Q 1621.1 879.2 1623.1 876.0 Q 1625.1 872.8 1627.1 876.0 Q 1629.1 879.2 1631.2 876.0 Q 1633.2 872.8 1635.2 876.0 Q 1637.2 879.2 1639.2 876.0 Q 1641.2 872.8 1643.2 876.0 Q 1645.2 879.2 1647.2 876.0 Q 1649.2 872.8 1651.2 876.0 Q 1653.2 879.2 1655.2 876.0 Q 1657.2 872.8 1659.2 876.0 Q 1661.2 879.2 1663.2 876.0 Q 1665.2 872.8 1667.2 876.0 Q 1669.2 879.2 1671.2 876.0 Q 1673.2 872.8 1675.2 876.0 Q 1677.2 879.2 1679.2 876.0 Q 1681.2 872.8 1683.2 876.0 Q 1685.2 879.2 1687.2 876.0 Q 1689.3 872.8 1691.3 876.0 Q 1693.3 879.2 1695.3 876.0 Q 1697.3 872.8 1699.3 876.0 Q 1701.3 879.2 1703.3 876.0 Q 1705.3 872.8 1707.3 876.0 Q 1709.3 879.2 1711.3 876.0 Q 1713.3 872.8 1715.3 876.0 Q 1717.3 879.2 1719.3 876.0 Q 1721.3 872.8 1723.3 876.0 Q 1725.3 879.2 1727.3 876.0 Q 1729.3 872.8 1731.3 876.0 Q 1733.3 879.2 1735.3 876.0 Q 1737.3 872.8 1739.3 876.0 Q 1741.3 879.2 1743.3 876.0 Q 1745.4 872.8 1747.4 876.0 Q 1749.4 879.2 1751.4 876.0 Q 1753.4 872.8 1755.4 876.0 Q 1757.4 879.2 1759.4 876.0 Q 1761.4 872.8 1763.4 876.0 Q 1765.4 879.2 1767.4 876.0 Q 1769.4 872.8 1771.4 876.0 Q 1773.4 879.2 1775.4 876.0 Q 1777.4 872.8 1779.4 876.0 Q 1781.4 879.2 1783.4 876.0 Q 1785.4 872.8 1787.4 876.0 Q 1789.4 879.2 1791.4 876.0 Q 1793.4 872.8 1795.4 876.0 Q 1797.4 879.2 1799.4 876.0 Q 1801.4 872.8 1803.5 876.0 Q 1805.5 879.2 1807.5 876.0 Q 1809.5 872.8 1811.5 876.0 Q 1813.5 879.2 1815.5 876.0 Q 1817.5 872.8 1819.5 876.0 Q 1821.5 879.2 1823.5 876.0 Q 1825.5 872.8 1827.5 876.0 Q 1829.5 879.2 1831.5 876.0" fill="none" stroke="#0d9488" stroke-width="1.8" marker-end="url(#arrNorm)"/>
+  <text x="1017.7" y="868.5" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">[9]Ⅳ/Ⅴ类围岩段钢拱架安装与随机预…</text>
+  <text x="1017.7" y="891.0" text-anchor="middle" font-size="9.5" fill="#475467">115d FF=112d</text>
+</g>
+<g opacity="1.00">
+  <polygon points="1844.0,745.0 1851.0,752.0 1844.0,759.0 1837.0,752.0" fill="#d92d20"/>
+</g>
+<g opacity="1.00">
+  <line x1="1069.6" y1="938.0" x2="1375.3" y2="938.0" stroke="#155eef" stroke-width="2.4" marker-end="url(#arrNorm)"/>
+  <text x="1228.7" y="930.5" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">[12]仰拱开挖浇筑与仰拱回填层流水推进</text>
+  <text x="1228.7" y="953.0" text-anchor="middle" font-size="9.5" fill="#475467">67d</text>
+</g>
+<g opacity="1.00">
+  <line x1="1099.0" y1="1000.0" x2="1404.7" y2="1000.0" stroke="#155eef" stroke-width="2.4" marker-end="url(#arrNorm)"/>
+  <text x="1258.1" y="992.5" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">[13]环纵向盲管与EVA防水板铺设焊接</text>
+  <text x="1258.1" y="1015.0" text-anchor="middle" font-size="9.5" fill="#475467">67d</text>
+</g>
+<g opacity="1.00">
+  <line x1="1123.6" y1="1062.0" x2="1466.3" y2="1062.0" stroke="#155eef" stroke-width="2.4" />
+  <path d="M 1466.3 1062.0 Q 1468.1 1058.8 1469.9 1062.0 Q 1471.7 1065.2 1473.5 1062.0 Q 1475.4 1058.8 1477.2 1062.0 Q 1479.0 1065.2 1480.8 1062.0 Q 1482.6 1058.8 1484.5 1062.0 Q 1486.3 1065.2 1488.1 1062.0" fill="none" stroke="#0d9488" stroke-width="1.8" marker-end="url(#arrNorm)"/>
+  <text x="1294.9" y="1054.5" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">[14]液压钢模台车二次衬砌混凝土浇筑与…</text>
+  <text x="1294.9" y="1077.0" text-anchor="middle" font-size="9.5" fill="#475467">72d FF=7d</text>
+</g>
+<g opacity="1.00">
+  <line x1="1511.1" y1="1062.0" x2="1547.0" y2="1062.0" stroke="#155eef" stroke-width="2.4" marker-end="url(#arrNorm)"/>
+  <text x="1535.3" y="1037.0" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">[16]拱顶回…</text>
+  <text x="1535.3" y="1091.0" text-anchor="middle" font-size="9.5" fill="#475467">12d</text>
+</g>
+<g opacity="1.00">
+  <line x1="1570.0" y1="1062.0" x2="1596.0" y2="1062.0" stroke="#155eef" stroke-width="2.4" marker-end="url(#arrNorm)"/>
+  <text x="1589.2" y="1047.5" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">[17]洞内路…</text>
+  <text x="1589.2" y="1082.0" text-anchor="middle" font-size="9.5" fill="#475467">10d</text>
+</g>
+<g opacity="1.00">
+  <polygon points="1608.5,1055.0 1615.5,1062.0 1608.5,1069.0 1601.5,1062.0" fill="#d92d20"/>
+</g>
+<circle cx="544.0" cy="752.0" r="10.5" fill="#fff1f2" stroke="#d92d20" stroke-width="2.2"/>
+<text x="544.0" y="755.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#d92d20">1</text>
+<circle cx="544.0" cy="814.0" r="10.5" fill="#fff1f2" stroke="#d92d20" stroke-width="2.2"/>
+<text x="544.0" y="817.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#d92d20">2</text>
+<circle cx="578.3" cy="752.0" r="10.5" fill="#fff1f2" stroke="#d92d20" stroke-width="2.2"/>
+<text x="578.3" y="755.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#d92d20">3</text>
+<circle cx="593.1" cy="814.0" r="10.5" fill="#fff1f2" stroke="#d92d20" stroke-width="2.2"/>
+<text x="593.1" y="817.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#d92d20">4</text>
+<circle cx="593.1" cy="814.0" r="10.5" fill="#fff1f2" stroke="#d92d20" stroke-width="2.2"/>
+<text x="593.1" y="817.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#d92d20">5</text>
+<circle cx="637.2" cy="752.0" r="10.5" fill="#fff1f2" stroke="#d92d20" stroke-width="2.2"/>
+<text x="637.2" y="755.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#d92d20">6</text>
+<circle cx="681.4" cy="752.0" r="10.5" fill="#fff1f2" stroke="#d92d20" stroke-width="2.2"/>
+<text x="681.4" y="755.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#d92d20">7</text>
+<circle cx="681.4" cy="752.0" r="10.5" fill="#fff1f2" stroke="#d92d20" stroke-width="2.2"/>
+<text x="681.4" y="755.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#d92d20">8</text>
+<circle cx="710.8" cy="814.0" r="10.5" fill="#fff1f2" stroke="#d92d20" stroke-width="2.2"/>
+<text x="710.8" y="817.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#d92d20">9</text>
+<circle cx="730.4" cy="876.0" r="10.5" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.6"/>
+<text x="730.4" y="879.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e3a8a">10</text>
+<circle cx="1059.1" cy="938.0" r="10.5" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.6"/>
+<text x="1059.1" y="941.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e3a8a">11</text>
+<circle cx="1088.5" cy="1000.0" r="10.5" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.6"/>
+<text x="1088.5" y="1003.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e3a8a">12</text>
+<circle cx="1113.1" cy="1062.0" r="10.5" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.6"/>
+<text x="1113.1" y="1065.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e3a8a">13</text>
+<circle cx="1387.8" cy="938.0" r="10.5" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.6"/>
+<text x="1387.8" y="941.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e3a8a">14</text>
+<circle cx="1417.2" cy="1000.0" r="10.5" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.6"/>
+<text x="1417.2" y="1003.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e3a8a">15</text>
+<circle cx="1500.6" cy="1062.0" r="10.5" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.6"/>
+<text x="1500.6" y="1065.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e3a8a">16</text>
+<circle cx="1500.6" cy="1062.0" r="10.5" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.6"/>
+<text x="1500.6" y="1065.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e3a8a">17</text>
+<circle cx="1559.5" cy="1062.0" r="10.5" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.6"/>
+<text x="1559.5" y="1065.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e3a8a">18</text>
+<circle cx="1608.5" cy="1062.0" r="10.5" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.6"/>
+<text x="1608.5" y="1065.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e3a8a">19</text>
+<circle cx="1844.0" cy="752.0" r="10.5" fill="#fff1f2" stroke="#d92d20" stroke-width="2.2"/>
+<text x="1844.0" y="755.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#d92d20">20</text>
+<circle cx="1844.0" cy="814.0" r="10.5" fill="#fff1f2" stroke="#d92d20" stroke-width="2.2"/>
+<text x="1844.0" y="817.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#d92d20">21</text>
+<circle cx="1844.0" cy="876.0" r="10.5" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.6"/>
+<text x="1844.0" y="879.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e3a8a">22</text>
+<circle cx="1844.0" cy="752.0" r="10.5" fill="#fff1f2" stroke="#d92d20" stroke-width="2.2"/>
+<text x="1844.0" y="755.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#d92d20">23</text>
+<circle cx="1844.0" cy="1062.0" r="10.5" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.6"/>
+<text x="1844.0" y="1065.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e3a8a">24</text>
+<circle cx="1844.0" cy="752.0" r="10.5" fill="#fff1f2" stroke="#d92d20" stroke-width="2.2"/>
+<text x="1844.0" y="755.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#d92d20">25</text>
+<line x1="24.0" y1="1172.0" x2="2041.0" y2="1172.0" stroke="#1e293b" stroke-width="1.4"/>
+<rect x="24.0" y="1172.0" width="2017.0" height="28.0" fill="#f0fdf4" stroke="#334155" stroke-width="0.9"/>
+<text x="38.0" y="1191.0" font-size="12.5" font-weight="800" fill="#166534">同轴劳动力动态分布曲线图（单班同时作业高峰：106 人 / 两班在册峰值：200 人 / 日均：57.5 人）</text>
+<line x1="544.0" y1="1314.0" x2="2041.0" y2="1314.0" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="3,3"/>
+<text x="534.0" y="1318.0" text-anchor="end" font-size="10.5" fill="#475467">0人</text>
+<line x1="544.0" y1="1265.0" x2="2041.0" y2="1265.0" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="3,3"/>
+<text x="534.0" y="1269.0" text-anchor="end" font-size="10.5" fill="#475467">53人</text>
+<line x1="544.0" y1="1216.0" x2="2041.0" y2="1216.0" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="3,3"/>
+<text x="534.0" y="1220.0" text-anchor="end" font-size="10.5" fill="#475467">106人</text>
+<polygon points="544.0,1314.0 544.0,1301.1 548.9,1301.1 548.9,1301.1 553.8,1301.1 553.8,1301.1 558.7,1301.1 558.7,1301.1 563.6,1301.1 563.6,1301.1 568.5,1301.1 568.5,1301.1 573.4,1301.1 573.4,1301.1 578.3,1301.1 578.3,1282.6 583.2,1282.6 583.2,1282.6 588.2,1282.6 588.2,1282.6 593.1,1282.6 593.1,1295.5 598.0,1295.5 598.0,1295.5 602.9,1295.5 602.9,1295.5 607.8,1295.5 607.8,1295.5 612.7,1295.5 612.7,1295.5 617.6,1295.5 617.6,1295.5 622.5,1295.5 622.5,1295.5 627.4,1295.5 627.4,1295.5 632.3,1295.5 632.3,1295.5 637.2,1295.5 637.2,1299.2 642.1,1299.2 642.1,1299.2 647.0,1299.2 647.0,1299.2 651.9,1299.2 651.9,1299.2 656.8,1299.2 656.8,1299.2 661.7,1299.2 661.7,1299.2 666.6,1299.2 666.6,1299.2 671.5,1299.2 671.5,1299.2 676.5,1299.2 676.5,1299.2 681.4,1299.2 681.4,1291.8 686.3,1291.8 686.3,1291.8 691.2,1291.8 691.2,1291.8 696.1,1291.8 696.1,1291.8 701.0,1291.8 701.0,1291.8 705.9,1291.8 705.9,1291.8 710.8,1291.8 710.8,1277.0 715.7,1277.0 715.7,1277.0 720.6,1277.0 720.6,1277.0 725.5,1277.0 725.5,1277.0 730.4,1277.0 730.4,1264.1 735.3,1264.1 735.3,1264.1 740.2,1264.1 740.2,1264.1 745.1,1264.1 745.1,1264.1 750.0,1264.1 750.0,1264.1 754.9,1264.1 754.9,1264.1 759.8,1264.1 759.8,1264.1 764.8,1264.1 764.8,1264.1 769.7,1264.1 769.7,1264.1 774.6,1264.1 774.6,1264.1 779.5,1264.1 779.5,1264.1 784.4,1264.1 784.4,1264.1 789.3,1264.1 789.3,1264.1 794.2,1264.1 794.2,1264.1 799.1,1264.1 799.1,1264.1 804.0,1264.1 804.0,1264.1 808.9,1264.1 808.9,1264.1 813.8,1264.1 813.8,1264.1 818.7,1264.1 818.7,1264.1 823.6,1264.1 823.6,1264.1 828.5,1264.1 828.5,1264.1 833.4,1264.1 833.4,1264.1 838.3,1264.1 838.3,1264.1 843.2,1264.1 843.2,1264.1 848.2,1264.1 848.2,1264.1 853.1,1264.1 853.1,1264.1 858.0,1264.1 858.0,1264.1 862.9,1264.1 862.9,1264.1 867.8,1264.1 867.8,1264.1 872.7,1264.1 872.7,1264.1 877.6,1264.1 877.6,1264.1 882.5,1264.1 882.5,1264.1 887.4,1264.1 887.4,1264.1 892.3,1264.1 892.3,1264.1 897.2,1264.1 897.2,1264.1 902.1,1264.1 902.1,1264.1 907.0,1264.1 907.0,1264.1 911.9,1264.1 911.9,1264.1 916.8,1264.1 916.8,1264.1 921.7,1264.1 921.7,1264.1 926.6,1264.1 926.6,1264.1 931.5,1264.1 931.5,1264.1 936.5,1264.1 936.5,1264.1 941.4,1264.1 941.4,1264.1 946.3,1264.1 946.3,1264.1 951.2,1264.1 951.2,1264.1 956.1,1264.1 956.1,1264.1 961.0,1264.1 961.0,1264.1 965.9,1264.1 965.9,1264.1 970.8,1264.1 970.8,1264.1 975.7,1264.1 975.7,1264.1 980.6,1264.1 980.6,1264.1 985.5,1264.1 985.5,1264.1 990.4,1264.1 990.4,1264.1 995.3,1264.1 995.3,1264.1 1000.2,1264.1 1000.2,1264.1 1005.1,1264.1 1005.1,1264.1 1010.0,1264.1 1010.0,1264.1 1014.9,1264.1 1014.9,1264.1 1019.8,1264.1 1019.8,1264.1 1024.8,1264.1 1024.8,1264.1 1029.7,1264.1 1029.7,1264.1 1034.6,1264.1 1034.6,1264.1 1039.5,1264.1 1039.5,1264.1 1044.4,1264.1 1044.4,1264.1 1049.3,1264.1 1049.3,1264.1 1054.2,1264.1 1054.2,1264.1 1059.1,1264.1 1059.1,1247.4 1064.0,1247.4 1064.0,1247.4 1068.9,1247.4 1068.9,1247.4 1073.8,1247.4 1073.8,1247.4 1078.7,1247.4 1078.7,1247.4 1083.6,1247.4 1083.6,1247.4 1088.5,1247.4 1088.5,1236.3 1093.4,1236.3 1093.4,1236.3 1098.3,1236.3 1098.3,1236.3 1103.2,1236.3 1103.2,1236.3 1108.2,1236.3 1108.2,1236.3 1113.1,1236.3 1113.1,1216.0 1118.0,1216.0 1118.0,1216.0 1122.9,1216.0 1122.9,1216.0 1127.8,1216.0 1127.8,1216.0 1132.7,1216.0 1132.7,1216.0 1137.6,1216.0 1137.6,1216.0 1142.5,1216.0 1142.5,1216.0 1147.4,1216.0 1147.4,1216.0 1152.3,1216.0 1152.3,1216.0 1157.2,1216.0 1157.2,1216.0 1162.1,1216.0 1162.1,1216.0 1167.0,1216.0 1167.0,1216.0 1171.9,1216.0 1171.9,1216.0 1176.8,1216.0 1176.8,1216.0 1181.7,1216.0 1181.7,1216.0 1186.6,1216.0 1186.6,1216.0 1191.5,1216.0 1191.5,1216.0 1196.5,1216.0 1196.5,1216.0 1201.4,1216.0 1201.4,1216.0 1206.3,1216.0 1206.3,1216.0 1211.2,1216.0 1211.2,1216.0 1216.1,1216.0 1216.1,1216.0 1221.0,1216.0 1221.0,1216.0 1225.9,1216.0 1225.9,1216.0 1230.8,1216.0 1230.8,1216.0 1235.7,1216.0 1235.7,1216.0 1240.6,1216.0 1240.6,1216.0 1245.5,1216.0 1245.5,1216.0 1250.4,1216.0 1250.4,1216.0 1255.3,1216.0 1255.3,1216.0 1260.2,1216.0 1260.2,1216.0 1265.1,1216.0 1265.1,1216.0 1270.0,1216.0 1270.0,1216.0 1274.9,1216.0 1274.9,1216.0 1279.8,1216.0 1279.8,1216.0 1284.8,1216.0 1284.8,1216.0 1289.7,1216.0 1289.7,1216.0 1294.6,1216.0 1294.6,1228.9 1299.5,1228.9 1299.5,1228.9 1304.4,1228.9 1304.4,1228.9 1309.3,1228.9 1309.3,1228.9 1314.2,1228.9 1314.2,1228.9 1319.1,1228.9 1319.1,1228.9 1324.0,1228.9 1324.0,1228.9 1328.9,1228.9 1328.9,1228.9 1333.8,1228.9 1333.8,1228.9 1338.7,1228.9 1338.7,1228.9 1343.6,1228.9 1343.6,1228.9 1348.5,1228.9 1348.5,1228.9 1353.4,1228.9 1353.4,1228.9 1358.3,1228.9 1358.3,1228.9 1363.2,1228.9 1363.2,1228.9 1368.2,1228.9 1368.2,1228.9 1373.1,1228.9 1373.1,1228.9 1378.0,1228.9 1378.0,1228.9 1382.9,1228.9 1382.9,1228.9 1387.8,1228.9 1387.8,1245.6 1392.7,1245.6 1392.7,1245.6 1397.6,1245.6 1397.6,1245.6 1402.5,1245.6 1402.5,1245.6 1407.4,1245.6 1407.4,1245.6 1412.3,1245.6 1412.3,1245.6 1417.2,1245.6 1417.2,1256.7 1422.1,1256.7 1422.1,1256.7 1427.0,1256.7 1427.0,1256.7 1431.9,1256.7 1431.9,1256.7 1436.8,1256.7 1436.8,1256.7 1441.7,1256.7 1441.7,1256.7 1446.6,1256.7 1446.6,1256.7 1451.5,1256.7 1451.5,1256.7 1456.5,1256.7 1456.5,1256.7 1461.4,1256.7 1461.4,1256.7 1466.3,1256.7 1466.3,1277.0 1471.2,1277.0 1471.2,1277.0 1476.1,1277.0 1476.1,1277.0 1481.0,1277.0 1481.0,1277.0 1485.9,1277.0 1485.9,1277.0 1490.8,1277.0 1490.8,1277.0 1495.7,1277.0 1495.7,1277.0 1500.6,1277.0 1500.6,1267.8 1505.5,1267.8 1505.5,1267.8 1510.4,1267.8 1510.4,1267.8 1515.3,1267.8 1515.3,1267.8 1520.2,1267.8 1520.2,1267.8 1525.1,1267.8 1525.1,1267.8 1530.0,1267.8 1530.0,1267.8 1534.9,1267.8 1534.9,1267.8 1539.8,1267.8 1539.8,1267.8 1544.8,1267.8 1544.8,1267.8 1549.7,1267.8 1549.7,1267.8 1554.6,1267.8 1554.6,1267.8 1559.5,1267.8 1559.5,1262.2 1564.4,1262.2 1564.4,1262.2 1569.3,1262.2 1569.3,1262.2 1574.2,1262.2 1574.2,1262.2 1579.1,1262.2 1579.1,1262.2 1584.0,1262.2 1584.0,1262.2 1588.9,1262.2 1588.9,1262.2 1593.8,1262.2 1593.8,1262.2 1598.7,1262.2 1598.7,1262.2 1603.6,1262.2 1603.6,1262.2 1608.5,1262.2 1608.5,1277.0 1613.4,1277.0 1613.4,1277.0 1618.3,1277.0 1618.3,1277.0 1623.2,1277.0 1623.2,1277.0 1628.2,1277.0 1628.2,1277.0 1633.1,1277.0 1633.1,1277.0 1638.0,1277.0 1638.0,1277.0 1642.9,1277.0 1642.9,1277.0 1647.8,1277.0 1647.8,1277.0 1652.7,1277.0 1652.7,1277.0 1657.6,1277.0 1657.6,1277.0 1662.5,1277.0 1662.5,1277.0 1667.4,1277.0 1667.4,1277.0 1672.3,1277.0 1672.3,1277.0 1677.2,1277.0 1677.2,1277.0 1682.1,1277.0 1682.1,1277.0 1687.0,1277.0 1687.0,1277.0 1691.9,1277.0 1691.9,1277.0 1696.8,1277.0 1696.8,1277.0 1701.7,1277.0 1701.7,1277.0 1706.6,1277.0 1706.6,1277.0 1711.5,1277.0 1711.5,1277.0 1716.5,1277.0 1716.5,1277.0 1721.4,1277.0 1721.4,1277.0 1726.3,1277.0 1726.3,1277.0 1731.2,1277.0 1731.2,1277.0 1736.1,1277.0 1736.1,1277.0 1741.0,1277.0 1741.0,1277.0 1745.9,1277.0 1745.9,1277.0 1750.8,1277.0 1750.8,1277.0 1755.7,1277.0 1755.7,1277.0 1760.6,1277.0 1760.6,1277.0 1765.5,1277.0 1765.5,1277.0 1770.4,1277.0 1770.4,1277.0 1775.3,1277.0 1775.3,1277.0 1780.2,1277.0 1780.2,1277.0 1785.1,1277.0 1785.1,1277.0 1790.0,1277.0 1790.0,1277.0 1794.9,1277.0 1794.9,1277.0 1799.8,1277.0 1799.8,1277.0 1804.8,1277.0 1804.8,1277.0 1809.7,1277.0 1809.7,1277.0 1814.6,1277.0 1814.6,1299.2 1819.5,1299.2 1819.5,1299.2 1824.4,1299.2 1824.4,1299.2 1829.3,1299.2 1829.3,1299.2 1834.2,1299.2 1834.2,1299.2 1839.1,1299.2 1839.1,1299.2 1844.0,1299.2 1844.0,1314.0" fill="#bbf7d0" fill-opacity="0.55"/>
+<polyline points="544.0,1301.1 548.9,1301.1 548.9,1301.1 553.8,1301.1 553.8,1301.1 558.7,1301.1 558.7,1301.1 563.6,1301.1 563.6,1301.1 568.5,1301.1 568.5,1301.1 573.4,1301.1 573.4,1301.1 578.3,1301.1 578.3,1282.6 583.2,1282.6 583.2,1282.6 588.2,1282.6 588.2,1282.6 593.1,1282.6 593.1,1295.5 598.0,1295.5 598.0,1295.5 602.9,1295.5 602.9,1295.5 607.8,1295.5 607.8,1295.5 612.7,1295.5 612.7,1295.5 617.6,1295.5 617.6,1295.5 622.5,1295.5 622.5,1295.5 627.4,1295.5 627.4,1295.5 632.3,1295.5 632.3,1295.5 637.2,1295.5 637.2,1299.2 642.1,1299.2 642.1,1299.2 647.0,1299.2 647.0,1299.2 651.9,1299.2 651.9,1299.2 656.8,1299.2 656.8,1299.2 661.7,1299.2 661.7,1299.2 666.6,1299.2 666.6,1299.2 671.5,1299.2 671.5,1299.2 676.5,1299.2 676.5,1299.2 681.4,1299.2 681.4,1291.8 686.3,1291.8 686.3,1291.8 691.2,1291.8 691.2,1291.8 696.1,1291.8 696.1,1291.8 701.0,1291.8 701.0,1291.8 705.9,1291.8 705.9,1291.8 710.8,1291.8 710.8,1277.0 715.7,1277.0 715.7,1277.0 720.6,1277.0 720.6,1277.0 725.5,1277.0 725.5,1277.0 730.4,1277.0 730.4,1264.1 735.3,1264.1 735.3,1264.1 740.2,1264.1 740.2,1264.1 745.1,1264.1 745.1,1264.1 750.0,1264.1 750.0,1264.1 754.9,1264.1 754.9,1264.1 759.8,1264.1 759.8,1264.1 764.8,1264.1 764.8,1264.1 769.7,1264.1 769.7,1264.1 774.6,1264.1 774.6,1264.1 779.5,1264.1 779.5,1264.1 784.4,1264.1 784.4,1264.1 789.3,1264.1 789.3,1264.1 794.2,1264.1 794.2,1264.1 799.1,1264.1 799.1,1264.1 804.0,1264.1 804.0,1264.1 808.9,1264.1 808.9,1264.1 813.8,1264.1 813.8,1264.1 818.7,1264.1 818.7,1264.1 823.6,1264.1 823.6,1264.1 828.5,1264.1 828.5,1264.1 833.4,1264.1 833.4,1264.1 838.3,1264.1 838.3,1264.1 843.2,1264.1 843.2,1264.1 848.2,1264.1 848.2,1264.1 853.1,1264.1 853.1,1264.1 858.0,1264.1 858.0,1264.1 862.9,1264.1 862.9,1264.1 867.8,1264.1 867.8,1264.1 872.7,1264.1 872.7,1264.1 877.6,1264.1 877.6,1264.1 882.5,1264.1 882.5,1264.1 887.4,1264.1 887.4,1264.1 892.3,1264.1 892.3,1264.1 897.2,1264.1 897.2,1264.1 902.1,1264.1 902.1,1264.1 907.0,1264.1 907.0,1264.1 911.9,1264.1 911.9,1264.1 916.8,1264.1 916.8,1264.1 921.7,1264.1 921.7,1264.1 926.6,1264.1 926.6,1264.1 931.5,1264.1 931.5,1264.1 936.5,1264.1 936.5,1264.1 941.4,1264.1 941.4,1264.1 946.3,1264.1 946.3,1264.1 951.2,1264.1 951.2,1264.1 956.1,1264.1 956.1,1264.1 961.0,1264.1 961.0,1264.1 965.9,1264.1 965.9,1264.1 970.8,1264.1 970.8,1264.1 975.7,1264.1 975.7,1264.1 980.6,1264.1 980.6,1264.1 985.5,1264.1 985.5,1264.1 990.4,1264.1 990.4,1264.1 995.3,1264.1 995.3,1264.1 1000.2,1264.1 1000.2,1264.1 1005.1,1264.1 1005.1,1264.1 1010.0,1264.1 1010.0,1264.1 1014.9,1264.1 1014.9,1264.1 1019.8,1264.1 1019.8,1264.1 1024.8,1264.1 1024.8,1264.1 1029.7,1264.1 1029.7,1264.1 1034.6,1264.1 1034.6,1264.1 1039.5,1264.1 1039.5,1264.1 1044.4,1264.1 1044.4,1264.1 1049.3,1264.1 1049.3,1264.1 1054.2,1264.1 1054.2,1264.1 1059.1,1264.1 1059.1,1247.4 1064.0,1247.4 1064.0,1247.4 1068.9,1247.4 1068.9,1247.4 1073.8,1247.4 1073.8,1247.4 1078.7,1247.4 1078.7,1247.4 1083.6,1247.4 1083.6,1247.4 1088.5,1247.4 1088.5,1236.3 1093.4,1236.3 1093.4,1236.3 1098.3,1236.3 1098.3,1236.3 1103.2,1236.3 1103.2,1236.3 1108.2,1236.3 1108.2,1236.3 1113.1,1236.3 1113.1,1216.0 1118.0,1216.0 1118.0,1216.0 1122.9,1216.0 1122.9,1216.0 1127.8,1216.0 1127.8,1216.0 1132.7,1216.0 1132.7,1216.0 1137.6,1216.0 1137.6,1216.0 1142.5,1216.0 1142.5,1216.0 1147.4,1216.0 1147.4,1216.0 1152.3,1216.0 1152.3,1216.0 1157.2,1216.0 1157.2,1216.0 1162.1,1216.0 1162.1,1216.0 1167.0,1216.0 1167.0,1216.0 1171.9,1216.0 1171.9,1216.0 1176.8,1216.0 1176.8,1216.0 1181.7,1216.0 1181.7,1216.0 1186.6,1216.0 1186.6,1216.0 1191.5,1216.0 1191.5,1216.0 1196.5,1216.0 1196.5,1216.0 1201.4,1216.0 1201.4,1216.0 1206.3,1216.0 1206.3,1216.0 1211.2,1216.0 1211.2,1216.0 1216.1,1216.0 1216.1,1216.0 1221.0,1216.0 1221.0,1216.0 1225.9,1216.0 1225.9,1216.0 1230.8,1216.0 1230.8,1216.0 1235.7,1216.0 1235.7,1216.0 1240.6,1216.0 1240.6,1216.0 1245.5,1216.0 1245.5,1216.0 1250.4,1216.0 1250.4,1216.0 1255.3,1216.0 1255.3,1216.0 1260.2,1216.0 1260.2,1216.0 1265.1,1216.0 1265.1,1216.0 1270.0,1216.0 1270.0,1216.0 1274.9,1216.0 1274.9,1216.0 1279.8,1216.0 1279.8,1216.0 1284.8,1216.0 1284.8,1216.0 1289.7,1216.0 1289.7,1216.0 1294.6,1216.0 1294.6,1228.9 1299.5,1228.9 1299.5,1228.9 1304.4,1228.9 1304.4,1228.9 1309.3,1228.9 1309.3,1228.9 1314.2,1228.9 1314.2,1228.9 1319.1,1228.9 1319.1,1228.9 1324.0,1228.9 1324.0,1228.9 1328.9,1228.9 1328.9,1228.9 1333.8,1228.9 1333.8,1228.9 1338.7,1228.9 1338.7,1228.9 1343.6,1228.9 1343.6,1228.9 1348.5,1228.9 1348.5,1228.9 1353.4,1228.9 1353.4,1228.9 1358.3,1228.9 1358.3,1228.9 1363.2,1228.9 1363.2,1228.9 1368.2,1228.9 1368.2,1228.9 1373.1,1228.9 1373.1,1228.9 1378.0,1228.9 1378.0,1228.9 1382.9,1228.9 1382.9,1228.9 1387.8,1228.9 1387.8,1245.6 1392.7,1245.6 1392.7,1245.6 1397.6,1245.6 1397.6,1245.6 1402.5,1245.6 1402.5,1245.6 1407.4,1245.6 1407.4,1245.6 1412.3,1245.6 1412.3,1245.6 1417.2,1245.6 1417.2,1256.7 1422.1,1256.7 1422.1,1256.7 1427.0,1256.7 1427.0,1256.7 1431.9,1256.7 1431.9,1256.7 1436.8,1256.7 1436.8,1256.7 1441.7,1256.7 1441.7,1256.7 1446.6,1256.7 1446.6,1256.7 1451.5,1256.7 1451.5,1256.7 1456.5,1256.7 1456.5,1256.7 1461.4,1256.7 1461.4,1256.7 1466.3,1256.7 1466.3,1277.0 1471.2,1277.0 1471.2,1277.0 1476.1,1277.0 1476.1,1277.0 1481.0,1277.0 1481.0,1277.0 1485.9,1277.0 1485.9,1277.0 1490.8,1277.0 1490.8,1277.0 1495.7,1277.0 1495.7,1277.0 1500.6,1277.0 1500.6,1267.8 1505.5,1267.8 1505.5,1267.8 1510.4,1267.8 1510.4,1267.8 1515.3,1267.8 1515.3,1267.8 1520.2,1267.8 1520.2,1267.8 1525.1,1267.8 1525.1,1267.8 1530.0,1267.8 1530.0,1267.8 1534.9,1267.8 1534.9,1267.8 1539.8,1267.8 1539.8,1267.8 1544.8,1267.8 1544.8,1267.8 1549.7,1267.8 1549.7,1267.8 1554.6,1267.8 1554.6,1267.8 1559.5,1267.8 1559.5,1262.2 1564.4,1262.2 1564.4,1262.2 1569.3,1262.2 1569.3,1262.2 1574.2,1262.2 1574.2,1262.2 1579.1,1262.2 1579.1,1262.2 1584.0,1262.2 1584.0,1262.2 1588.9,1262.2 1588.9,1262.2 1593.8,1262.2 1593.8,1262.2 1598.7,1262.2 1598.7,1262.2 1603.6,1262.2 1603.6,1262.2 1608.5,1262.2 1608.5,1277.0 1613.4,1277.0 1613.4,1277.0 1618.3,1277.0 1618.3,1277.0 1623.2,1277.0 1623.2,1277.0 1628.2,1277.0 1628.2,1277.0 1633.1,1277.0 1633.1,1277.0 1638.0,1277.0 1638.0,1277.0 1642.9,1277.0 1642.9,1277.0 1647.8,1277.0 1647.8,1277.0 1652.7,1277.0 1652.7,1277.0 1657.6,1277.0 1657.6,1277.0 1662.5,1277.0 1662.5,1277.0 1667.4,1277.0 1667.4,1277.0 1672.3,1277.0 1672.3,1277.0 1677.2,1277.0 1677.2,1277.0 1682.1,1277.0 1682.1,1277.0 1687.0,1277.0 1687.0,1277.0 1691.9,1277.0 1691.9,1277.0 1696.8,1277.0 1696.8,1277.0 1701.7,1277.0 1701.7,1277.0 1706.6,1277.0 1706.6,1277.0 1711.5,1277.0 1711.5,1277.0 1716.5,1277.0 1716.5,1277.0 1721.4,1277.0 1721.4,1277.0 1726.3,1277.0 1726.3,1277.0 1731.2,1277.0 1731.2,1277.0 1736.1,1277.0 1736.1,1277.0 1741.0,1277.0 1741.0,1277.0 1745.9,1277.0 1745.9,1277.0 1750.8,1277.0 1750.8,1277.0 1755.7,1277.0 1755.7,1277.0 1760.6,1277.0 1760.6,1277.0 1765.5,1277.0 1765.5,1277.0 1770.4,1277.0 1770.4,1277.0 1775.3,1277.0 1775.3,1277.0 1780.2,1277.0 1780.2,1277.0 1785.1,1277.0 1785.1,1277.0 1790.0,1277.0 1790.0,1277.0 1794.9,1277.0 1794.9,1277.0 1799.8,1277.0 1799.8,1277.0 1804.8,1277.0 1804.8,1277.0 1809.7,1277.0 1809.7,1277.0 1814.6,1277.0 1814.6,1299.2 1819.5,1299.2 1819.5,1299.2 1824.4,1299.2 1824.4,1299.2 1829.3,1299.2 1829.3,1299.2 1834.2,1299.2 1834.2,1299.2 1839.1,1299.2 1839.1,1299.2 1844.0,1299.2" fill="none" stroke="#15803d" stroke-width="2.2"/>
+<line x1="544.0" y1="1260.8" x2="1844.0" y2="1260.8" stroke="#0284c7" stroke-width="1.4" stroke-dasharray="6,4"/>
+<text x="1850.0" y="1264.8" font-size="10" font-weight="700" fill="#0369a1">均值 57.5人</text>
+<circle cx="1115.5" cy="1216.0" r="4.5" fill="#dc2626"/>
+<text x="1115.5" y="1213.0" text-anchor="middle" font-size="10.5" font-weight="800" fill="#b91c1c">高峰 106人 (06-25)</text>
+<line x1="24.0" y1="1328.0" x2="2041.0" y2="1328.0" stroke="#1e293b" stroke-width="1.4"/>
+<rect x="24.0" y="1328.0" width="2017.0" height="74.0" fill="#f8fafc" stroke="#1e293b" stroke-width="1.1"/>
+<text x="40.0" y="1352.0" font-size="11.5" font-weight="700" fill="#b42318">关键线路：施工测量控制网复测与临建风水电布置 → 洞口边仰坡截水沟与分层刷坡喷锚支护 → 洞口超前大管棚施作与套拱混凝土浇筑 → 进洞条件联合验收（里程碑） → 主洞上台阶光面爆破掘进出渣 → 初期支护（系统锚杆+钢筋网+湿喷混凝土平行跟进） → 主洞全线贯通里程碑</text>
+<text x="40.0" y="1374.0" font-size="11" fill="#334155">建设单位：建设单位  ｜  监理单位：监理单位  ｜  施工单位：施工总承包单位</text>
+<text x="40.0" y="1392.0" font-size="10.5" fill="#64748b">编制说明：本进度计划采用确定性关键路径法（CPM）与 JGJ/T 121 网络计划规程自动核算闭合，工序工期与现场机械/劳动力资源严格匹配。</text>
+<rect x="1621.0" y="1328.0" width="420.0" height="74.0" fill="#ffffff" stroke="#1e293b" stroke-width="1.1"/>
+<line x1="1621.0" y1="1365.0" x2="2041.0" y2="1365.0" stroke="#334155" stroke-width="0.9"/>
+<line x1="1761.0" y1="1328.0" x2="1761.0" y2="1402.0" stroke="#334155" stroke-width="0.9"/>
+<line x1="1901.0" y1="1328.0" x2="1901.0" y2="1402.0" stroke="#334155" stroke-width="0.9"/>
+<text x="1631.0" y="1351.0" font-size="11" fill="#0f172a">编制：技术负责人</text>
+<text x="1771.0" y="1351.0" font-size="11" fill="#0f172a">审核：项目总工</text>
+<text x="1911.0" y="1351.0" font-size="11" fill="#0f172a">批准：项目经理</text>
+<text x="1631.0" y="1387.0" font-size="11" font-weight="700" fill="#0f172a">图号：施组-进度-01</text>
+<text x="1771.0" y="1387.0" font-size="11" fill="#0f172a">日期：2026-12-28</text>
+<text x="1911.0" y="1387.0" font-size="11" fill="#475467">OpenZebra 制图</text>
+</svg>

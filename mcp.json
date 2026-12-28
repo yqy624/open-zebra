@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "open-zebra": {
+      "command": "open-zebra",
+      "args": ["mcp"]
+    }
+  }
+}
