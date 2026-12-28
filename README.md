@@ -11,6 +11,7 @@
   <img src="https://img.shields.io/badge/Formats-.mpp%20%7C%20.xlsx%20%7C%20.xml%20%7C%20.dxf%20%7C%20.svg%20%7C%20.png-1d4ed8?style=flat-square" alt="Formats">
   <img src="https://img.shields.io/badge/MCP-Stdio%20%26%20Skill%20Ready-7c3aed?style=flat-square" alt="MCP Ready">
   <img src="https://img.shields.io/badge/License-AGPL--3.0--only-111827?style=flat-square" alt="AGPL-3.0">
+  <a href="https://glama.ai/mcp/servers/yqy624/open-zebra"><img src="https://glama.ai/mcp/servers/yqy624/open-zebra/badges/score.svg" alt="OpenZebra MCP server"></a>
 </p>
 
 **No commercial Zebra Progress (¥3,000/yr + cloud login), no MS Project, and no Python/Java/Chrome runtime required.** Drop in a native binary Microsoft Project `.mpp` file or an Excel formula schedule `.xlsx`—or ask any AI Agent in one sentence—to deterministically compute Critical Path Method (CPM) schedules in milliseconds and export **1:1 Field-Authentic WBS Gantt Charts + Chinese National-Standard Dual-Code Time-Scaled Network Diagrams (`双代号时标网络图`, `JGJ/T 121`) + Co-axial Labor Dynamic Curves + Native 300-DPI PNGs + Multi-Layer AutoCAD `.dxf` Drawings**.
@@ -75,6 +76,14 @@ open-zebra serve --port 18945
 cargo test
 cargo clippy --all-targets -- -D warnings
 ```
+
+---
+
+## 🔍 Glama MCP Directory & Online Inspector
+
+You can inspect OpenZebra's MCP tool schemas (`zebra_generate_from_template`, `zebra_import_and_convert`, `zebra_build_custom_schedule`) on the [Glama MCP Server Directory](https://glama.ai/mcp/servers/yqy624/open-zebra):
+- Browse the server's tools, input schemas, and check its quality score at [glama.ai/mcp/servers/yqy624/open-zebra](https://glama.ai/mcp/servers/yqy624/open-zebra);
+- Test MCP JSON-RPC calls interactively using [Glama MCP Inspector](https://glama.ai/mcp/inspector).
 
 ---
 
