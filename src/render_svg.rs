@@ -1607,15 +1607,7 @@ pub fn export_svg_to_png(svg_content: &str, out_png: &Path, scale: f32) -> Resul
         fs::create_dir_all(parent)?;
     }
 
-    let (fontdb, best_family) = shared_fontdb();
-    let opt = usvg::Options {
-        font_family: best_family.clone(),
-        fontdb: Arc::clone(fontdb),
-        ..usvg::Options::default()
-    };
-
-    let tree = usvg::Tree::from_str(svg_content, &opt)
-        .map_err(|e| anyhow!("SVG 解析失败 (usvg): {}", e))?;
+    let tree = parse_drawing(svg_content)?;
 
     let base_size = tree.size();
     let bw = base_size.width().max(1.0);
@@ -1641,4 +1633,49 @@ pub fn export_svg_to_png(svg_content: &str, out_png: &Path, scale: f32) -> Resul
         .save_png(out_png)
         .map_err(|e| anyhow!("写入 PNG 文件失败 ({}): {}", out_png.display(), e))?;
     Ok(out_png.to_path_buf())
+}
+
+fn parse_drawing(svg: &str) -> Result<usvg::Tree> {
+    let (fontdb, family) = shared_fontdb();
+    Ok(usvg::Tree::from_str(
+        svg,
+        &usvg::Options {
+            font_family: family.clone(),
+            fontdb: Arc::clone(fontdb),
+            ..Default::default()
+        },
+    )?)
+}
+
+/// Fit an OpenZebra drawing within an 8 mm border, in PDF points.
+pub fn export_pdf(svg: &str, output: &Path, paper: &str) -> Result<()> {
+    let (w, h) = match paper {
+        "A0" => (1189., 841.),
+        "A1" => (841., 594.),
+        "A2" => (594., 420.),
+        "A3" => (420., 297.),
+        "A4" => (297., 210.),
+        _ => return Err(anyhow!("未知图幅 {paper}")),
+    };
+    let size = parse_drawing(svg)?.size();
+    let (sw, sh) = (size.width(), size.height());
+    let k = ((w - 16.) / sw).min((h - 16.) / sh);
+    let x = (w - sw * k) / 2.;
+    let y = (h - sh * k) / 2.;
+    let start = svg.find("<svg").ok_or_else(|| anyhow!("缺少 SVG 图纸"))?;
+    let sheet = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}mm" height="{h}mm" viewBox="0 0 {w} {h}"><g transform="translate({x} {y}) scale({k})">{}</g></svg>"#,
+        &svg[start..]
+    );
+    let bytes = svg2pdf::to_pdf(
+        &parse_drawing(&sheet)?,
+        Default::default(),
+        svg2pdf::PageOptions { dpi: 96. },
+    )
+    .map_err(|e| anyhow!("PDF 转换失败 {e:?}"))?;
+    if let Some(dir) = output.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    fs::write(output, bytes)?;
+    Ok(())
 }

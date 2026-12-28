@@ -20,6 +20,7 @@ name = "open-zebra"
 path = "src/main.rs"
 
 [dependencies]
+svg2pdf = { version = "0.13", default-features = false, features = ["text"] }
 anyhow = "1"
 chrono = "0.4"
 clap = { version = "4", features = ["derive"] }

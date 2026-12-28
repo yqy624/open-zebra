@@ -28,6 +28,14 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// 将工作台或引擎导出的 SVG 等比排入横向图纸，生成单页矢量 PDF
+    Pdf {
+        input: PathBuf,
+        #[arg(short, long)]
+        output: PathBuf,
+        #[arg(long, default_value = "A3", value_parser = ["A0","A1","A2","A3","A4"])]
+        paper: String,
+    },
     /// 按工程专业工艺母板自动生成全套进度图与 CAD/Word 交付包
     Template {
         #[arg(long = "type", default_value = "tunnel")]
@@ -91,6 +99,13 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
 
     match cli.cmd {
+        Some(Commands::Pdf {
+            input,
+            output,
+            paper,
+        }) => {
+            open_zebra::render_svg::export_pdf(&fs::read_to_string(input)?, &output, &paper)?;
+        }
         Some(Commands::Mcp) => {
             run_mcp_stdio_server()?;
         }

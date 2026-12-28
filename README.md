@@ -68,14 +68,26 @@ open-zebra import ./schedule.mpp --out-dir ./out
 # 3. Extract the embedded zero-install single-file offline HTML workbench for USB / meeting room projection
 open-zebra bundle-html -o ./OpenZebra-Workbench.html
 
-# 4. Run as an MCP stdio server or local Studio HTTP service
+# 4. Export any schedule SVG into a single-page landscape vector PDF (A0-A4, default A3)
+open-zebra pdf ./out/交通洞施工总进度计划_施工进度横道图.svg --paper A3 -o ./out/schedule_A3.pdf
+
+# 5. Run as an MCP stdio server or local Studio HTTP service
 open-zebra mcp
 open-zebra serve --port 18945
 
-# 5. Run full Rust integration test suite & Clippy
+# 6. Run full Rust integration test suite, Clippy, and Playwright workbench E2E suite
 cargo test
 cargo clippy --all-targets -- -D warnings
+node tests/workbench.cjs
 ```
+
+### Interactive Workbench Editing & Print / PDF Layout
+
+Open [web/open-zebra.html](./web/open-zebra.html) (or try the [Live GitHub Pages Workbench](https://yqy624.github.io/open-zebra/)) directly in any browser:
+- **Auto-Draft & 100-Step Undo/Redo**: Drafts persist automatically in `localStorage`; press `Ctrl+Z` / `Ctrl+Y` to undo/redo up to 100 edits, and paste multi-row ranges directly from Excel into the grid.
+- **Direct Canvas Bar & Dependency Dragging**: Drag any Gantt bar horizontally to adjust earliest start dates, drag left/right handles to resize duration, or toggle **Connect Tasks (`连接工序`)** to visually drag `FS / SS / FF / SF` links between bars.
+- **Project Calendars, Productivity Sizing & Baseline Tracking**: Configure custom non-working intervals (`2027-03-03~2027-03-04`) and makeup workdays (`+2027-03-06`), compute durations from equipment productivity, and snapshot **Baselines** (gray baseline bars vs. green actual bars with status-date variance and per-shift labor ceiling checks).
+- **A0–A4 Engineering Sheet & Multi-Page PDF Printing**: Configure `A0`–`A4` landscape/portrait sheets with engineering title blocks and automatic multi-page Gantt row pagination with repeated table headers.
 
 ---
 
