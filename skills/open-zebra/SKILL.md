@@ -1,15 +1,16 @@
 ---
 name: open-zebra
-description: 开源斑马级施工进度计划与网络图纯 Rust 引擎（OpenZebra）。当用户或施工方案编制任务需要排施工工期、把 MS Project (.mpp/.xml) 或 Excel (.xlsx) 转为 1:1 审定版横道图或国标 JGJ/T 121 红黑双代号时标网络图（带波形线自由时差、虚工作、红线关键线路）、绘制同轴劳动力动态分布曲线、导出原生 AutoCAD .dxf 施工附图、或输出施工方案第3章《表3.1-1 施工计划工期表》与 resource_bus.json 时调用。
+description: 开源斑马级施工进度计划与网络图纯 Rust 引擎（OpenZebra v2.1）。当用户或施工方案编制任务需要排施工工期、把 MS Project (.mpp/.xml) 或 Excel (.xlsx) 转为 1:1 审定版横道图或国标 JGJ/T 121 红黑双代号时标网络图（带波形线自由时差、虚工作、红线关键线路）、绘制同轴劳动力动态分布曲线、导出原生 AutoCAD .dxf 与 A0~A4 矢量 PDF 施工附图、或输出施工方案第3章《表3.1-1 施工计划工期表》与 resource_bus.json 时调用。
 ---
 
-# OpenZebra · 工程进度计划与双代号时标网络图技能（100% 纯 Rust 单文件引擎）
+# OpenZebra · 工程进度计划与双代号时标网络图技能（100% 纯 Rust 单文件引擎 v2.1）
 
 ## 核心能力（零运行时依赖确定性引擎）
 
 1. **1:1 现场审定版一表三图同轴输出**：同一自然日历时间标尺同步生成 **9 列标准分部分项横道图 + 国标 `JGJ/T 121` 红黑双代号时标网络图（`①→②` 拓扑节点、水平波形线自由时差 `(FF)`、虚箭线虚工作、红线关键线路） + 下部同轴《劳动力动态分布曲线图》**。
 2. **Project `.mpp` 源文件与 Excel 公式表直吞**：纯 Rust 单文件二进制原生直读 **MS Project 二进制 `.mpp`** / `.xml`、工程 Excel `.xlsx` / `.xls` / `.csv`（自动跳过隐藏辅助列并解析 `=F4+1`、`=E3+3` 单元格公式）及进度表 `.pdf`；若原表未填前置关系，自动推导补齐 `FS` 与 `SS+Lag` 逻辑链。
-3. **全格式无浏览器原生工程交付导出**：一次调用通过内置 `resvg` 纯内存直接生成 `300DPI 高清 PNG`（免 Chrome/浏览器，直插 Word 施工方案）、无损 `SVG`、**原生分图层实心填充 AutoCAD `.dxf` 矢量图纸**、双向互通 `MS Project .xml`、多工作表 `Excel .xlsx`、以及锁死 7 列公共表头的施工方案第 3 章 **`表3.1-1 施工计划工期表`** 与 `resource_bus.json`（明确区分单班最高同时作业人数与白夜两班在册总人数）。
+3. **全格式无浏览器原生工程交付导出（含矢量 PDF 与 AutoCAD `.dxf`）**：一次调用通过内置 `resvg` 与 `svg2pdf` 纯内存直接生成 `300DPI 高清 PNG`（免 Chrome/浏览器，直插 Word 施工方案）、**`A0~A4` 单页横向矢量 `.pdf` 图纸**、无损 `SVG`、**原生分图层实心填充 AutoCAD `.dxf` 矢量图纸**、双向互通 `MS Project .xml`、多工作表 `Excel .xlsx`、以及锁死 7 列公共表头的施工方案第 3 章 **`表3.1-1 施工计划工期表`** 与 `resource_bus.json`。
+4. **单文件交互工作台高级编辑**：支持 100 步 `Ctrl+Z / Ctrl+Y` 撤销重做、Excel 多行粘贴、画布直接拖拽横道条调开工日/工期与拖拽连线（`FS / SS / FF / SF`）、施工停工/补班日历与设备工效推算、基线保存与实际进度偏差对比、以及 `A0~A4` 带图签多页重复表头 PDF 打印。
 
 ## 调用方式
 
@@ -26,9 +27,12 @@ open-zebra template --type tunnel --name "XX隧洞施工总进度计划" --lengt
 # 2. 把任意 MS Project .mpp/.xml 或 Excel 工期表自动补链并转为双图与 CAD .dxf
 open-zebra import ./施工总进度计划.mpp --out-dir ./schedule_out
 
-# 3. 从自定义 JSON 生成全套图纸
+# 3. 将导出的 SVG 等比排入 A0~A4 横向图幅生成单页矢量 PDF（默认 A3）
+open-zebra pdf ./schedule_out/XX隧洞施工总进度计划_施工进度横道图.svg --paper A3 -o ./schedule_out/施工进度横道图_A3.pdf
+
+# 4. 从自定义 JSON 生成全套图纸
 open-zebra export ./project.json --out-dir ./schedule_out --view combo
 
-# 4. 从二进制内直接释放出可拷入 U 盘免安装双击使用的单文件离线工作台 HTML
+# 5. 从二进制内直接释放出可拷入 U 盘免安装双击使用的单文件离线工作台 HTML
 open-zebra bundle-html -o ./OpenZebra-进度计划工作台.html
 ```
