@@ -9,7 +9,7 @@
       document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem('oz-color-scheme') ?? 'light dark';
     } catch (_) {}
   </script>
-  <title>OpenZebra · 开源斑马级工程进度计划工作台（横道图 + 双代号时标网络图 + 劳动力曲线 + CAD DXF）</title>
+  <title>OpenZebra · 施工进度计划工作台</title>
   <style id="printPageRule">
     @page { size: A3 landscape; margin: 8mm; }
     .edit-tools {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
@@ -47,308 +47,498 @@
       &:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
       &:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
 
-      --bg: light-dark(#f1f5f9, #0b111a);
-      --panel: light-dark(#ffffff, #131c2a);
-      --panel-muted: light-dark(#f8fafc, #1a2638);
-      --border: light-dark(#cbd5e1, #2a3b52);
-      --border-strong: light-dark(#94a3b8, #3d5473);
-      --text: light-dark(#0f172a, #e2e8f0);
-      --text-muted: light-dark(#475569, #94a3b8);
-      --brand: light-dark(#0f52ba, #3b82f6);
-      --brand-soft: light-dark(#dbeafe, rgba(59, 130, 246, 0.18));
-      --crit: light-dark(#d92d20, #f87171);
-      --crit-soft: light-dark(#fee2e2, rgba(248, 113, 113, 0.16));
-      --ok: light-dark(#15803d, #4ade80);
-      --warn: light-dark(#b45309, #fbbf24);
-      --radius: 10px;
-      --shadow: 0 6px 22px light-dark(rgba(15, 23, 42, 0.06), rgba(0, 0, 0, 0.35));
+      --bg: light-dark(#f2f2f0, #17191e);
+      --panel: light-dark(#fff, #202329);
+      --panel-muted: light-dark(#f6f7f8, #292d35);
+      --border: light-dark(#e3e5e9, #383d46);
+      --border-strong: light-dark(#d6d9df, #4a515d);
+      --text: light-dark(#23242b, #f1f3f5);
+      --text-muted: light-dark(#606875, #b6becb);
+      --brand: light-dark(#252831, #f1f2f4);
+      --on-brand: light-dark(white, #202329);
+      --brand-soft: light-dark(#fff3e6, #483222);
+      --ink: light-dark(#384150, #ccd1dc);
+      --blue: light-dark(#5084dc, #7cabff);
+      --coral: light-dark(#ed735d, #fa8977);
+      --amber: light-dark(#ed9d23, #ffb743);
+      --green: light-dark(#218265, #5fd6a6);
+      --crit: light-dark(#b63f29, #ff9b89);
+      --warn: light-dark(#945118, #ffc45b);
+      --radius: 12px;
+      --shadow: 0 1px 2px rgb(24 30 42 / 3%);
+      --gutter: clamp(14px, 2.2vw, 44px);
+      --row: 42px;
     }
 
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
-    html, body {
+    html { scroll-padding-top: 76px; }
+    body {
       margin: 0;
-      padding: 0;
-      font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      font: 14px/1.5 Arial, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
       background: var(--bg);
       color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    button, input, textarea, select { font: inherit; color: inherit; }
+    button, summary, select { cursor: pointer; }
+    button { border: 0; background: transparent; padding: 0; }
+    .icon {
+      display: inline-block;
+      width: 17px;
+      height: 17px;
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      vertical-align: middle;
+      pointer-events: none;
+    }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+    .btn, .segments > *, .row-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      white-space: nowrap;
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 500;
       font-size: 13px;
-      line-height: 1.45;
+      border-radius: 7px;
+      transition: background .15s, color .15s, box-shadow .15s;
     }
-
-    :where(button, input, select, textarea, [tabindex="0"]):focus-visible {
-      outline: 2px solid var(--brand);
-      outline-offset: 1px;
-    }
-
-    dialog:modal {
-      overscroll-behavior: contain;
+    .btn {
       border: 1px solid var(--border-strong);
-      border-radius: 14px;
       background: var(--panel);
-      color: var(--text);
-      padding: 20px 22px;
-      max-width: min(760px, 94vw);
-      width: 100%;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      min-height: 35px;
+      padding: 5px 12px;
+      box-shadow: var(--shadow);
     }
-    dialog::backdrop {
-      overflow: hidden;
-      overscroll-behavior: contain;
-      background: rgba(15, 23, 42, 0.55);
-      backdrop-filter: blur(2px);
+    .flat { background: transparent; border-color: transparent; box-shadow: none; padding-inline: 8px; }
+    .icon-btn { width: 35px; padding: 0; }
+    .btn-sm { min-height: 30px; font-size: 13px; padding: 3px 9px; }
+    .btn:hover:not(:disabled), .segments > *:hover, .row-btn:hover { background: var(--panel-muted); color: var(--text); }
+    .btn-primary, nav.segments [aria-current] { background: var(--brand); border-color: transparent; color: var(--on-brand); }
+    .btn-primary:hover:not(:disabled), nav.segments [aria-current]:hover {
+      background: color-mix(in srgb, var(--brand) 83%, var(--panel));
+      color: var(--on-brand);
     }
-
-    header.topbar {
+    .btn:active, .segments > *:active, .row-btn:active { opacity: .78; }
+    .segments {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      border-radius: 9px;
+      padding: 3px;
+      background: light-dark(#eff0f2, #16191f);
+    }
+    .segments > * { min-height: 30px; padding: 4px 12px; color: var(--text-muted); }
+    .segments [aria-pressed=true] { color: var(--text); background: var(--panel); box-shadow: 0 1px 4px #17223b24; font-weight: 600; }
+    .tools, .project-bar, .bar-inner, .card-head, .brand, .table-foot, .legend, .kpi-lbl {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .topbar {
       position: sticky;
       top: 0;
       z-index: 30;
       background: var(--panel);
       border-bottom: 1px solid var(--border);
-      padding: 10px 16px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
     }
-
-    .brand-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
+    .bar-inner, .workspace { max-width: 2048px; margin: auto; padding-inline: var(--gutter); }
+    .bar-inner { min-height: 64px; gap: 32px; }
+    .brand { font-size: 21px; font-weight: 750; letter-spacing: -.8px; }
+    .logo { width: 33px; height: 33px; }
+    .bar-inner .tools, .project-bar .tools { margin-left: auto; }
+    #btnOpenAiTpl .icon { color: light-dark(#d25a1a, #ffac70); }
+    #saveState { font-size: 12px; white-space: nowrap; color: var(--text-muted); }
+    #saveState::before {
+      content: ""; display: inline-block; width: 7px; height: 7px;
+      background: var(--green); border-radius: 50%; margin: 0 6px 1px 4px;
     }
-    .brand-logo {
-      width: 36px;
-      height: 36px;
-      border-radius: 9px;
-      background: linear-gradient(135deg, #0f52ba, #0d9488);
-      color: #fff;
-      font-weight: 900;
-      font-size: 17px;
-      display: grid;
-      place-items: center;
-      letter-spacing: -0.5px;
-    }
-    .brand-title {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 800;
-    }
-    .brand-sub {
-      margin: 0;
-      font-size: 11.5px;
-      color: var(--text-muted);
-    }
-
-    .toolbar-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      min-height: 32px;
-      padding: 5px 11px;
-      border-radius: 8px;
-      border: 1px solid var(--border-strong);
+    #saveState.error::before { background: var(--coral); }
+    .menu { position: relative; }
+    .menu summary { list-style: none; }
+    summary::-webkit-details-marker { display: none; }
+    .menu summary .icon:last-child { width: 14px; }
+    .menu[open] summary .icon:last-child { transform: rotate(180deg); }
+    .flyout {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      z-index: 10;
+      width: min(254px, 90vw);
+      max-height: min(70vh, 420px);
+      overflow: auto;
+      padding: 6px;
       background: var(--panel);
-      color: var(--text);
-      font-size: 12.5px;
-      font-weight: 700;
-      cursor: pointer;
-      white-space: nowrap;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      box-shadow: 0 10px 32px #151b2b22;
     }
-    .btn:hover { background: var(--panel-muted); }
-    .btn-primary { background: var(--brand); border-color: var(--brand); color: #ffffff; }
-    .btn-primary:hover { filter: brightness(1.08); background: var(--brand); }
-    .btn-crit { background: var(--crit); border-color: var(--crit); color: #ffffff; }
-    .btn-sm { min-height: 25px; padding: 2px 7px; font-size: 11.5px; border-radius: 6px; }
-    .btn.active { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
-
-    .workspace {
-      max-width: 1760px;
-      margin: 0 auto;
-      padding: 12px 16px 36px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
+    .flyout .btn { width: 100%; justify-content: flex-start; border: none; box-shadow: none; min-height: 38px; gap: 11px; }
+    .flyout small { color: var(--text-muted); margin-left: auto; font-size: 12px; }
+    .flyout p { border-top: 1px solid var(--border); margin: 5px 6px 0; padding: 10px 6px 5px; font-size: 12px; color: var(--text-muted); }
+    .flyout label { display: flex; align-items: center; padding: 6px; cursor: pointer; font-size: 13px; gap: 5px; }
+    #dropZone { display: none; }
+    #dropZone.dragover {
+      position: fixed; inset: 12px; display: flex; z-index: 90;
+      align-items: center; justify-content: center; gap: 12px;
+      background: color-mix(in srgb, var(--panel) 92%, transparent);
+      border: 2px dashed var(--brand); border-radius: var(--radius);
+      font-size: 20px; font-weight: 600; pointer-events: none;
     }
-
-    .drop-banner {
-      border: 1.5px dashed var(--border-strong);
-      background: var(--panel);
-      border-radius: var(--radius);
-      padding: 9px 14px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      transition: border-color 0.15s, background 0.15s;
-    }
-    .drop-banner.dragover {
-      border-color: var(--brand);
-      background: var(--brand-soft);
-    }
-
+    .workspace { display: flex; flex-direction: column; padding-bottom: 32px; gap: 18px; }
+    .project-bar { margin-top: 22px; gap: 12px; flex-wrap: wrap; }
+    h1 { font-size: 20px; margin: 0; font-weight: 700; letter-spacing: -.4px; overflow-wrap: anywhere; }
     .kpi-strip {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 10px;
+      grid-template-columns: 1fr 1.35fr 1fr 1fr;
+      gap: 16px;
     }
-    .kpi-card {
+    .card, .kpi-card {
+      border-radius: var(--radius);
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 10px 13px;
       box-shadow: var(--shadow);
+      min-width: 0;
     }
-    .kpi-card.crit { border-color: var(--crit); background: var(--crit-soft); }
-    .kpi-lbl { font-size: 11.5px; color: var(--text-muted); font-weight: 700; }
-    .kpi-val { font-size: 18px; font-weight: 900; margin-top: 2px; }
-    .kpi-card.crit .kpi-val { color: var(--crit); }
+    .kpi-card { position: relative; padding: 16px 20px; overflow: hidden; }
+    .kpi-lbl { font-size: 13px; color: var(--text-muted); gap: 7px; }
+    .kpi-val { margin-top: 7px; font-size: 25px; line-height: 1.25; font-weight: 600; letter-spacing: -.6px; }
+    .kpi-val small, .kpi-val em { font-size: 14px; font-weight: 500; color: var(--text-muted); letter-spacing: 0; font-style: normal; }
+    .kpi-val em { margin-inline: 3px; opacity: .65; color: var(--text-muted); font-size: 20px; }
+    #kpiDateSpan { font-size: clamp(17px, 1.5vw, 22px); line-height: 31px; white-space: nowrap; }
+    #kpiDateSpan .icon { width: 19px; margin-inline: 4px; color: var(--text-muted); vertical-align: -1px; }
+    .crane { position: absolute; right: 0; bottom: 0; height: 96%; color: light-dark(#86909c, #808998); }
+    #critRing {
+      display: grid; place-items: center; position: absolute; right: 21px; top: 50%; transform: translateY(-50%);
+      width: 54px; height: 54px; border-radius: 50%; background: conic-gradient(var(--coral) var(--pct), var(--border) 0);
+    }
+    #critRing::before {
+      content: attr(data-value); display: grid; place-items: center; border-radius: 50%; background: var(--panel);
+      width: 42px; height: 42px; font-weight: 600; font-size: 12px;
+    }
+    #workersChart {
+      display: flex; align-items: end; justify-content: end; gap: 3px; width: 29%; height: 38px;
+      position: absolute; bottom: 19px; right: 20px;
+    }
+    #workersChart i { max-width: 6px; min-height: 2px; flex: 1; background: var(--blue); border-radius: 2px 2px 0 0; opacity: .68; }
+    #workersChart .peak { opacity: 1; }
+    .card-head { padding: 14px 18px; justify-content: space-between; flex-wrap: wrap; }
+    .card-title { margin: 0; font-size: 17px; font-weight: 650; }
+    .split { gap: 0; }
+    .split > button { border-radius: 7px 0 0 7px; }
+    .split summary { padding-inline: 7px; border-radius: 0 7px 7px 0; border-left-color: #9699a577; }
+    .split .flyout { left: -96px; right: auto; width: 172px; }
+    .divider { height: 18px; border-left: 1px solid var(--border-strong); margin-inline: 3px; }
+    .edit-actions { gap: 5px; }
+    #editor.expanded { position: fixed; z-index: 40; inset: 0; display: flex; flex-direction: column; border-radius: 0; }
+    #editor.expanded .table-wrapper { max-height: none; flex: 1; }
+    body:has(#editor.expanded) { overflow: hidden; }
 
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px 14px;
-      box-shadow: var(--shadow);
-    }
-    .card-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-    .card-title {
-      margin: 0;
-      font-size: 14.5px;
-      font-weight: 800;
-    }
-
-    .meta-bar {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .field { display: flex; flex-direction: column; gap: 3px; }
-    .field label { font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
-    input[type="text"], input[type="date"], input[type="number"], select, textarea {
-      min-height: 31px;
-      padding: 4px 8px;
-      border-radius: 7px;
-      border: 1px solid var(--border-strong);
-      background: var(--panel);
-      color: var(--text);
-      font-family: inherit;
-      font-size: 12.5px;
-    }
-
-    /* Sticky Responsive Spreadsheet Table (Modern Web Guidance) */
+    /* The overview and the full editor share the same cells and scroll position. */
     .table-wrapper {
       overflow: auto;
-      max-inline-size: 100%;
-      max-block-size: 380px;
-      container-type: inline-size;
-      border: 1px solid var(--border);
-      border-radius: 9px;
+      max-height: clamp(400px, calc(100dvh - 370px), 800px);
+      max-height: calc(43px + round(down, clamp(378px, 100dvh - 409px, 756px), var(--row)));
+      scroll-padding: var(--row) 0 0 51px;
+      border-block: 1px solid var(--border);
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-strong) transparent;
     }
-    table.grid-table {
+    .grid-table {
+      table-layout: fixed;
       width: 100%;
-      min-width: 1080px;
+      min-width: 1140px;
       border-collapse: separate;
       border-spacing: 0;
-      font-size: 12.5px;
-    }
-    table.grid-table thead {
-      position: sticky;
-      inset-block-start: 0;
-      z-index: 4;
-    }
-    table.grid-table thead th {
-      background: var(--panel-muted);
-      border-bottom: 1.5px solid var(--border-strong);
-      padding: 7px 8px;
-      text-align: left;
-      font-weight: 800;
-      white-space: nowrap;
-    }
-    table.grid-table tbody th {
-      position: sticky;
-      inset-inline-start: 0;
-      z-index: 2;
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
-      border-right: 1px solid var(--border);
-      padding: 4px 8px;
+      font-size: 13px;
       text-align: center;
-      font-weight: 800;
-      cursor: pointer;
     }
-    table.grid-table tbody td {
+    .grid-table thead { position: sticky; top: 0; z-index: 4; }
+    .grid-table :is(th, td) {
       border-bottom: 1px solid var(--border);
-      padding: 4px 6px;
-      vertical-align: middle;
+      height: var(--row); padding: 0 4px; white-space: nowrap;
     }
-    table.grid-table tr.is-summary {
-      background: var(--panel-muted);
-      font-weight: 800;
-    }
-    table.grid-table tr.is-crit td {
-      background: light-dark(rgba(254, 226, 226, 0.35), rgba(248, 113, 113, 0.08));
-    }
-    table.grid-table tr.is-spotlight th,
-    table.grid-table tr.is-spotlight td {
-      background: var(--brand-soft);
-    }
+    .grid-table th { font-weight: 500; color: var(--text-muted); }
+    .grid-table thead th { background-color: var(--panel-muted); height: 41px; }
+    .grid-table :is(.col-seq,tbody th) { position: sticky; left: 0; z-index: 2; }
+    .col-seq { width: 50px; }
+    .col-wbs { width: 62px; }
+    .grid-table .col-name { width: clamp(265px, 22.5vw, 390px); padding-left: 9px; text-align: left; }
+    .col-dur { width: 74px; }
+    .col-pred { width: 90px; }
+    .col-date { width: 115px; }
+    .extra { width: 88px; }
+    .col-note { width: 135px; }
+    #editor:not(.all-fields) .extra, .all-fields .timeline, .all-fields .legend { display: none; }
+    .all-fields .grid-table { min-width: 1410px; }
+    .all-fields .col-name { width: auto; }
+    .all-fields .col-wbs { width: 114px; }
+    .grid-table tr { --paper: var(--panel); }
+    .grid-table tbody :is(th,td) { background-color: var(--paper); }
+    .grid-table tbody tr:last-child > * { border-bottom: none; }
+    .grid-table .is-summary { --paper: var(--panel-muted); font-weight: 600; }
+    .grid-table tbody tr:hover { --paper: light-dark(#f1f5fb, #313743); }
+    .grid-table tbody tr.is-spotlight { --paper: var(--brand-soft); }
+    .outside-path .bar { opacity: .24; }
+    .grid-table .is-spotlight th { box-shadow: inset 3px 0 var(--amber); }
+    .all-fields .is-crit th button { color: var(--crit); font-weight: 700; }
     .cell-input {
-      width: 100%;
-      min-height: 27px !important;
-      padding: 2px 6px !important;
-      border: 1px solid transparent !important;
-      background: transparent !important;
-      border-radius: 5px !important;
+      width: 100%; min-width: 0; height: 30px;
+      padding: 2px 3px;
+      background: transparent;
+      text-align: center;
+      font: inherit;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      text-overflow: ellipsis;
     }
-    .cell-input:hover, .cell-input:focus {
-      border-color: var(--border-strong) !important;
-      background: var(--panel) !important;
+    .cell-input:disabled { color: inherit; opacity: 1; -webkit-text-fill-color: currentColor; }
+    .cell-input:hover:not(:disabled), .cell-input:focus { border-color: var(--border-strong); background: var(--panel); }
+    input.cell-input[type=number] { appearance: textfield; }
+    .cell-input::-webkit-inner-spin-button { appearance: none; }
+    td[data-date] { position: relative; }
+    td[data-date]:not(:hover,:focus-within)::after {
+      content: attr(data-date); position: absolute; inset: 0;
+      display: grid; place-items: center; pointer-events: none;
     }
-
-    .svg-viewport {
-      overflow: auto;
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      background: #ffffff;
-      padding: 8px;
-      max-height: 82vh;
+    td[data-date]:not(:hover,:focus-within) input { opacity: 0; }
+    .cell-input[type=date] { position: relative; padding-inline: 5px; }
+    .cell-input::-webkit-calendar-picker-indicator { position: absolute; right: 2px; padding: 1px; opacity: 0; }
+    .cell-input:is(:hover,:focus)::-webkit-calendar-picker-indicator { opacity: .9; }
+    .cell-input:is(:hover,:focus)[type=date] { font-size: 12px; padding-inline: 2px 14px; }
+    .cell-input:is([data-col=name],[data-col=note]) { text-align: left; }
+    .cell-input::placeholder { color: var(--text-muted); font-weight: 400; }
+    .row-btn { width: 26px; height: 28px; border-radius: 5px; color: var(--text-muted); }
+    .row-btn .icon { width: 15px; height: 15px; }
+    .row-btn:hover { background: var(--border); }
+    .b-del:hover { color: var(--crit); }
+    .wbs, .task-name { position: relative; }
+    .c-wbs, .c-float { color: var(--text-muted); font-size: 12px; }
+    .row-tools, .indent-tools { display: flex; align-items: center; }
+    .row-tools { position: absolute; top: 50%; right: 0; transform: translateY(-50%); opacity: 0; background: var(--paper); }
+    .row-tools:focus-within, tr:hover .row-tools { opacity: 1; }
+    @media (hover: hover) {
+      .task-name:has(input:focus) .row-tools { display: none; }
     }
-    .svg-viewport svg {
-      display: block;
-      max-width: none;
+    .indent-tools { position: absolute; inset: 0; justify-content: center; opacity: 0; }
+    .indent-tools:is(:hover,:focus-within), .all-fields .indent-tools { opacity: 1; }
+    .wbs:has(.indent-tools:is(:hover,:focus-within)) .c-wbs { visibility: hidden; }
+    .all-fields .wbs { padding-right: 55px; }
+    .all-fields .indent-tools { left: auto; }
+    .all-fields .wbs .c-wbs { visibility: visible; }
+    .task-title { display: flex; align-items: center; padding-left: var(--indent); }
+    .fold { flex: none; }
+    .fold[aria-expanded=false] { transform: rotate(-90deg); }
+    .timeline {
+      position: relative;
+      border-left: 1px solid var(--border-strong);
+      background-image: var(--lines);
+      background-clip: padding-box;
     }
+    .grid-table .timeline { padding: 0; }
+    .bar::after { content: ""; position: absolute; inset: -7px 0; }
+    .timeline .tick { position: absolute; inset-block: 0; display: grid; place-items: center; overflow: hidden; font-size: 12px; line-height: 1.2; }
+    .timeline .bar {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      height: 13px; min-width: 3px; border-radius: 3px;
+      background: var(--blue);
+    }
+    .timeline .bar:hover { filter: brightness(.9); }
+    .bar.editable { cursor: grab; touch-action: none; }
+    .bar.editable::after { content:''; position:absolute; right:-3px; top:-3px; bottom:-3px; width:min(10px, calc(40% + 3px)); cursor:ew-resize; }
+    .bar.editable:hover::after { background:linear-gradient(90deg,transparent 40%,white 40% 56%,transparent 56%); }
+    #dragTip { position:fixed; z-index:9999; pointer-events:none; background:#18304b; color:white; padding:6px 10px; border-radius:5px; font-size:13px; }
+    #contractBadge { color:#076445; background:#def7ec; padding:3px 6px; border-radius:4px; font-size:12px; }
+    #contractBadge.late { color:#ac2424; background:#ffe6e6; }
+    .timeline .bar:focus-visible { box-shadow: inset 0 0 0 2px var(--text); }
+    .is-crit .bar, .legend .crit::before { background-color: var(--coral); }
+    .is-summary .bar, .legend .sum::before {
+      height: 10px; background: var(--ink); border-radius: 1px;
+      clip-path: polygon(0 0,100% 0,100% 100%,calc(100% - 5px) 50%,5px 50%,0 100%);
+    }
+    .timeline .milestone, .legend .mile::before { width: 11px; height: 11px; border-radius: 1px; background: var(--amber); }
+    .timeline .milestone { transform: translate(-50%,-50%) rotate(45deg); }
+    .legend .mile::before { transform: rotate(45deg); }
+    .table-foot { justify-content: space-between; padding: 12px 20px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); }
+    .legend { gap: 18px; }
+    .legend span { display: inline-flex; align-items: center; gap: 7px; }
+    .legend span::before { content: ""; width: 18px; height: 9px; border-radius: 2px; background: var(--blue); }
+    #drawings .edit-tools { margin: 0 18px 14px; }
+    .svg-viewport { max-height: 78vh; overflow: auto; background: white; border-top: 1px solid var(--border); padding: 6px; border-radius: 0 0 12px 12px; }
+    .svg-viewport svg { display: block; max-width: none; }
     .svg-task-hit { cursor: pointer; }
-    .svg-task-hit:hover { filter: brightness(0.95); }
-
+    .svg-task-hit:hover { filter: brightness(.95); }
     .spotlight-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 4px 12px;
-      border-radius: 999px;
-      background: #fef3c7;
-      color: #92400e;
-      border: 1px solid #f59e0b;
-      font-weight: 700;
-      font-size: 12px;
+      display: flex; position: fixed; z-index: 50; bottom: 14px; left: 50%; transform: translateX(-50%);
+      max-width: 96vw; width: max-content; align-items: center; gap: 10px;
+      padding: 7px 8px 7px 15px; border-radius: 10px; background: var(--brand); color: var(--on-brand);
+      font-size: 13px; box-shadow: 0 4px 16px #151b2b33;
+    }
+    #spotlightText { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+    dialog:modal {
+      overscroll-behavior: contain;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel);
+      color: var(--text);
+      padding: 22px;
+      max-width: 94vw;
+      width: min(760px, 94vw);
+      max-height: 92dvh;
+      box-shadow: 0 20px 50px #0d142733;
+    }
+    dialog::backdrop { background: #12182680; backdrop-filter: blur(2px); }
+    dialog :is(input:not([type=checkbox]), select, textarea), #relType {
+      min-height: 34px; min-width: 0; padding: 6px 8px; max-width: 100%;
+      border: 1px solid var(--border-strong); border-radius: 6px;
+      background: var(--panel); font-size: 13px;
+    }
+    #projectDialog .card-head { padding: 0 0 20px; }
+    .meta-bar { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }
+    .meta-bar .field:first-child { grid-column: span 2; }
+    .field { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 13px; color: var(--text-muted); }
+    #sheetFields label { min-width: 0; }
+    #preview { border-radius: 6px; }
+    .toast { max-width: 92vw; }
+
+    @media (max-width: 1360px) {
+      .kpi-card { padding-inline: 16px; }
+      .crane { height: 80%; }
+      #workersChart { width: 23%; gap: 2px; right: 12px; }
+      .kpi-val { font-size: 23px; }
+    }
+    @media (max-width: 1160px) {
+      .kpi-strip { gap: 10px; }
+      .kpi-card { padding: 14px; }
+      #kpiCritCount { font-size: 21px; }
+      #critRing { right: 12px; }
+      .crane { height: 65%; }
+      #workersChart { display: none; }
+      h1 { font-size: 18px; }
+      .bar-inner { gap: 16px; }
+      #saveState { order: 1; }
+    }
+    @media (min-width: 761px) and (max-width: 1199px) {
+      #editor:not(.all-fields) .grid-table { min-width: 0; }
+      #editor:not(.all-fields) :is(.col-date,td[data-date],td.c-start,td.c-end) { display: none; }
+    }
+    @media (min-width: 761px) and (max-width: 980px) {
+      #editor:not(.all-fields) :is(.col-pred,td:has([data-col=pred]),.col-wbs,.wbs) { display: none; }
+    }
+    @media (max-width: 980px) {
+      .kpi-strip { grid-template-columns: 1fr 1.35fr; }
+      .bar-inner nav { display: none; }
+      #workersChart { display: flex; }
+      .project-bar .tools { margin-left: 0; }
+      .project-bar h1 { width: 100%; }
+      .crane { height: 92%; }
+      #editor .card-head { padding-inline: 10px; }
+    }
+    @media (max-width: 700px) {
+      .bar-inner { gap: 6px; min-height: 58px; }
+      .brand { font-size: 17px; gap: 5px; }
+      .logo { width: 26px; }
+      .bar-inner .tools, .project-bar .tools { gap: 5px; }
+      .bar-inner .btn { padding: 4px 7px; gap: 3px; }
+      #btnOpenAiTpl span, .bar-inner summary .icon:last-child { display: none; }
+      .project-bar { margin-top: 14px; gap: 10px; }
+      .project-bar .btn { padding: 5px 8px; gap: 4px; flex: auto; }
+      .bar-inner .flyout { right: -38px; }
+      .workspace { gap: 12px; }
+      .kpi-card { padding: 12px; }
+      .kpi-val { font-size: 21px; }
+      .kpi-lbl { font-size: 12px; gap: 5px; }
+      #kpiDateSpan { font-size: 15px; letter-spacing: -.3px; line-height: 26px; }
+      #kpiDateSpan .icon { width: 15px; margin-inline: 0; vertical-align: middle; }
+      #critRing, .crane, #workersChart, #saveState:not(.error) { display: none; }
+      .card-head, .table-foot { gap: 8px; padding: 10px 12px; }
+      .project-bar .tools, .view-tools, .edit-actions { width: 100%; justify-content: space-between; }
+      .view-tools .segments { flex: 1; }
+      .segments > * { padding-inline: 8px; font-size: 12px; flex: auto; }
+      .edit-actions .btn { font-size: 12px; gap: 4px; padding-inline: 6px; }
+      .legend { gap: 12px; flex-wrap: wrap; }
+      .legend span { gap: 5px; }
+      .legend span::before { width: 13px; }
+      #drawings .segments { flex-wrap: wrap; }
+      .table-wrapper { max-height: 65dvh; }
+      .grid-table .col-name { width: 210px; }
+      .meta-bar { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .meta-bar .field:first-child { grid-column: 1/-1; }
+      dialog:modal { padding: 14px; }
+      #dlgAiTpl .field { grid-column: span 2; }
+      #dlgPlanMd > div { flex-wrap: wrap; }
+    }
+    @media (max-width: 500px) {
+      .kpi-strip { grid-template-columns: .84fr 1.16fr; gap: 8px; }
+      .kpi-card { padding: 10px; border-radius: 9px; }
+      .kpi-val { font-size: 20px; margin-top: 3px; }
+      #kpiDateSpan { font-size: clamp(12px, 3.35vw, 15px); }
+      .bar-inner summary .icon { display: none; }
+      .bar-inner .menu:first-of-type .flyout { right: -90px; }
+      .bar-inner .icon-btn { width: 30px; }
+      .edit-actions { gap: 0; }
+    }
+    @media (max-width: 370px) {
+      .kpi-strip { grid-template-columns: 1fr 1.2fr; }
+      .brand { font-size: 0; gap: 0; }
+      #kpiDateSpan { white-space: normal; line-height: 18px; }
+      .project-bar .btn .icon, .divider { display: none; }
+    }
+    @media (pointer: coarse) {
+      :root { --row: 48px; }
+      .btn, .segments > *, .menu button.btn, .row-btn { min-height: 44px; }
+      .row-tools { opacity: 1; position: static; transform: none; }
+      .task-name { display: flex; align-items: center; }
+      .task-title { flex: 1; min-width: 0; }
+      .row-btn { width: 36px; }
+      .col-wbs { width: 80px; }
+      #editor:not(.all-fields) .indent-tools { display: none; }
+      .all-fields .col-wbs { width: 132px; }
+      .all-fields .wbs { padding-right: 72px; }
+      .grid-table .col-name { width: 290px; }
+      .all-fields .grid-table { min-width: 1500px; }
+    }
+    /* On small screens each overview row has a second line for the same time scale. */
+    @media (max-width: 760px) {
+      #editor:not(.all-fields) {
+        .grid-table, thead, tbody { display: block; min-width: 0; }
+        .grid-table tr {
+          display: grid;
+          grid-template-columns: 42px minmax(0,1fr) 60px;
+          background-color: var(--paper);
+          align-items: center;
+          border-bottom: 1px solid var(--border);
+          padding-inline: 5px;
+        }
+        .grid-table thead tr { background-color: var(--panel-muted); }
+        .grid-table :is(th,td) { width: auto; min-width: 0; border: 0; height: auto; padding: 0; }
+        .grid-table th { font-size: 12px; }
+        .grid-table .col-name { padding-inline-start: 5px; }
+        .grid-table :is(.col-seq,tbody th) { position: static; }
+        .grid-table thead th { padding-top: 6px; }
+        .grid-table :is(.col-wbs,.wbs,.col-pred,.col-date,td:nth-child(n+6):not(.timeline),.row-tools) { display: none; }
+        .grid-table .task-title { padding-left: min(var(--indent), 22px); }
+        .grid-table .task-name { display: block; }
+        .task-title .fold { width: 22px; min-height: 36px; }
+        .task-title .cell-input { padding-inline: 1px; }
+        .grid-table .timeline { grid-column: 1/-1; margin: 0 6px; height: 22px; }
+        .grid-table .tick { font-size: 10px; line-height: 1.05; }
+        .grid-table .bar { height: 9px; }
+        .grid-table .milestone { width: 9px; }
+        .table-wrapper { scroll-padding-top: 55px; }
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; }
     }
 
     .warn-box {
@@ -395,12 +585,69 @@
   </style>
 </head>
 <body>
+  <!-- Lucide icons
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+-->
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="oz-PanelsTopLeft" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></symbol>
+    <symbol id="oz-Layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></symbol>
+    <symbol id="oz-Sparkles" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></symbol>
+    <symbol id="oz-Upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></symbol>
+    <symbol id="oz-ChevronDown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="oz-FolderOpen" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="oz-ClipboardPaste" viewBox="0 0 24 24"><path d="M15 2H9a1 1 0 0 0-1 1v2c0 .6.4 1 1 1h6c.6 0 1-.4 1-1V3c0-.6-.4-1-1-1Z"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2M16 4h2a2 2 0 0 1 2 2v2M11 14h10"/><path d="m17 10 4 4-4 4"/></symbol>
+    <symbol id="oz-Download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+    <symbol id="oz-Save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></symbol>
+    <symbol id="oz-Printer" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
+    <symbol id="oz-DraftingCompass" viewBox="0 0 24 24"><path d="m12.99 6.74 1.93 3.44"/><path d="M19.136 12a10 10 0 0 1-14.271 0"/><path d="m21 21-2.16-3.84"/><path d="m3 21 8.02-14.26"/><circle cx="12" cy="5" r="2"/></symbol>
+    <symbol id="oz-Image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+    <symbol id="oz-PenTool" viewBox="0 0 24 24"><path d="M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z"/><path d="m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18"/><path d="m2.3 2.3 7.286 7.286"/><circle cx="11" cy="11" r="2"/></symbol>
+    <symbol id="oz-FileSpreadsheet" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/></symbol>
+    <symbol id="oz-FileText" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+    <symbol id="oz-Moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="oz-Settings2" viewBox="0 0 24 24"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></symbol>
+    <symbol id="oz-CalendarDays" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></symbol>
+    <symbol id="oz-Clock3" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16.5 12"/></symbol>
+    <symbol id="oz-CalendarRange" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M17 14h-6"/><path d="M13 18H7"/><path d="M7 14h.01"/><path d="M17 18h.01"/></symbol>
+    <symbol id="oz-GitFork" viewBox="0 0 24 24"><circle cx="12" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><path d="M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9"/><path d="M12 12v3"/></symbol>
+    <symbol id="oz-Users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="oz-Plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="oz-FolderPlus" viewBox="0 0 24 24"><path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="oz-Diamond" viewBox="0 0 24 24"><path d="M2.7 10.3a2.41 2.41 0 0 0 0 3.41l7.59 7.59a2.41 2.41 0 0 0 3.41 0l7.59-7.59a2.41 2.41 0 0 0 0-3.41l-7.59-7.59a2.41 2.41 0 0 0-3.41 0Z"/></symbol>
+    <symbol id="oz-Link2" viewBox="0 0 24 24"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" x2="16" y1="12" y2="12"/></symbol>
+    <symbol id="oz-Undo2" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
+    <symbol id="oz-Redo2" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/></symbol>
+    <symbol id="oz-ChartGantt" viewBox="0 0 24 24"><path d="M10 6h8"/><path d="M12 16h6"/><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M8 11h7"/></symbol>
+    <symbol id="oz-Table2" viewBox="0 0 24 24"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></symbol>
+    <symbol id="oz-Maximize2" viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></symbol>
+    <symbol id="oz-Network" viewBox="0 0 24 24"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></symbol>
+    <symbol id="oz-ChartNoAxesCombined" viewBox="0 0 24 24"><path d="M12 16v5"/><path d="M16 14v7"/><path d="M20 10v11"/><path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"/><path d="M4 18v3"/><path d="M8 14v7"/></symbol>
+    <symbol id="oz-Minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="oz-ArrowRight" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="oz-Minimize2" viewBox="0 0 24 24"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" x2="21" y1="10" y2="3"/><line x1="3" x2="10" y1="21" y2="14"/></symbol>
+    <symbol id="oz-ChevronLeft" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="oz-ChevronRight" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="oz-Trash2" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></symbol>
+    <symbol id="oz-Sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+  </svg>
   <dialog id="control" aria-label="施工日历与进度">
     <form id="controlForm">
       <div class="edit-tools"><strong>施工日历与进度</strong>
         <button class="btn" type="button" id="baseSave">保存当前基线</button>
-        <button class="btn" type="button" id="ctrlClose" style="margin-left:auto">关闭</button>
-        <button class="btn btn-primary" id="ctrlApply">应用</button>
       </div>
       <div class="planning">
         <label>项目日历<select id="week"><option value="7">连续施工</option><option value="6">周日休</option><option value="5">周末双休</option></select></label>
@@ -420,6 +667,10 @@
     </form>
     <p id="resourceSummary"></p>
     <div style="overflow:auto;max-height:26vh"><table><thead><tr><th>工序</th><th>基线完成</th><th>计划完成</th><th>实际完成</th><th>完成偏差</th><th>人班</th></tr></thead><tbody id="comparison"></tbody></table></div>
+    <div class="edit-tools" style="justify-content:flex-end">
+      <button class="btn" type="button" id="ctrlClose">取消</button>
+      <button class="btn btn-primary" form="controlForm" id="ctrlApply">应用设置</button>
+    </div>
   </dialog>
   <style id="paperStyle"></style>
   <div id="printPages"></div>
@@ -444,82 +695,53 @@
     <div id="preview"></div>
   </dialog>
   <header class="topbar">
-    <div class="brand-row">
-      <div class="brand-logo" aria-hidden="true">OZ</div>
-      <div>
-        <h1 class="brand-title">OpenZebra · 开源斑马级施工进度计划引擎</h1>
-        <p class="brand-sub">Excel 拖入自动链逻辑 · 单元格直输 1SS+5 · 横道图 + 双代号时标网络图 + 劳动力曲线 + AutoCAD .dxf</p>
+    <div class="bar-inner">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
+          <path d="M7 3h28L19 21H9L20 9H2zM29 33H1l16-18h10L16 27h18z"/>
+          <path fill="#f67939" d="M4 12h9l-5 6H0zM32 24h-9l5-6h8z"/>
+        </svg>
+        OpenZebra
       </div>
-    </div>
-
-    <div class="toolbar-actions">
-      <button type="button" class="btn btn-primary" id="btnOpenAiTpl">⚡ AI 工程工艺自动排期</button>
-      <label class="btn" for="fileImportInput" style="cursor:pointer;">📂 导入 Project (.mpp/.xml) / Excel</label>
-      <input id="fileImportInput" type="file" accept=".mpp,.xlsx,.csv,.tsv,.xml,.json" hidden>
-      <button type="button" class="btn" id="btnPasteExcel">📋 粘贴 Excel 表</button>
-
-      <button type="button" class="btn btn-crit" id="btnExportDxf">📐 导出 CAD (.dxf)</button>
-      <button type="button" class="btn" id="btnExportPng">🖼 300DPI 高清图 (.png)</button>
-      <button type="button" class="btn" id="btnExportSvg">✒ 矢量图 (.svg)</button>
-      <button type="button" class="btn" id="btnPrintPdf">图纸设置 / PDF</button>
-      <button type="button" class="btn" id="btnExportPlanMd">📑 方案《表3.1-1》直出</button>
-      <button type="button" class="btn" id="btnExportMspXml">🔄 Project (.xml)</button>
-      <button type="button" class="btn" id="btnSaveJson">💾 保存 (.json)</button>
-      <button type="button" class="btn btn-sm" id="btnThemeToggle" title="切换明暗主题">🌓 主题</button>
+      <nav aria-label="工作台" class="segments">
+        <a href="#plan" aria-current="location"><svg class="icon" aria-hidden="true"><use href="#oz-PanelsTopLeft"/></svg> 计划编制</a>
+        <a href="#drawings"><svg class="icon" aria-hidden="true"><use href="#oz-Layers"/></svg> 图纸预览</a>
+      </nav>
+      <div class="tools">
+        <button class="btn flat" id="btnOpenAiTpl" aria-label="智能排期" title="按工程模板智能排期"><svg class="icon" aria-hidden="true"><use href="#oz-Sparkles"/></svg> <span>智能排期</span></button>
+        <details class="menu">
+          <summary class="btn"><svg class="icon" aria-hidden="true"><use href="#oz-Upload"/></svg> 导入 <svg class="icon" aria-hidden="true"><use href="#oz-ChevronDown"/></svg></summary>
+          <div class="flyout">
+            <button class="btn" id="chooseFile"><svg class="icon" aria-hidden="true"><use href="#oz-FolderOpen"/></svg> 打开本地文件</button>
+            <input id="fileImportInput" type="file" accept=".mpp,.xlsx,.csv,.tsv,.xml,.json" hidden>
+            <button class="btn" id="btnPasteExcel"><svg class="icon" aria-hidden="true"><use href="#oz-ClipboardPaste"/></svg> 粘贴 Excel 表格</button>
+            <p>可直接拖入 Project、Excel、CSV、TSV 或 JSON 文件。</p>
+            <label><input type="checkbox" id="chkAutoLink" checked> 自动推导空白前置关系</label>
+          </div>
+        </details>
+        <details class="menu">
+          <summary class="btn btn-primary"><svg class="icon" aria-hidden="true"><use href="#oz-Download"/></svg> 导出 <svg class="icon" aria-hidden="true"><use href="#oz-ChevronDown"/></svg></summary>
+          <div class="flyout">
+            <button class="btn" id="btnSaveJson"><svg class="icon" aria-hidden="true"><use href="#oz-Save"/></svg> 保存项目 <small>JSON</small></button>
+            <button class="btn" id="exportPdf"><svg class="icon" aria-hidden="true"><use href="#oz-Printer"/></svg> 打印与图纸设置 <small>PDF</small></button>
+            <button class="btn" id="btnExportDxf"><svg class="icon" aria-hidden="true"><use href="#oz-DraftingCompass"/></svg> AutoCAD 图纸 <small>DXF</small></button>
+            <button class="btn" id="btnExportPng"><svg class="icon" aria-hidden="true"><use href="#oz-Image"/></svg> 高清图 · 300 DPI <small>PNG</small></button>
+            <button class="btn" id="btnExportSvg"><svg class="icon" aria-hidden="true"><use href="#oz-PenTool"/></svg> 矢量图 <small>SVG</small></button>
+            <button class="btn" id="btnExportMspXml"><svg class="icon" aria-hidden="true"><use href="#oz-FileSpreadsheet"/></svg> Microsoft Project <small>XML</small></button>
+            <button class="btn" id="btnExportPlanMd"><svg class="icon" aria-hidden="true"><use href="#oz-FileText"/></svg> 施工方案表 3.1-1 <small>MD</small></button>
+          </div>
+        </details>
+        <button class="btn flat icon-btn" id="btnThemeToggle" title="切换明暗主题" aria-label="切换明暗主题"><svg class="icon" aria-hidden="true"><use href="#oz-Moon"/></svg></button>
+      </div>
     </div>
   </header>
 
-  <main class="workspace">
-    <!-- Drag-and-drop Excel Quick Banner -->
-    <div class="drop-banner no-print" id="dropZone">
-      <div>
-        <strong>💡 总工极速模式：</strong>把任意 MS Project 源文件 <code>.mpp</code> / <code>.xml</code> 或工程 Excel <code>.xlsx</code> / <code>.csv</code> 直接拖进本窗口，免装 Project 1 秒解析全部工序层级与前置搭接！点击任意工序序号或图形箭线可开启<strong>「单线聚光灯高亮」</strong>。
-      </div>
-      <label style="display:inline-flex;align-items:center;gap:6px;font-weight:700;cursor:pointer;">
-        <input type="checkbox" id="chkAutoLink" checked>
-        导入裸表时自动推导 FS / SS+Lag 逻辑关系
-      </label>
+  <div id="dropZone" class="no-print"><svg class="icon" aria-hidden="true"><use href="#oz-Upload"/></svg> 松开以导入计划文件</div>
+  <dialog id="projectDialog" closedby="any" aria-labelledby="projectHeading">
+    <div class="card-head">
+      <h2 class="card-title" id="projectHeading">工程设置</h2>
     </div>
-
-    <!-- KPI Dashboard -->
-    <section class="kpi-strip no-print" aria-label="关键进度与资源指标">
-      <div class="kpi-card">
-        <div class="kpi-lbl">总日历工期 / 有效作业天</div>
-        <div class="kpi-val" id="kpiTotalDays">—</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-lbl">计划开工 → 计划竣工</div>
-        <div class="kpi-val" id="kpiDateSpan" style="font-size:15px;">—</div>
-      </div>
-      <div class="kpi-card crit">
-        <div class="kpi-lbl">关键线路控制工序数</div>
-        <div class="kpi-val" id="kpiCritCount">—</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-lbl">单班同时高峰 / 两班在册峰值</div>
-        <div class="kpi-val" id="kpiPeakWorkers">—</div>
-      </div>
-    </section>
-
-    <div id="warnContainer" class="warn-box no-print" hidden></div>
-
-    <!-- Project Meta & Spreadsheet Grid -->
-    <section class="card no-print">
-      <div class="card-head">
-        <h2 class="card-title">一、工程图签信息与类 Project 极速工序表（前置栏直接输 <code>1</code>、<code>1SS+5</code>、<code>3FS-2</code>，按回车自动联动全表）</h2>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="btn btn-sm" id="undo" title="撤销 Ctrl+Z">↶ 撤销</button>
-          <button class="btn btn-sm" id="redo" title="重做 Ctrl+Y">↷ 重做</button>
-          <button class="btn btn-sm btn-primary" id="controlOpen">施工日历与进度</button>
-          <small id="saveState" role="status"></small>
-          <button type="button" class="btn btn-sm btn-primary" id="btnAddTask">+ 新增工序</button>
-          <button type="button" class="btn btn-sm" id="btnAddSection">+ 新增分部标题行</button>
-          <button type="button" class="btn btn-sm" id="btnAddMilestone">+ 新增里程碑 ◆</button>
-          <button type="button" class="btn btn-sm" id="btnAutoLinkNow">🔗 一键重链空白前置逻辑</button>
-        </div>
-      </div>
-
-      <div class="meta-bar">
+    <div class="meta-bar">
         <div class="field">
           <label for="inProjName">工程进度图名称</label>
           <input id="inProjName" type="text">
@@ -529,8 +751,12 @@
           <input id="inStartDate" type="date">
         </div>
         <div class="field">
-          <label for="inLimitDays">合同工期上限(日历天, 0不限)</label>
-          <input id="inLimitDays" type="number" min="0" max="5000">
+          <label for="inLimitDays">工期上限 (天，0 不限)</label>
+          <input id="inLimitDays" type="number" min="0">
+        </div>
+        <div class="field">
+          <label for="contractEnd">合同要求完工日期</label>
+          <input id="contractEnd" type="date">
         </div>
         <div class="field">
           <label for="inOwner">建设单位</label>
@@ -549,8 +775,88 @@
           <input id="inDrawNo" type="text">
         </div>
         <div class="field">
-          <label for="inStatusDate">前锋线检查日期(选填)</label>
+          <label for="inStatusDate">前锋线检查日期 (选填)</label>
           <input id="inStatusDate" type="date">
+        </div>
+      </div>
+      <form method="dialog" class="edit-tools" style="justify-content:flex-end">
+        <button class="btn" value="close">关闭</button>
+        <button type="button" id="compress" class="btn btn-primary">按目标节点倒排压缩</button>
+      </form>
+  </dialog>
+  <output hidden id="dragTip"></output>
+
+  <main class="workspace" id="plan">
+    <div class="project-bar no-print">
+      <h1 id="projectName"></h1>
+      <small id="saveState" role="status"></small>
+      <div class="tools">
+        <button class="btn" id="projectOpen"><svg class="icon" aria-hidden="true"><use href="#oz-Settings2"/></svg> 工程设置</button>
+        <button class="btn" id="controlOpen" title="施工日历与进度"><svg class="icon" aria-hidden="true"><use href="#oz-CalendarDays"/></svg> 施工日历</button>
+        <button class="btn" id="btnPrintPdf" title="图纸设置 / PDF"><svg class="icon" aria-hidden="true"><use href="#oz-Printer"/></svg> 图纸设置</button>
+      </div>
+    </div>
+
+    <section class="kpi-strip no-print" aria-label="关键进度与资源指标">
+      <div class="kpi-card">
+        <div class="kpi-lbl"><svg class="icon" aria-hidden="true"><use href="#oz-Clock3"/></svg> 总工期</div>
+        <div class="kpi-val" id="kpiTotalDays"></div>
+        <svg class="crane" aria-hidden="true" viewBox="0 0 146 92" fill="none" stroke="currentColor" stroke-width=".9" stroke-linejoin="round">
+          <g opacity=".24">
+            <path d="M1 92V77h14v15M16 92V67h20v25M29 67V49h12v43M32 49v-6h6v6M44 92V60h17v32M62 92V72h14v20M101 92V52h23v40M106 52v-7h13v7M127 92V35h20M136 35v-9h11"/>
+            <path d="M18 72h15m-15 6h15m-15 6h15m15-19h9m-9 6h9m-9 6h9m48-19h15m-15 6h15m-15 6h15m-15 6h15m-15 6h15m12-39h14m-14 7h14m-14 7h14m-14 7h14"/>
+          </g>
+          <g opacity=".72">
+            <path d="M82 92V33h10v59M83 34l9 9-10 9 10 9-10 9 10 9-10 9m10-54-10 9 10 9-10 9 10 9-10 9 10 9M78 29h18v4H78zM79 29v-9l9-2v11M77 28H15l7-6h55m15 0h39v6H96"/>
+            <path d="M25 28l6-6 6 6 6-6 6 6 6-6 6 6 6-6 6 6m20-6 6 6 6-6 6 6 6-6 6 6m-98-6L87 5l43 17M54 22L87 5l24 17M82 19l5-14 5 17M44 28v20m4-20v20"/>
+            <path fill="currentColor" d="M120 28h11v7h-11zM81 22l5-1v5h-5z"/>
+          </g>
+          <path d="M43 47h6l-2 5h-2z" fill="#ef9459" stroke="#ef9459"/>
+          <path d="M46 52v2c5 4-3 6-3 2" stroke="#ef9459" stroke-width="1.5"/>
+        </svg>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-lbl"><svg class="icon" aria-hidden="true"><use href="#oz-CalendarRange"/></svg> 计划起止日期</div>
+        <div class="kpi-val" id="kpiDateSpan"></div>
+        <span hidden id="contractBadge"></span>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-lbl"><svg class="icon" aria-hidden="true"><use href="#oz-GitFork"/></svg> 关键工序</div>
+        <div class="kpi-val" id="kpiCritCount"></div>
+        <span id="critRing" aria-hidden="true"></span>
+      </div>
+      <div class="kpi-card" title="单班同时在岗人数峰值 / 全部班次在册人数峰值">
+        <div class="kpi-lbl"><svg class="icon" aria-hidden="true"><use href="#oz-Users"/></svg> 用工峰值 · 单班 / 在册</div>
+        <div class="kpi-val" id="kpiPeakWorkers"></div>
+        <div id="workersChart" aria-hidden="true"></div>
+      </div>
+    </section>
+    <div id="warnContainer" class="warn-box no-print" hidden></div>
+
+    <section class="card no-print" id="editor" aria-label="工序计划">
+      <div class="card-head">
+        <div class="tools edit-actions">
+          <div class="tools split">
+            <button class="btn btn-primary" id="btnAddTask"><svg class="icon" aria-hidden="true"><use href="#oz-Plus"/></svg> 新增工序</button>
+            <details class="menu">
+              <summary class="btn btn-primary" aria-label="更多新增选项" title="新增分部或里程碑"><svg class="icon" aria-hidden="true"><use href="#oz-ChevronDown"/></svg></summary>
+              <div class="flyout">
+                <button class="btn" id="btnAddSection"><svg class="icon" aria-hidden="true"><use href="#oz-FolderPlus"/></svg> 新增分部</button>
+                <button class="btn" id="btnAddMilestone"><svg class="icon" aria-hidden="true"><use href="#oz-Diamond"/></svg> 新增里程碑</button>
+              </div>
+            </details>
+          </div>
+          <button class="btn flat" id="btnAutoLinkNow" title="为前置关系为空的工序推导逻辑"><svg class="icon" aria-hidden="true"><use href="#oz-Link2"/></svg> 补全前置</button>
+          <span class="divider"></span>
+          <button class="btn flat icon-btn" id="undo" title="撤销 Ctrl+Z" aria-label="撤销"><svg class="icon" aria-hidden="true"><use href="#oz-Undo2"/></svg></button>
+          <button class="btn flat icon-btn" id="redo" title="重做 Ctrl+Y" aria-label="重做"><svg class="icon" aria-hidden="true"><use href="#oz-Redo2"/></svg></button>
+        </div>
+        <div class="tools view-tools">
+          <div class="segments" role="group" aria-label="工序表视图">
+            <button id="showTimeline" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#oz-ChartGantt"/></svg> 横道视图</button>
+            <button id="showAll" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#oz-Table2"/></svg> 完整表格</button>
+          </div>
+          <button class="btn flat icon-btn" id="expandGrid" aria-label="展开工序表" title="展开工序表" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#oz-Maximize2"/></svg></button>
         </div>
       </div>
 
@@ -558,63 +864,65 @@
         <table class="grid-table">
           <thead>
             <tr>
-              <th style="width:52px;">序号</th>
-              <th style="width:70px;">WBS/层级</th>
-              <th style="min-width:230px;">分部分项 / 施工工序名称</th>
-              <th style="width:95px;">工程量</th>
-              <th style="width:74px;">工期(d)</th>
-              <th style="width:128px;">前置逻辑(1SS+5)</th>
-              <th style="width:132px;">计划开始(可改)</th>
-              <th style="width:132px;">计划完成(可改)</th>
-              <th style="width:66px;">总/自时差</th>
-              <th style="width:68px;">单班人数</th>
-              <th style="width:82px;">班制</th>
-              <th style="width:68px;">实际%</th>
-              <th style="min-width:130px;">主控机械/备注</th>
-              <th style="width:92px;">操作</th>
+              <th class="col-seq" title="点击行号聚焦工序前后关系">序号</th>
+              <th class="col-wbs" title="悬停或使用 Alt + 左右方向键调整层级">WBS</th>
+              <th class="col-name">工序名称</th>
+              <th class="extra">工程量</th>
+              <th class="col-dur">工期 (天)</th>
+              <th class="col-pred" title="输入 1、1SS+5 或 3FS-2，回车编辑下一行">前置关系</th>
+              <th class="col-date">计划开始</th>
+              <th class="col-date">计划完成</th>
+              <th class="extra" title="总时差 / 自由时差">总 / 自时差</th>
+              <th class="extra">单班人数</th>
+              <th class="extra">班制</th>
+              <th class="extra">实际 %</th>
+              <th class="extra col-note">机械 / 备注</th>
+              <th class="timeline" id="timeAxis" aria-label="计划时间轴"></th>
             </tr>
           </thead>
           <tbody id="gridTbody"></tbody>
         </table>
       </div>
-    </section>
-
-    <!-- Synchronized 3-Chart Vector Canvas -->
-    <section class="card">
-      <div class="card-head no-print">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <h2 class="card-title">二、斑马级「一表三图同轴」实时矢量图纸预览</h2>
-          <div id="spotlightBanner" class="spotlight-pill" hidden>
-            <span id="spotlightText"></span>
-            <button type="button" class="btn btn-sm" id="btnClearSpotlight">退出聚光灯</button>
-          </div>
-        </div>
-
-        <div style="display:flex;gap:6px;flex-wrap:wrap;" role="tablist" aria-label="图表视图模式">
-          <button type="button" class="btn btn-sm active" data-view="combo">🔥 三图同轴全景</button>
-          <button type="button" class="btn btn-sm" data-view="gantt">📊 国标分部分项横道图</button>
-          <button type="button" class="btn btn-sm" data-view="network">🕸 双代号时标网络图</button>
-          <button type="button" class="btn btn-sm" data-view="labor">👷 劳动力动态曲线</button>
+      <div class="table-foot">
+        <span id="rowCount"></span>
+        <div class="legend">
+          <span class="sum">汇总</span><span>普通工序</span><span class="crit">关键工序</span><span class="mile">里程碑</span>
         </div>
       </div>
+    </section>
 
+    <section class="card" id="drawings">
+      <div class="card-head no-print">
+        <h2 class="card-title">图纸预览</h2>
+        <div class="segments" role="group" aria-label="图表视图模式">
+          <button data-view="combo" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#oz-Layers"/></svg> 三图同轴</button>
+          <button data-view="gantt" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#oz-ChartGantt"/></svg> 横道图</button>
+          <button data-view="network" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#oz-Network"/></svg> 双代号时标网络图</button>
+          <button data-view="labor" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#oz-ChartNoAxesCombined"/></svg> 劳动力曲线</button>
+        </div>
+      </div>
       <div class="no-print edit-tools">
-        <button class="btn btn-sm" id="linkMode" aria-pressed="false" title="从前置横道拖到后续工序所在行">连接工序</button>
+        <button class="btn btn-sm" id="linkMode" aria-pressed="false" title="从前置横道拖到后续工序所在行"><svg class="icon" aria-hidden="true"><use href="#oz-Link2"/></svg> 连接工序</button>
         <select id="relType" aria-label="搭接类型"><option>FS</option><option>SS</option><option>FF</option><option>SF</option></select>
-        <button class="btn btn-sm" id="zoomOut" title="缩小">−</button>
+        <button class="btn btn-sm" id="zoomOut" title="缩小" aria-label="缩小"><svg class="icon" aria-hidden="true"><use href="#oz-Minus"/></svg></button>
         <button class="btn btn-sm" id="zoomReset" title="恢复原始比例">100%</button>
-        <button class="btn btn-sm" id="zoomIn" title="放大">+</button>
+        <button class="btn btn-sm" id="zoomIn" title="放大" aria-label="放大"><svg class="icon" aria-hidden="true"><use href="#oz-Plus"/></svg></button>
+        <button class="btn btn-sm" id="fitWidth">适应宽度</button>
         <output id="feedback"></output>
       </div>
       <div class="svg-viewport" id="svgViewport"></div>
     </section>
   </main>
+  <div id="spotlightBanner" class="spotlight-pill no-print" hidden>
+    <span id="spotlightText"></span>
+    <button class="btn btn-sm" id="btnClearSpotlight">退出聚焦</button>
+  </div>
 
   <!-- Native Modal 1: AI Craft Topology Auto-Generator -->
   <dialog id="dlgAiTpl" closedby="any" aria-labelledby="dlgAiTitle">
-    <h1 id="dlgAiTitle" style="margin:0 0 12px;font-size:18px;">⚡ AI 工程工艺拓扑自动排期与链逻辑</h1>
+    <h1 id="dlgAiTitle" style="margin:0 0 12px;font-size:18px;">智能排期</h1>
     <p style="margin:0 0 14px;color:var(--text-muted);font-size:13px;">
-      选择工程类型并填入核心控制工程量，确定性工效引擎将自动折算并联作业工期，并把 <code>FS / SS+Lag</code> 平行流水与养护间歇逻辑链一次性挂好：
+      按工程类型和工程量估算工期，自动建立前置关系。生成的计划将替换当前工序，可撤销。
     </p>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
       <div class="field" style="grid-column:span 2;">
@@ -642,33 +950,33 @@
     </div>
     <form method="dialog" style="display:flex;justify-content:flex-end;gap:8px;">
       <button value="cancel" class="btn">取消</button>
-      <button value="apply" id="btnConfirmTpl" class="btn btn-primary" autofocus>一键生成双图与逻辑链</button>
+      <button value="apply" id="btnConfirmTpl" class="btn btn-primary" autofocus>生成计划</button>
     </form>
   </dialog>
 
   <!-- Native Modal 2: Paste Excel Rows -->
   <dialog id="dlgPaste" closedby="any" aria-labelledby="dlgPasteTitle">
-    <h1 id="dlgPasteTitle" style="margin:0 0 10px;font-size:18px;">📋 从 Excel / WPS 直接框选复制粘贴</h1>
+    <h1 id="dlgPasteTitle" style="margin:0 0 10px;font-size:18px;">粘贴 Excel / WPS 表格</h1>
     <p style="margin:0 0 10px;color:var(--text-muted);font-size:12.5px;">
       在 Excel 里框选任意进度表（含表头或不含表头均可），按 <code>Ctrl+C</code> 复制后粘贴到下方文本框：
     </p>
     <textarea id="txtPasteArea" rows="10" style="width:100%;font-family:monospace;margin-bottom:12px;" placeholder="序号	工序名称	工程量	工期	前置关系	人数&#10;1	施工准备与测量交桩	1项	7		12&#10;2	主洞钻爆开挖	600m	180	1	24&#10;3	初期支护平行跟进	600m	180	2SS+4	16"></textarea>
     <form method="dialog" style="display:flex;justify-content:flex-end;gap:8px;">
       <button value="cancel" class="btn">取消</button>
-      <button value="import" id="btnConfirmPaste" class="btn btn-primary">智能识别并生成双图</button>
+      <button value="import" id="btnConfirmPaste" class="btn btn-primary">导入计划</button>
     </form>
   </dialog>
 
   <!-- Native Modal 3: Construction Plan Chapter 3 Table 3.1-1 Output -->
   <dialog id="dlgPlanMd" closedby="any" aria-labelledby="dlgPlanTitle">
-    <h1 id="dlgPlanTitle" style="margin:0 0 10px;font-size:18px;">📑 施工方案第 3 章《表3.1-1 施工计划工期表》与关键线路综述</h1>
+    <h1 id="dlgPlanTitle" style="margin:0 0 10px;font-size:18px;">施工计划工期表与关键线路综述</h1>
     <p style="margin:0 0 8px;color:var(--text-muted);font-size:12.5px;">
-      已按正式施工组织设计 / 危大专项方案标准锁死 7 列公共表头，工期、关键线路与白夜两班/单班高峰劳动力 100% 数学闭合：
+      表 3.1-1 包含工期、关键线路与用工峰值，可复制或下载为 Markdown。
     </p>
     <textarea id="txtPlanMd" rows="14" readonly style="width:100%;font-family:monospace;margin-bottom:12px;"></textarea>
     <div style="display:flex;justify-content:flex-end;gap:8px;">
-      <button type="button" class="btn" id="btnCopyPlanMd">📋 复制全文</button>
-      <button type="button" class="btn btn-primary" id="btnDownloadPlanMd">💾 下载 .md 文件</button>
+      <button type="button" class="btn" id="btnCopyPlanMd">复制全文</button>
+      <button type="button" class="btn btn-primary" id="btnDownloadPlanMd">下载 .md 文件</button>
       <form method="dialog" style="margin:0;"><button value="close" class="btn">关闭</button></form>
     </div>
   </dialog>
@@ -1007,7 +1315,7 @@
         if (seen.has(key)) continue;
         seen.add(key);
         const code = (rel === 'FS' && lag === 0) ? `${tgt}` : `${tgt}${rel}${lag > 0 ? '+' + lag : (lag < 0 ? lag : '')}`;
-        links.push({ target_seq: tgt, rel, lag, code });
+        links.push({ target_seq: tgt, rel, lag, code, token:tok });
       }
       return { links, warns };
     }
@@ -1092,7 +1400,7 @@
             const mapped = isSum[lk.target_seq]
               ? ((lk.rel === 'SS' || lk.rel === 'SF') ? firstLeaf(lk.target_seq) : lastLeaf(lk.target_seq))
               : lk.target_seq;
-            if (mapped !== t.seq) leafLinks[t.seq].push({ ...lk, target_seq: mapped });
+            if (mapped !== t.seq) leafLinks[t.seq].push({ ...lk, target_seq: mapped, direct:true });
           }
         }
       });
@@ -1275,7 +1583,7 @@
 
       const limit = parseInt(proj.meta.contract_limit_days, 10) || 0;
       if (limit > 0 && horizon > limit) {
-        warnings.push(`⚠️ 合同工期超限预警：当前总工期 ${horizon} 天超出合同上限 ${limit} 天（超期 ${horizon - limit} 天），请压缩红色关键工序或改为 SS 平行流水搭接！`);
+        warnings.push(`合同工期超限预警：当前总工期 ${horizon} 天超出合同上限 ${limit} 天（超期 ${horizon - limit} 天），请压缩红色关键工序或改为 SS 平行流水搭接！`);
       }
 
       const overload = [];
@@ -1606,6 +1914,16 @@
       return { topSpans, botCells, topUnit: '年', botUnit: '季' };
     }
 
+    function networkLabel(name, span, size) {
+      const chars = Array.from(name);
+      const capacity = Math.max(8, Math.floor((span-4)/size));
+      if (chars.length <= capacity) return [name];
+      const split = Math.min(capacity, Math.ceil(chars.length/2));
+      const last = chars.length > capacity*2 ? chars.slice(split,2*capacity-1).join('')+'…'
+        : chars.slice(split).join('');
+      return [chars.slice(0,split).join(''),last];
+    }
+
     function renderSvg(sc, net, printing = false) {
       const horizon = project.tasks.reduce((h,t)=>Math.max(h,...[t.baseline?.end,t.actual_end,t.actual_start]
         .filter(Boolean).map(d=>sc.calendar.offset(d)+1)), Math.max(1,sc.horizon));
@@ -1640,7 +1958,7 @@
       const titleH = 34, rulerRowH = 17, rulerH = 34, rowH = 24;
       const ganttH = incGantt ? (sc.tasks.length * rowH) : 0;
       geometry = incGantt ? {top:frameY+titleH+rulerH, rowH, pxDay, chartX0} : null;
-      const laneH = 64;
+      const laneH = 84;
       const netTopRulerH = incNet ? (incGantt ? 24 : rulerH) : 0;
       const netBodyH = incNet ? (Math.max(2, net.laneCount) * laneH + 36) : 0;
       const netBotRulerH = incNet ? rulerH : 0;
@@ -1880,7 +2198,7 @@
           `<polygon points="${chartX0},${yNetBot} ${chartX0 - 3.5},${yNetBot - 6} ${chartX0 + 3.5},${yNetBot - 6}" fill="none" stroke="#ff0000" stroke-width="0.9"/>`
         );
 
-        const laneY = ln => yNetBody + 34 + ln * laneH;
+        const laneY = ln => yNetBody + 60 + ln * laneH;
         const nPos = {}, nr = 9.5;
         net.nodes.forEach(nd => { nPos[nd.num] = [xAt(nd.time), laneY(nd.lane)]; });
 
@@ -1900,13 +2218,11 @@
 
         const laneActs = {};
         for (const a of net.acts) (laneActs[a.lane] = laneActs[a.lane] || []).push(a);
-        const slotOf = {}, availOf = {};
+        const slotOf = {};
         Object.values(laneActs).forEach(arr => {
           arr.sort((a, b) => a.es - b.es || a.ef - b.ef);
           arr.forEach((a, idx) => {
             slotOf[a.seq] = idx;
-            const nxtEs = idx + 1 < arr.length ? arr[idx + 1].es : (horizon + 20);
-            availOf[a.seq] = Math.max(34, Math.max(a.duration, nxtEs - a.es) * pxDay - 6);
           });
         });
 
@@ -1915,7 +2231,8 @@
           const xs = xAt(act.es), xef = xAt(act.ef);
           const [xt, yt] = nPos[act.j], [xsn, ysn] = nPos[act.i];
           const aCol = act.crit ? '#ff0000' : '#000000', aW = act.crit ? '1.9' : '1.2', aMk = act.crit ? 'url(#arrRed)' : 'url(#arrBlk)';
-          out.push(`<g class="svg-task-hit" data-seq="${act.seq}" opacity="${op}">`);
+          const task = sc.tasks[act.seq-1];
+          out.push(`<g class="svg-task-hit" data-seq="${act.seq}" opacity="${op}"><title>${escHtml(task.name)}｜工期 ${task.duration} 天｜${task.start_date} 至 ${task.end_date}｜总时差 ${task.tf} 天｜自由时差 ${task.ff} 天</title>`);
           let ax1 = xs + nr;
           if (Math.abs(ysn - yLn) > 2 || Math.abs(xsn - xs) > 2) {
             const sy0 = ysn + (yLn > ysn ? nr : -nr);
@@ -1939,17 +2256,13 @@
               const vx = hasWave ? xt : xef;
               out.push(`<path d="M ${vx} ${yLn} L ${xt} ${yLn} L ${xt} ${ey}" fill="none" stroke="${hasWave ? '#000000' : aCol}" stroke-width="1.05" marker-end="${hasWave ? 'url(#arrBlk)' : aMk}"/>`);
             }
-            const midX = Math.max(chartX0 + 20, (ax1 + Math.max(ax1 + 10, xef)) * 0.5);
-            const availW = availOf[act.seq] || 120;
-            const maxCh = Math.max(3, Math.min(18, Math.floor(availW / 10.5)));
-            const sName = act.name.slice(0, maxCh) + (act.name.length > maxCh ? '…' : '');
-            const isNar = (xef - ax1) < 76, sl = slotOf[act.seq] || 0;
-            const yAbove = isNar ? (sl % 2 === 1 ? (yLn - 23) : (yLn - 13.5)) : (yLn - 6);
-            const yBelow = isNar ? (sl % 2 === 1 ? (yLn + 26) : (yLn + 18)) : (yLn + 13.5);
-            out.push(
-              `<text x="${midX}" y="${yAbove}" text-anchor="middle" font-size="10" fill="#000000">${escHtml(sName)}</text>`,
-              `<text x="${midX}" y="${yBelow}" text-anchor="middle" font-size="9.5" fill="#000000">${act.duration}</text>`
-            );
+            const midX = Math.max(chartX0 + 40,(xs+xef)/2);
+            const span = xef-xs;
+            const lines = networkLabel(act.name,span,10);
+            const yAbove = yLn-14-(span<76 && slotOf[act.seq]%2 ? 24 : 0);
+            lines.forEach((line,i)=>out.push(
+              `<text x="${midX}" y="${yAbove-11*(lines.length-1-i)}" text-anchor="middle" font-size="10" fill="#000000">${escHtml(line)}</text>`));
+            out.push(`<text x="${midX}" y="${yLn+19}" text-anchor="middle" font-size="9.5" fill="#000000">${act.duration}</text>`);
           }
           out.push(`</g>`);
         }
@@ -1973,8 +2286,9 @@
           `<rect x="${frameX}" y="${curY}" width="${frameW}" height="24" fill="#ffffff" stroke="#000000" stroke-width="0.8"/>`,
           `<text x="${frameX + 10}" y="${curY + 16.5}" font-size="11" font-weight="700" fill="#000000">劳动力动态分布图（单班高峰：${sc.peakSingle}人 / 两班在册峰值：${sc.peakReg}人 / 日均：${sc.avgSingle.toFixed(1)}人）</text>`
         );
-        const pTop = curY + 34, pBot = curY + laborH - 10, pH = Math.max(36, pBot - pTop);
-        const maxW = Math.max(10, Math.ceil(Math.max(sc.peakSingle, 10) / 10) * 10);
+        const pTop = curY + 52, pBot = curY + laborH - 10, pH = pBot - pTop;
+        const capacity = Number(project.meta.capacity)||0;
+        const maxW = Math.ceil(Math.max(sc.peakSingle, capacity, 10) / 10) * 10;
         for (const f of [0, 0.5, 1]) {
           const yy = pBot - f * pH;
           out.push(
@@ -1994,9 +2308,16 @@
             `<polyline points="${linePts.join(' ')}" fill="none" stroke="#000000" stroke-width="1.4"/>`
           );
           const pkX = xAt(sc.peakDay + 0.5), pkY = pBot - (sc.peakSingle / maxW) * pH;
+          const labelX = Math.max(chartX0+57,Math.min(chartX0+chartW-57,pkX));
+          for (const [count,color] of [[sc.avgSingle,'#087674'],[capacity,'#c33']]) {
+            if (!count) continue;
+            const y = pBot-count/maxW*pH;
+            out.push(`<line x1="${chartX0}" x2="${chartX0+chartW}" y1="${y}" y2="${y}" stroke="${color}" stroke-dasharray="6,4"/>`);
+          }
           out.push(
             `<circle cx="${pkX}" cy="${pkY}" r="3" fill="#ff0000"/>`,
-            `<text x="${pkX}" y="${Math.max(pTop + 9, pkY - 5)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ff0000">高峰 ${sc.peakSingle}人 (${sc.peakDate.slice(5)})</text>`
+            `<rect x="${labelX-55}" y="${pkY-28}" width="110" height="16" fill="#fff5f2"/>`,
+            `<text x="${labelX}" y="${pkY-17}" text-anchor="middle" font-size="10" font-weight="700" fill="#bf1616">高峰 ${sc.peakSingle}人 (${sc.peakDate.slice(5)})</text>`
           );
         }
         curY += laborH;
@@ -2004,7 +2325,20 @@
       }
 
       // 4. AUTHENTIC ENGINEERING FOOTER
-      if (footH <= 30) {
+      if (!incNet && incLabor) {
+        const x=frameX+12, y=curY+16;
+        out.push(
+          `<path d="M${x} ${y}h12v-6h14" fill="none" stroke="black"/>`,
+          `<text x="${x+32}" y="${y}" font-size="10">单班人数阶梯曲线</text>`,
+          `<path d="M${x} ${y+12}h26" stroke="#087674" stroke-dasharray="6,4"/>`,
+          `<text x="${x+32}" y="${y+16}" font-size="10">日均人数线</text>`,
+          `<circle cx="${x+12}" cy="${y+29}" r="3" fill="red"/>`,
+          `<text x="${x+32}" y="${y+32}" font-size="10">高峰标注</text>`,
+          `<text x="${x+142}" y="${y}" font-size="10">单班人数按当日施工工序每班人数合计，日均人数按计划日历天计算。</text>`,
+          `<text x="${x+142}" y="${y+16}" font-size="10">两班制按每班人数 × 2 计入在册人数，单班曲线仅计一班。</text>`
+        );
+        if (project.meta.capacity>0) out.push(`<path d="M${x+142} ${y+29}h26" stroke="#c33" stroke-dasharray="6,4"/><text x="${x+174}" y="${y+32}" font-size="10">单班上限线（${Number(project.meta.capacity)}人）</text>`);
+      } else if (footH <= 30) {
         const cyF = curY + 18, lx0 = frameX + 24;
         out.push(
           `<rect x="${lx0}" y="${cyF - 8.5}" width="26" height="8" fill="#ff0000"/>`,
@@ -2203,8 +2537,10 @@
         line(xs + nr, yl, Math.max(xs + nr + 1, xe), yl, lay);
         if (act.waveFf > 0) wave(xe, xt, yl);
         if (Math.abs(yt - yl) > 1) poly([[act.waveFf > 0 ? xt : xe, yl], [xt, yl], [xt, yt]], act.waveFf > 0 ? '5_ADM_NORMAL_WORK' : lay);
-        const mx = (xs + Math.max(xs + 6, xe)) * 0.5;
-        text(mx, yl + 2.2, act.name.slice(0, 14), 2.5, '9_TEXT_NOTES', true);
+        const mx = Math.max(xAt(0)+10,(xs + Math.max(xs + 6, xe)) * 0.5);
+        const lines = networkLabel(act.name, xe-xs, 2.5);
+        const stagger = xe-xs<20 && act.seq%2 ? 6 : 0;
+        lines.forEach((line,i)=>text(mx, yl + 5 + stagger + 3*(lines.length-1-i), line, 2.5, '9_TEXT_NOTES', true));
         text(mx, yl - 4.4, String(act.duration), 2.3, '9_TEXT_NOTES', true);
       }
       for (const nd of net.nodes) {
@@ -2675,7 +3011,7 @@
       syncMetaInputs();
       rebuildAll();
       const totalLinked = formulaLinked + linked;
-      toast(`✅ 成功导入 ${newTasks.length} 道工序${formulaLinked > 0 ? '（解析 Excel 公式链 ' + formulaLinked + ' 条）' : ''}${linked > 0 ? '（自动补齐逻辑链 ' + linked + ' 条）' : ''}！`);
+      toast(`成功导入 ${newTasks.length} 道工序${formulaLinked > 0 ? '（解析 Excel 公式链 ' + formulaLinked + ' 条）' : ''}${linked > 0 ? '（自动补齐逻辑链 ' + linked + ' 条）' : ''}！`);
     }
 
     function importMsProjectXmlText(xmlText, fileName) {
@@ -2718,7 +3054,7 @@
       }));
       syncMetaInputs();
       rebuildAll();
-      toast(`✅ 成功导入 MS Project 计划（共 ${project.tasks.length} 项工序）`);
+      toast(`成功导入 MS Project 计划（共 ${project.tasks.length} 项工序）`);
     }
 
     /* =====================================================================
@@ -2748,8 +3084,10 @@
       $('redo').disabled = !future.length;
       try {
         localStorage.setItem(draftKey, snapshot);
+        $('saveState').classList.remove('error');
         $('saveState').textContent = '已保存在本机';
       } catch {
+        $('saveState').classList.add('error');
         $('saveState').textContent = '自动保存失败，请保存 JSON';
       }
     }
@@ -2805,10 +3143,72 @@
       editRows(rows => task ? rows.splice(index, 0, task) : rows.splice(index, 1));
     }
 
+    function contractDate() {
+      const {start_date,contract_limit_days:n} = project.meta;
+      return n>0 ? fmtDateUTC(parseDateUTC(start_date)+(n-1)*MS_DAY) : '';
+    }
+    function syncContract() {
+      $('contractEnd').min = project.meta.start_date;
+      $('contractEnd').value = contractDate();
+      $('compress').disabled = !(project.meta.contract_limit_days>0);
+    }
+    $('contractEnd').oninput = e => {
+      if (!e.target.validity.valid) return;
+      $('inLimitDays').value = e.target.value ? sched.calendar.offset(e.target.value)+1 : 0;
+      $('inLimitDays').dispatchEvent(new Event('input'));
+    };
+    $('compress').onclick = () => {
+      if (!$('contractEnd').reportValidity()) return;
+      const limit = project.meta.contract_limit_days;
+      $('projectDialog').close();
+      if (sched.horizon<=limit) return toast('计划已满足合同节点');
+      const trial = structuredClone(project);
+      let sc = sched;
+      const adjustable = new Set();
+      // Discover parallel paths as they become critical, keeping original ratios.
+      while (sc.horizon>limit) {
+        const before = adjustable.size;
+        for (const t of sc.critLeaves) {
+          if (!t.milestone && t.duration>1 && t.progress_pct<100 && !trial.tasks[t.seq-1].actual_end)
+            adjustable.add(t.seq-1);
+        }
+        if (adjustable.size===before || sc.warnings.some(w=>w.includes('循环引用')))
+          return toast('无法压至合同节点，原计划已保留。请检查固定日期、搭接及最短工期');
+        for (const i of adjustable) trial.tasks[i].duration = 1;
+        sc = computeSchedule(trial);
+      }
+      const applyRatio = ratio => {
+        for (const i of adjustable)
+          trial.tasks[i].duration = Math.max(1, Math.round(sched.tasks[i].duration*ratio));
+        return computeSchedule(trial);
+      };
+      let lo=0, hi=1;
+      for (let k=0;k<20;k++) {
+        const ratio=(lo+hi)/2;
+        if (applyRatio(ratio).horizon<=limit) lo=ratio;
+        else hi=ratio;
+      }
+      sc=applyRatio(lo);
+      // Resolve equal rounding thresholds without losing a usable day.
+      for (const i of adjustable) {
+        if (sc.horizon===limit) break;
+        const task=trial.tasks[i];
+        if (task.duration>=sched.tasks[i].duration) continue;
+        task.duration++;
+        const next=computeSchedule(trial);
+        if (next.horizon>limit) task.duration--;
+        else sc=next;
+      }
+      project.tasks=trial.tasks;
+      rebuildAll();
+      toast('倒排完成，计划完工 '+sched.end_date+'，可撤销');
+    };
+
     function syncMetaInputs() {
       $('inProjName').value = project.meta.project_name || '';
       $('inStartDate').value = project.meta.start_date || '2027-03-01';
       $('inLimitDays').value = project.meta.contract_limit_days || 0;
+      syncContract();
       $('inOwner').value = project.meta.owner_unit || '';
       $('inSupervision').value = project.meta.supervision_unit || '';
       $('inBuilder').value = project.meta.builder_unit || '';
@@ -2816,15 +3216,225 @@
       $('inStatusDate').value = project.meta.status_date || '';
     }
 
-    function refreshVisualsOnly() {
-      sched = computeSchedule(project);
+    // Keep the overview independent of the printable drawing and its zoom level.
+    function updateOverview() {
+      const limit = Number(project.meta.contract_limit_days);
+      const diff = limit - sched.horizon, badge = $('contractBadge');
+      badge.hidden = !(limit > 0);
+      badge.classList.toggle('late', diff < 0);
+      badge.textContent = badge.hidden ? '' : diff < 0
+        ? `超合同节点 ${-diff} 天（目标 ${contractDate()}）` : `较合同节点提前 ${diff} 天`;
+      const total = sched.tasks.filter(t => !t.is_summary).length;
+      const critical = sched.critLeaves.length;
+      const percent = Math.round(100 * critical / Math.max(1, total)) + '%';
+      $('projectName').textContent = project.meta.project_name || '未命名施工计划';
+      $('kpiTotalDays').innerHTML = `${sched.horizon} <small>日历天</small>`;
+      $('kpiDateSpan').innerHTML = `${sched.start_date} <svg class="icon" aria-hidden="true"><use href="#oz-ArrowRight"/></svg> ${sched.end_date}`;
+      $('kpiCritCount').innerHTML = `${critical} <em>/</em> ${total} <small>项</small>`;
+      $('kpiPeakWorkers').innerHTML = `${sched.peakSingle} <em>/</em> ${sched.peakReg} <small>人</small>`;
+      $('critRing').style.setProperty('--pct', percent);
+      $('critRing').dataset.value = percent;
+      $('rowCount').textContent = `共 ${sched.tasks.length} 行　·　${sched.tasks.length - total} 个分部　·　${total} 道工序`;
+
+      // Peak single-shift workers in each time interval.
+      const buckets = Math.min(15, sched.horizon);
+      const counts = Array(buckets).fill(0);
+      sched.dailySingle.forEach((n, d) => {
+        const index = Math.floor(d * buckets / sched.horizon);
+        counts[index] = Math.max(counts[index], n);
+      });
+      $('workersChart').innerHTML = counts.map(n =>
+        `<i class="${n === sched.peakSingle ? 'peak' : ''}" style="height:${100*n/(sched.peakSingle || 1)}%"></i>`).join('');
+      $('workersChart').title = '单班峰值 ' + sched.peakSingle + ' 人 · ' + sched.peakDate;
+      $('workersChart').hidden = !sched.peakSingle || sched.peakReg > 999;
+      $('critRing').hidden = total > 999;
+    }
+
+    // Use day offsets from the scheduling engine, including non-working days.
+    function timelineScale() {
+      const {baseMs, horizon} = sched;
+      const ticks = [];
+      let day = 0;
+      if (horizon <= 84) {
+        const step = Math.max(1, Math.ceil(horizon / 10));
+        while (day < Math.max(1, horizon)) {
+          const d = new Date(baseMs + day * MS_DAY);
+          ticks.push([day, (d.getUTCMonth()+1) + '/' + d.getUTCDate()]);
+          day += step;
+        }
+      } else {
+        const months = horizon <= 365 ? 1 : horizon < 1050 ? 3 : 12 * Math.ceil(horizon / 3650);
+        const d = new Date(baseMs);
+        while (day < horizon) {
+          const m = d.getUTCMonth();
+          const label = months >= 12 ? d.getUTCFullYear() + '年' :
+            (m === 0 ? d.getUTCFullYear() + '<br>' : '') + (months === 1 ? (m+1) + '月' : 'Q' + (Math.floor(m/3)+1));
+          ticks.push([day, label]);
+          d.setUTCMonth(m + months - m % months, 1);
+          day = (d - baseMs) / MS_DAY;
+        }
+      }
+      const pct = d => (100 * d / day).toFixed(4) + '%';
+      $('timeAxis').innerHTML = ticks.map(([start, label], i) => {
+        const width = pct((ticks[i+1]?.[0] ?? day) - start);
+        return `<span class="tick" style="left:${pct(start)};width:${width}">${parseFloat(width) < 5 ? '' : label}</span>`;
+      }).join('');
+      const lines = ticks.slice(1).map(([d]) =>
+        `transparent ${pct(d)}, var(--border) ${pct(d)} calc(${pct(d)} + 1px), transparent calc(${pct(d)} + 1px)`);
+      $('editor').style.setProperty('--lines', lines.length ? 'linear-gradient(to right,' + lines.join(',') + ')' : 'none');
+      return day;
+    }
+
+    function enableBarDrag(bar, idx) {
+      bar.classList.add('editable');
+      bar.onpointerdown = down => {
+        if (down.button || !down.isPrimary) return;
+        bar.suppressClick = false;
+        bar.setPointerCapture(down.pointerId);
+        const t = sched.tasks[idx], raw = project.tasks[idx], cal = sched.calendar;
+        const rect = bar.getBoundingClientRect(), days = +bar.dataset.days;
+        const scale = days / bar.parentElement.clientWidth;
+        const resize = rect.right - down.clientX <= Math.min(7, rect.width * .4);
+        const date = d => fmtDateUTC(sched.baseMs + d * MS_DAY);
+        const tip = $('dragTip');
+        // Inherited links constrain this row but belong to its summary.
+        const links = t.leaf_links.map(l => {
+          const p = sched.tasks[l.target_seq-1];
+          const anchor = l.rel[0] === 'F' ? p.ef : p.es;
+          return {...l, anchor, finish:l.rel[1] === 'F'};
+        });
+        const required = (l,n) => l.finish
+          ? cal.shift(t.seq,cal.seek(t.seq,l.anchor+l.lag-1)+1,-n)
+          : l.anchor+l.lag;
+        const driver = links.filter(l=>l.direct).sort((a,b)=>required(b,t.duration)-required(a,t.duration))[0];
+        function preview(e) {
+          const dx = e.clientX-down.clientX;
+          if (Math.abs(dx)<4) return;
+          bar.suppressClick = true;
+          const delta = Math.round(dx*scale);
+          let n = t.duration, start = t.es, change = {}, info = '';
+          if (resize) {
+            n = 0;
+            for (let d=t.es; d<t.ef+delta; d++) if (cal.active(t.seq,d)) n++;
+            n = Math.max(1,n);
+            change.duration = n;
+          }
+          const floor = Math.max(0, raw.fixed_start && (resize || driver) ? cal.offset(raw.fixed_start) : 0,
+            ...links.filter(l=>resize || l!==driver).map(l=>required(l,n)));
+          start = cal.seek(t.seq,Math.max(floor,resize ? 0 : t.es+delta));
+          const end = cal.shift(t.seq,start,n);
+          if (!resize && driver) {
+            const lag = (driver.finish ? end : start)-driver.anchor;
+            const code = driver.token.match(/^[\d.]+/)[0]+driver.rel+(lag>0?'+'+lag:lag||'');
+            change.predecessors = normalizePredExpr(raw.predecessors).split(/[,，;；\s]+/)
+              .map(tok=>tok===driver.token ? code : tok).join(',');
+            info = driver.token+' → '+code;
+          } else if (!resize) {
+            change.fixed_start = start ? date(start) : '';
+            info = '开工偏移 '+start+' 天';
+          }
+          bar.style.left = 100*start/days+'%';
+          bar.style.width = 100*(end-start)/days+'%';
+          tip.hidden = false;
+          tip.textContent = resize ? `工期: ${n}天｜计划完成: ${date(end-1)}`
+            : `${date(start)} 至 ${date(end-1)}｜${info}`;
+          tip.style.left = Math.max(0,Math.min(innerWidth-tip.offsetWidth-6,e.clientX+8))+'px';
+          tip.style.top = Math.max(0,e.clientY-42)+'px';
+          if (n!==t.duration || start!==t.es) return change;
+        }
+        bar.onpointermove = preview;
+        bar.onlostpointercapture = bar.onpointercancel = bar.onpointerup = e => {
+          const change = e.type==='pointerup' && preview(e);
+          bar.onpointermove = bar.onlostpointercapture = bar.onpointercancel = bar.onpointerup = null;
+          tip.hidden = true;
+          if (change) {
+            Object.assign(raw,change);
+            rebuildAll();
+          } else {
+            updateBar(bar.closest('tr'),t,days);
+            bar.suppressClick = e.type!=='pointerup' || Math.abs(e.clientX-down.clientX)>=4;
+          }
+        };
+      };
+    }
+
+    function updateBar(row, t, days) {
+      const bar = row.querySelector('.bar');
+      bar.dataset.days = days;
+      bar.classList.toggle('milestone', t.milestone);
+      bar.style.left = t.milestone ? `clamp(7px, ${100*t.es/days}%, 100% - 7px)` : (100*t.es/days) + '%';
+      bar.style.width = t.milestone ? '' : (100*(t.ef-t.es)/days) + '%';
+      const kind = t.is_summary ? '汇总' : t.milestone ? '里程碑' : t.is_critical ? '关键工序' : '普通工序';
+      bar.title = `${kind} · ${t.name} · ${t.start_date} 至 ${t.end_date}`;
+      bar.setAttribute('aria-label', bar.title);
+      bar.setAttribute('aria-pressed', spotlightSeq === t.seq);
+      row.querySelector('.seq').setAttribute('aria-pressed', spotlightSeq === t.seq);
+      row.querySelector('[data-col=name]').title = t.name;
+    }
+
+    const editor = $('editor');
+    function tableView(all) {
+      editor.classList.toggle('all-fields', all);
+      $('showAll').setAttribute('aria-pressed', all);
+      $('showTimeline').setAttribute('aria-pressed', !all);
+    }
+    $('showAll').onclick = () => tableView(true);
+    $('showTimeline').onclick = () => tableView(false);
+    $('expandGrid').onclick = () => {
+      const expanded = editor.classList.toggle('expanded');
+      const btn = $('expandGrid');
+      document.querySelector('.topbar').inert = expanded;
+      for (const el of document.querySelectorAll('.workspace > :not(#editor)')) el.inert = expanded;
+      btn.setAttribute('aria-pressed', expanded);
+      btn.title = expanded ? '退出展开 (Esc)' : '展开工序表';
+      btn.setAttribute('aria-label', btn.title);
+      btn.innerHTML = expanded ? '<svg class="icon" aria-hidden="true"><use href="#oz-Minimize2"/></svg>' : '<svg class="icon" aria-hidden="true"><use href="#oz-Maximize2"/></svg>';
+    };
+    $('chooseFile').onclick = () => $('fileImportInput').click();
+    $('exportPdf').onclick = () => $('btnPrintPdf').click();
+    $('projectOpen').onclick = () => $('projectDialog').showModal();
+
+    const menus = document.querySelectorAll('.menu');
+    document.addEventListener('click', e => {
+      for (const menu of menus) {
+        if (menu.open && (!menu.contains(e.target) || e.target.closest('button'))) menu.open = false;
+      }
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+      const menu = document.querySelector('.menu[open]');
+      if (menu) {
+        menu.open = false;
+        menu.querySelector('summary').focus();
+      } else if (spotlightSeq) $('btnClearSpotlight').click();
+      else if (editor.classList.contains('expanded')) $('expandGrid').click();
+    });
+    const navLinks = document.querySelectorAll('.topbar nav a');
+    new IntersectionObserver(([entry]) => {
+      const drawing = entry.isIntersecting;
+      navLinks[drawing ? 0 : 1].removeAttribute('aria-current');
+      navLinks[drawing ? 1 : 0].setAttribute('aria-current','location');
+    }, {rootMargin:'0px 0px -40% 0px'}).observe($('drawings'));
+
+    function foldRows(row, button) {
+      const collapsed = button.getAttribute('aria-expanded') === 'true';
+      button.setAttribute('aria-expanded', !collapsed);
+      let hiddenBelow = collapsed ? +row.dataset.level : Infinity;
+      for (let next = row.nextElementSibling; next && +next.dataset.level > +row.dataset.level; next = next.nextElementSibling) {
+        const level = +next.dataset.level;
+        if (level <= hiddenBelow) hiddenBelow = Infinity;
+        next.hidden = level > hiddenBelow;
+        if (!next.hidden && next.querySelector('.fold[aria-expanded=false]')) hiddenBelow = level;
+      }
+    }
+
+    function refreshVisualsOnly(computed) {
+      sched = computed || computeSchedule(project);
       checkpoint();
       adm = buildAdmNetwork(sched);
 
-      $('kpiTotalDays').textContent = `${sched.horizon} 日历天`;
-      $('kpiDateSpan').textContent = `${sched.start_date} → ${sched.end_date}`;
-      $('kpiCritCount').textContent = `${sched.critLeaves.length} / ${sched.tasks.filter(t => !t.is_summary).length} 项`;
-      $('kpiPeakWorkers').textContent = `${sched.peakSingle} 人 / ${sched.peakReg} 人`;
+      updateOverview();
+      const days = timelineScale();
 
       const wc = $('warnContainer');
       if (sched.warnings.length) {
@@ -2838,7 +3448,7 @@
         const sp = sched.spotlight[spotlightSeq];
         const tObj = sched.tasks.find(x => x.seq === spotlightSeq);
         $('spotlightBanner').hidden = false;
-        $('spotlightText').textContent = `🔦 单线聚光灯：[${spotlightSeq}] ${tObj?.name || ''}（上游紧前链 ${sp.upstream.length} 项 → 下游影响链 ${sp.downstream.length} 项）`;
+        $('spotlightText').textContent = `工序聚焦 [${spotlightSeq}] ${tObj?.name || ''}（上游紧前链 ${sp.upstream.length} 项 → 下游影响链 ${sp.downstream.length} 项）`;
       } else {
         $('spotlightBanner').hidden = true;
       }
@@ -2848,23 +3458,23 @@
       installHandles();
 
       // Update computed read-only cells in existing rows without stealing input focus!
+      const selected = sched.spotlight[spotlightSeq];
+      const path = selected && new Set([spotlightSeq, ...selected.upstream, ...selected.downstream]);
       const rows = $('gridTbody').querySelectorAll('tr');
       sched.tasks.forEach((ct, idx) => {
         const tr = rows[idx];
         if (!tr) return;
         tr.className = [ct.is_summary ? 'is-summary' : '', (!ct.is_summary && ct.is_critical) ? 'is-crit' : '', spotlightSeq === ct.seq ? 'is-spotlight' : ''].filter(Boolean).join(' ');
+        if (path && !path.has(ct.seq)) tr.classList.add('outside-path');
+        updateBar(tr, ct, days);
         const wbsSpan = tr.querySelector('.c-wbs');
         if (wbsSpan) wbsSpan.textContent = ct.wbs;
         const cStart = tr.querySelector('.c-start');
-        if (cStart) {
-          if (cStart.tagName === 'INPUT') cStart.value = ct.start_date;
-          else cStart.textContent = ct.start_date;
-        }
+        if (ct.is_summary) cStart.textContent = ct.start_date;
+        else cStart.value = cStart.parentElement.dataset.date = ct.start_date;
         const cEnd = tr.querySelector('.c-end');
-        if (cEnd) {
-          if (cEnd.tagName === 'INPUT') cEnd.value = ct.end_date;
-          else cEnd.textContent = ct.end_date;
-        }
+        if (ct.is_summary) cEnd.textContent = ct.end_date;
+        else cEnd.value = cEnd.parentElement.dataset.date = ct.end_date;
         const cFloat = tr.querySelector('.c-float');
         if (cFloat) cFloat.textContent = ct.is_summary ? '汇总' : `${ct.tf}/${ct.ff}d`;
         const durIn = tr.querySelector('.in-dur');
@@ -2875,7 +3485,6 @@
 
     function rebuildAll() {
       sched = computeSchedule(project);
-      adm = buildAdmNetwork(sched);
       const tbody = $('gridTbody');
       tbody.textContent = '';
 
@@ -2887,8 +3496,13 @@
         const thSeq = document.createElement('th');
         thSeq.scope = 'row';
         thSeq.title = '点击高亮该工序整条前后逻辑链';
-        thSeq.textContent = String(ct.seq);
+        const seq = document.createElement('button');
+        seq.className = 'row-btn seq';
+        seq.textContent = String(ct.seq);
+        seq.setAttribute('aria-label', '聚焦第 ' + ct.seq + ' 行');
+        thSeq.appendChild(seq);
         thSeq.addEventListener('click', () => {
+          if (ct.is_summary) return tr.querySelector('.fold').click();
           spotlightSeq = (spotlightSeq === ct.seq) ? 0 : ct.seq;
           refreshVisualsOnly();
         });
@@ -2896,9 +3510,12 @@
 
         // WBS + Indent controls
         const tdWbs = document.createElement('td');
-        tdWbs.innerHTML = `<div style="display:flex;align-items:center;gap:3px;"><span class="c-wbs" style="min-width:26px;font-weight:700;">${escHtml(ct.wbs)}</span>` +
-          `<button type="button" class="btn btn-sm btn-outdent" title="升级 (Alt+←)">◀</button>` +
-          `<button type="button" class="btn btn-sm btn-indent" title="降级缩进为子项 (Alt+→)">▶</button></div>`;
+        tdWbs.className = 'wbs';
+        tdWbs.innerHTML = `<span class="c-wbs">${escHtml(ct.wbs)}</span>
+          <div class="indent-tools">
+            <button class="row-btn btn-outdent" aria-label="提升层级" title="提升层级 (Alt+←)"><svg class="icon" aria-hidden="true"><use href="#oz-ChevronLeft"/></svg></button>
+            <button class="row-btn btn-indent" aria-label="降低层级" title="降低层级 (Alt+→)"><svg class="icon" aria-hidden="true"><use href="#oz-ChevronRight"/></svg></button>
+          </div>`;
         const indent = delta => editRows(() => { raw.level = Math.max(1, Math.min(6, raw.level + delta)); });
         tdWbs.querySelector('.btn-outdent').onclick = () => indent(-1);
         tdWbs.querySelector('.btn-indent').onclick = () => indent(1);
@@ -2906,14 +3523,30 @@
 
         // Name
         const tdName = document.createElement('td');
-        tdName.style.paddingLeft = `${6 + (ct.level - 1) * 14}px`;
+        tdName.className = 'task-name';
+        tr.dataset.level = ct.level;
+        const title = document.createElement('div');
+        title.className = 'task-title';
+        title.style.setProperty('--indent', ((ct.level - 1) * 14 + (ct.is_summary ? 0 : 22)) + 'px');
+        if (ct.is_summary) {
+          const fold = document.createElement('button');
+          fold.className = 'row-btn fold';
+          fold.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#oz-ChevronDown"/></svg>';
+          fold.setAttribute('aria-label', '折叠或展开分部');
+          fold.setAttribute('aria-expanded', 'true');
+          fold.onclick = () => foldRows(tr, fold);
+          title.appendChild(fold);
+          thSeq.title = '折叠或展开分部';
+          seq.setAttribute('aria-label', '折叠或展开第 ' + ct.seq + ' 行分部');
+        }
+        tdName.appendChild(title);
         const inName = document.createElement('input');
         inName.type = 'text';
         inName.className = 'cell-input';
         inName.dataset.col = 'name';
         inName.value = raw.name;
         inName.addEventListener('input', () => { raw.name = inName.value; refreshVisualsOnly(); });
-        tdName.appendChild(inName);
+        title.appendChild(inName);
         tr.appendChild(tdName);
 
         // Quantity
@@ -2960,7 +3593,8 @@
         inPred.type = 'text';
         inPred.className = 'cell-input';
         inPred.dataset.col = 'pred';
-        inPred.placeholder = '如 1SS+5';
+        inPred.placeholder = '—';
+        inPred.title = '输入如 1、1SS+5 或 3FS-2，回车编辑下一行';
         inPred.value = raw.predecessors || '';
         inPred.addEventListener('input', () => { raw.predecessors = inPred.value; refreshVisualsOnly(); });
         tdPred.appendChild(inPred);
@@ -2970,8 +3604,8 @@
         const tdS = document.createElement('td');
         const tdE = document.createElement('td');
         if (ct.is_summary) {
-          tdS.className = 'c-start'; tdS.style.fontFamily = 'monospace'; tdS.textContent = ct.start_date;
-          tdE.className = 'c-end'; tdE.style.fontFamily = 'monospace'; tdE.textContent = ct.end_date;
+          tdS.className = 'c-start'; tdS.textContent = ct.start_date;
+          tdE.className = 'c-end'; tdE.textContent = ct.end_date;
         } else {
           const inS = document.createElement('input');
           inS.type = 'date';
@@ -3026,7 +3660,7 @@
             }
             const endOff = Math.round((parseDateUTC(val, sched.baseMs) - sched.baseMs) / MS_DAY);
             if (endOff < curCt.es) {
-              toast('⚠️ 计划完成日期不能早于计划开始日期');
+              toast('计划完成日期不能早于计划开始日期');
               inE.value = curCt.end_date;
               return;
             }
@@ -3093,10 +3727,11 @@
         tr.appendChild(tdNote);
 
         // Row Actions
-        const tdAct = document.createElement('td');
-        tdAct.innerHTML = `<div style="display:flex;gap:3px;">` +
-          `<button type="button" class="btn btn-sm b-ins" title="在下方插入一行">+</button>` +
-          `<button type="button" class="btn btn-sm b-del" title="删除本行">✕</button></div>`;
+        const tdAct = document.createElement('div');
+        tdAct.className = 'row-tools';
+        tdAct.innerHTML = `
+          <button class="row-btn b-ins" aria-label="在下方插入一行" title="在下方插入一行"><svg class="icon" aria-hidden="true"><use href="#oz-Plus"/></svg></button>
+          <button class="row-btn b-del" aria-label="删除本行" title="删除本行"><svg class="icon" aria-hidden="true"><use href="#oz-Trash2"/></svg></button>`;
         tdAct.querySelector('.b-ins').addEventListener('click', () => {
           spliceTask(idx + 1, {
             seq: idx + 2, wbs: '', level: raw.level, name: '新施工工序', quantity: '',
@@ -3107,14 +3742,27 @@
           if (project.tasks.length <= 1) return;
           spliceTask(idx);
         });
-        tr.appendChild(tdAct);
+        tdName.appendChild(tdAct);
+        for (const cell of [tdQty, tdF, tdW, tdSh, tdPct, tdNote]) cell.classList.add('extra');
+        for (const field of tr.querySelectorAll('[data-col]')) {
+          const heading = $('timeAxis').parentElement.cells[field.closest('td').cellIndex];
+          field.setAttribute('aria-label', '第 ' + ct.seq + ' 行' + heading.textContent);
+        }
+        const timeline = tr.insertCell();
+        timeline.className = 'timeline';
+        const bar = document.createElement('button');
+        bar.className = 'bar';
+        if (!ct.is_summary && !ct.milestone) enableBarDrag(bar, idx);
+        bar.onclick = e => { if (!e.detail || !bar.suppressClick) seq.click(); };
+        timeline.appendChild(bar);
 
         // Excel/Project Enter-moves-down & Alt+Arrow WBS indent shortcut
         tr.addEventListener('keydown', e => {
           const col = e.target?.dataset?.col;
           if (e.key === 'Enter' && col) {
             e.preventDefault();
-            const nextTr = tbody.querySelectorAll('tr')[idx + 1];
+            let nextTr = tr.nextElementSibling;
+            while (nextTr?.hidden) nextTr = nextTr.nextElementSibling;
             nextTr?.querySelector(`[data-col="${col}"]`)?.focus();
           } else if (e.altKey && e.key === 'ArrowRight') {
             e.preventDefault();
@@ -3128,7 +3776,7 @@
         tbody.appendChild(tr);
       });
 
-      refreshVisualsOnly();
+      refreshVisualsOnly(sched);
     }
 
     function downloadBlob(blob, filename) {
@@ -3144,13 +3792,17 @@
 
     const viewport = $('svgViewport');
     let geometry, zoom = 1, linking = false, drag;
-    function scaleChart(value) {
-      zoom = Math.min(4, Math.max(.25, value));
+    let fitting = false;
+    function scaleChart(value, fit=false) {
+      fitting = fit;
       const svg = viewport.firstElementChild;
+      zoom = fit ? (viewport.clientWidth-12)/svg.viewBox.baseVal.width : Math.min(4, Math.max(.25, value));
       svg.style.width = svg.viewBox.baseVal.width * zoom + 'px';
       svg.style.height = svg.viewBox.baseVal.height * zoom + 'px';
-      $('zoomReset').textContent = zoom * 100 + '%';
+      $('zoomReset').textContent = Math.round(zoom * 100) + '%';
     }
+    $('fitWidth').onclick = () => scaleChart(zoom,true);
+    new ResizeObserver(()=>{ if (fitting) scaleChart(zoom,true); }).observe(viewport);
     $('zoomOut').onclick = () => scaleChart(zoom - .25);
     $('zoomIn').onclick = () => scaleChart(zoom + .25);
     $('zoomReset').onclick = () => scaleChart(1);
@@ -3161,7 +3813,7 @@
     };
 
     function installHandles() {
-      scaleChart(zoom);
+      scaleChart(zoom,fitting);
       $('linkMode').disabled = $('relType').disabled = !geometry;
       if (!geometry) return;
       const {top, rowH, pxDay, chartX0} = geometry;
@@ -3273,9 +3925,12 @@
       const row = e.target.closest('tr').sectionRowIndex;
       const columns = ['name','quantity','duration','predecessors','workers_per_shift','shifts','progress_pct','note'];
       const first = ['name','qty','dur','pred','workers','shifts','pct','note'].indexOf(e.target.dataset.col);
+      if (first === -1) return toast('请在日期栏逐项修改日期');
       const data = text.split('\n').map(line => line.split('\t'));
       if (row+data.length>project.tasks.length || data.some(r => first+r.length>columns.length))
         return toast('粘贴范围超出表格，请先增加工序');
+      if (data.some((_,i) => $('gridTbody').rows[row+i].hidden))
+        return toast('粘贴范围内有已折叠的工序，请先展开');
       const tasks = project.tasks.map(t=>({...t}));
       const limits = {duration:[0,3000],workers_per_shift:[0,2000],shifts:[1,2],progress_pct:[0,100]};
       for (const [i,cells] of data.entries()) {
@@ -3394,15 +4049,15 @@
       ['inDrawNo', 'drawing_no'], ['inStatusDate', 'status_date']
     ]) {
       $(id).addEventListener('input', e => {
-        project.meta[key] = key === 'contract_limit_days' ? (parseInt(e.target.value, 10) || 0) : e.target.value;
+        project.meta[key] = key === 'contract_limit_days' ? Math.max(0,parseInt(e.target.value,10)||0) : e.target.value;
+        if (key==='contract_limit_days' || key==='start_date') syncContract();
         refreshVisualsOnly();
       });
     }
 
     document.querySelectorAll('[data-view]').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('[data-view]').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
+        document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b === btn));
         viewMode = btn.dataset.view;
         refreshVisualsOnly();
       });
@@ -3435,7 +4090,7 @@
     $('btnAutoLinkNow').addEventListener('click', () => {
       const c = autoLinkTasksInPlace(project.tasks);
       rebuildAll();
-      toast(c > 0 ? `🔗 已自动为 ${c} 道空白工序推导前置逻辑链！` : '当前所有叶子工序均已有前置关系');
+      toast(c > 0 ? `已自动为 ${c} 道空白工序推导前置逻辑链！` : '当前所有叶子工序均已有前置关系');
     });
 
     // Modals
@@ -3447,7 +4102,7 @@
         spotlightSeq = 0;
         syncMetaInputs();
         rebuildAll();
-        toast('⚡ 已按工程工艺拓扑生成完整进度计划与双代号时标网络图！');
+        toast('已按工程工艺拓扑生成完整进度计划与双代号时标网络图！');
       }
       dlg.returnValue = '';
     });
@@ -3460,7 +4115,7 @@
         if (raw) {
           const delim = raw.includes('\t') ? '\t' : ',';
           const rows = raw.split(/\r?\n/).map(line => line.split(delim));
-          try { importRowsMatrix(rows, ''); } catch (err) { toast('❌ ' + err.message); }
+          try { importRowsMatrix(rows, ''); } catch (err) { toast(err.message); }
         }
       }
       dlg.returnValue = '';
@@ -3701,7 +4356,7 @@
       });
       syncMetaInputs();
       rebuildAll();
-      toast(`✅ 原生直读 MS Project (.mpp) 成功：共 ${project.tasks.length} 道工序、${linkCnt} 条前置搭接！`);
+      toast(`原生直读 MS Project (.mpp) 成功：共 ${project.tasks.length} 道工序、${linkCnt} 条前置搭接！`);
     }
 
     // File Upload & Drag-and-Drop (.mpp / .xlsx / .csv / .xml / .json)
@@ -3729,12 +4384,12 @@
           spotlightSeq = 0;
           syncMetaInputs();
           rebuildAll();
-          toast(`✅ 已加载 JSON 项目：${project.meta.project_name}`);
+          toast(`已加载 JSON 项目：${project.meta.project_name}`);
         } else {
           toast('支持导入 .xlsx / .csv / .xml (MS Project) / .json');
         }
       } catch (err) {
-        toast('❌ 导入失败：' + err.message);
+        toast('导入失败：' + err.message);
       }
     }
 
@@ -3757,12 +4412,12 @@
     $('btnExportDxf').addEventListener('click', () => {
       const dxf = buildClientDxf(sched, adm);
       downloadBlob(new Blob([dxf], { type: 'application/dxf;charset=utf-8' }), `${safeStem()}_双图进度计划.dxf`);
-      toast('📐 已导出分图层原生 AutoCAD (.dxf) 矢量图纸！');
+      toast('已导出分图层原生 AutoCAD (.dxf) 矢量图纸！');
     });
 
     $('btnExportSvg').addEventListener('click', () => {
       downloadBlob(new Blob([lastSvgString], { type: 'image/svg+xml;charset=utf-8' }), `${safeStem()}_${viewMode}.svg`);
-      toast('✒ 已导出无损矢量图 (.svg)！');
+      toast('已导出无损矢量图 (.svg)！');
     });
 
     $('btnExportPng').addEventListener('click', () => {
@@ -3785,7 +4440,7 @@
         canvas.toBlob(blob => {
           if (blob) {
             downloadBlob(blob, `${safeStem()}_300DPI高清附图.png`);
-            toast('🖼 已导出 300DPI 级高清 PNG（可直接插入 Word 施工方案附图）！');
+            toast('已导出 300DPI 级高清 PNG（可直接插入 Word 施工方案附图）！');
           }
         }, 'image/png');
       };
@@ -3872,7 +4527,7 @@
     });
     $('btnCopyPlanMd').addEventListener('click', async () => {
       await navigator.clipboard.writeText($('txtPlanMd').value);
-      toast('📋 已复制《表3.1-1》与进度综述，可直接粘贴进施工方案！');
+      toast('已复制《表3.1-1》与进度综述，可直接粘贴进施工方案！');
     });
     $('btnDownloadPlanMd').addEventListener('click', () => {
       downloadBlob(new Blob([$('txtPlanMd').value], { type: 'text/markdown;charset=utf-8' }), `${safeStem()}_第3章施工进度计划表3.1-1.md`);
@@ -3880,29 +4535,35 @@
 
     $('btnExportMspXml').addEventListener('click', () => {
       downloadBlob(new Blob([buildMsProjectXml(sched)], { type: 'application/xml;charset=utf-8' }), `${safeStem()}_MSProject互通.xml`);
-      toast('🔄 已导出 MS Project (.xml)，可直接用微软 Project 或斑马打开！');
+      toast('已导出 MS Project (.xml)，可直接用微软 Project 或斑马打开！');
     });
 
     $('btnSaveJson').addEventListener('click', () => {
       downloadBlob(new Blob([JSON.stringify({ schema: 'open-zebra/v1', ...project }, null, 2)], { type: 'application/json;charset=utf-8' }), `${safeStem()}.json`);
-      toast('💾 已保存项目源文件 (.json)');
+      toast('已保存项目源文件 (.json)');
     });
 
     // Two-state system-respecting dark mode toggle (Modern Web Guidance)
     $('btnThemeToggle').addEventListener('click', () => {
       const meta = document.querySelector('meta[name="color-scheme"]');
       const sysDark = matchMedia('(prefers-color-scheme: dark)').matches;
-      const stored = localStorage.getItem('oz-color-scheme');
-      const curDark = stored ? stored === 'dark' : sysDark;
+      const curDark = meta.content === 'dark' || (meta.content === 'light dark' && sysDark);
       const target = curDark ? 'light' : 'dark';
-      if ((target === 'dark') === sysDark) {
-        localStorage.removeItem('oz-color-scheme');
-        meta.content = 'light dark';
-      } else {
-        localStorage.setItem('oz-color-scheme', target);
-        meta.content = target;
-      }
+      meta.content = (target === 'dark') === sysDark ? 'light dark' : target;
+      try {
+        if (meta.content === 'light dark') localStorage.removeItem('oz-color-scheme');
+        else localStorage.setItem('oz-color-scheme', target);
+      } catch (_) {}
     });
+
+    function themeIcon() {
+      const dark = getComputedStyle(document.documentElement).colorScheme;
+      const active = dark === 'dark' || (dark === 'light dark' && matchMedia('(prefers-color-scheme: dark)').matches);
+      $('btnThemeToggle').innerHTML = active ? '<svg class="icon" aria-hidden="true"><use href="#oz-Sun"/></svg>' : '<svg class="icon" aria-hidden="true"><use href="#oz-Moon"/></svg>';
+    }
+    themeIcon();
+    new MutationObserver(themeIcon).observe(document.querySelector('meta[name="color-scheme"]'), {attributes:true});
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeIcon);
 
     // QuickAgent Host Message Integration (when embedded in QuickAgent Studio pane)
     window.addEventListener('message', async e => {
@@ -3929,6 +4590,11 @@
         toast('已恢复本机草稿');
       }
     } catch { $('saveState').textContent = '本机草稿不可用'; }
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      const dlg = document.querySelector('dialog[open]');
+      if (dlg) { e.preventDefault(); dlg.close('cancel'); }
+    });
     syncMetaInputs();
     rebuildAll();
   })();

@@ -12,14 +12,43 @@ const path = require('node:path');
     p.on('pageerror', err => { console.error(err); errors.push(err); });
     p.setDefaultTimeout(3500);
     await p.goto(pathToFileURL(path.resolve(__dirname,'../web/open-zebra.html')).href);
-    const load = tasks => p.setInputFiles('#fileImportInput', {
-      name:'test.json',mimeType:'application/json',
-      buffer:Buffer.from(JSON.stringify({meta:{project_name:'施工进度计划',start_date:'2027-03-01'},tasks}))
-    });
+    const load = async tasks => {
+      await p.setInputFiles('#fileImportInput', {
+        name:'test.json',mimeType:'application/json',
+        buffer:Buffer.from(JSON.stringify({meta:{project_name:'施工进度计划',start_date:'2027-03-01'},tasks}))
+      });
+      // File.text() finishes asynchronously after the change event.
+      await p.waitForFunction(n => document.querySelectorAll('#gridTbody tr').length === n, tasks.length);
+    };
+    await p.click('[data-view=network]');
+    const labels=await p.locator('#svgViewport .svg-task-hit').evaluateAll(groups=>
+      groups.map(g=>Array.from(g.querySelectorAll('text'),el=>el.textContent).join('')));
+    for (const name of ['洞口边仰坡截水沟及分层刷坡喷锚','超前大管棚导向墙与管棚注浆施作','拱顶回填灌浆与地质雷达无损检测'])
+      assert.ok(labels.some(label=>label.includes(name)));
+    await p.click('[data-view=combo]');
+    await p.locator('.fold').first().click();
+    assert.ok(await p.locator('#gridTbody tr[hidden]').count() > 0);
+    await p.locator('.fold').first().click();
+    assert.equal(await p.locator('#gridTbody tr[hidden]').count(),0);
+    await p.setViewportSize({width:375,height:812});
+    assert.ok(await p.locator('.table-wrapper').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await p.setViewportSize({width:1500,height:900});
     const tasks = [2,10,3].map((duration,i)=>({duration,name:['开挖','基础','回填'][i],predecessors:i?String(i):''}));
     await load(tasks);
     const days = () => p.textContent('#kpiTotalDays');
     assert.equal(await days(),'15 日历天');
+    assert.equal(await p.innerText('#projectName'),'施工进度计划');
+    assert.equal(await p.locator('#gridTbody .bar:visible').count(),3);
+    await p.click('#showAll');
+    assert.ok(await p.locator('[data-col=workers]').first().isVisible());
+    assert.equal(await p.locator('#gridTbody .bar:visible').count(),0);
+    await p.click('#showTimeline');
+    await p.locator('#gridTbody .bar').first().click();
+    assert.ok(await p.isVisible('#spotlightBanner'));
+    await p.click('#btnClearSpotlight');
+    await p.click('#expandGrid');
+    await p.keyboard.press('Escape');
+    assert.equal(await p.getAttribute('#expandGrid','aria-pressed'),'false');
     await p.locator('.b-ins').first().click();
     assert.equal(await days(),'15 日历天');
     assert.equal(await p.locator('[data-col=pred]').last().inputValue(),'3');
@@ -101,6 +130,78 @@ const path = require('node:path');
     await p.selectOption('#taskWeek','natural');
     await p.click('#ctrlApply');
     assert.equal(await days(),'10 日历天');
+    await load(tasks);
+    async function moveBar(i,delta,edge=false) {
+      const bar=p.locator('#gridTbody .bar').nth(i);
+      await bar.scrollIntoViewIfNeeded();
+      const box=await bar.boundingBox();
+      const unit=await bar.evaluate(b=>b.parentElement.clientWidth/b.dataset.days);
+      const x=box.x+(edge?box.width-2:box.width/2), y=box.y+6;
+      await p.mouse.move(x,y);
+      await p.mouse.down();
+      await p.mouse.move(x+unit*delta,y);
+      assert.ok(await p.isVisible('#dragTip'));
+      await p.mouse.up();
+    }
+    const firstBar=p.locator('#gridTbody .bar').first();
+    await firstBar.scrollIntoViewIfNeeded();
+    const {x,y}=await firstBar.boundingBox();
+    for (const dx of [4,3]) {
+      await p.mouse.move(x+5,y+6);
+      await p.mouse.down();
+      await p.mouse.move(x+5+dx,y+6);
+      assert.equal(await p.isVisible('#dragTip'),dx===4);
+      await p.mouse.up();
+      assert.equal(await p.isVisible('#spotlightBanner'),dx===3);
+    }
+    await p.click('#btnClearSpotlight');
+    await moveBar(0,2,true);
+    assert.equal(await days(),'17 日历天');
+    await moveBar(1,3);
+    assert.equal(await p.locator('[data-col=pred]').nth(1).inputValue(),'1FS+3');
+    await p.click('#undo');
+    assert.equal(await days(),'17 日历天');
+    await p.click('#redo');
+    assert.equal(await days(),'20 日历天');
+    await moveBar(0,1);
+    assert.equal(await days(),'21 日历天');
+    await p.click('#projectOpen');
+    await p.fill('#inLimitDays','24');
+    assert.match(await p.textContent('#contractBadge'),/提前 3 天/);
+    await p.fill('#contractEnd','2027-03-14');
+    assert.equal(await p.inputValue('#inLimitDays'),'14');
+    assert.match(await p.textContent('#contractBadge'),/超合同节点 7 天/);
+    await p.click('#compress');
+    assert.equal(await days(),'14 日历天');
+    await p.click('#undo');
+    assert.equal(await days(),'21 日历天');
+    await p.click('#redo');
+    await p.reload();
+    assert.equal(await days(),'14 日历天');
+    await p.click('#projectOpen');
+    await p.fill('#inLimitDays','1');
+    await p.click('#compress');
+    assert.equal(await days(),'14 日历天');
+    await p.click('[data-view=network]');
+    assert.match(await p.textContent('#svgViewport .svg-task-hit title'),/总时差.*自由时差/);
+    await p.click('[data-view=labor]');
+    assert.doesNotMatch(await p.textContent('#svgViewport'),/虚工作|波形线|关键工作/);
+    await p.click('#fitWidth');
+    assert.ok(await p.locator('#svgViewport').evaluate(v=>v.scrollWidth<=v.clientWidth+1));
+    await p.click('[data-view=combo]');
+    for(const id of ['projectOpen','controlOpen','btnPrintPdf','btnOpenAiTpl','btnPasteExcel','btnExportPlanMd']){
+      await p.evaluate(id=>document.getElementById(id).click(),id);
+      assert.ok(await p.isVisible('dialog[open]'));
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('dialog[open]').count(),0);
+    }
+    for(const type of ['Dxf','Svg','Png','MspXml','PlanMd']){
+      if(type==='PlanMd') await p.evaluate(()=>document.getElementById('btnExportPlanMd').click());
+      const pending=p.waitForEvent('download',{timeout:10000});
+      await p.evaluate(type=>document.getElementById(type==='PlanMd'?'btnDownloadPlanMd':'btnExport'+type).click(),type);
+      const bytes=require('node:fs').readFileSync(await (await pending).path());
+      assert.match(bytes.toString('utf8',0,4096),{Dxf:/SECTION/,Svg:/<svg/,Png:/PNG/,MspXml:/<Project/,PlanMd:/3\.1-1/}[type]);
+    }
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 })();
