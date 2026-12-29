@@ -39,6 +39,7 @@ impl DxfBuilder {
                 ("7_EVENT_NODES", 7, "CONTINUOUS"),
                 ("8_LABOR_CURVE", 7, "CONTINUOUS"),
                 ("9_TEXT_NOTES", 7, "CONTINUOUS"),
+                ("10_FRONTLINE", 1, "DASHED"), // ACI 1 = Red Frontline
             ],
             entities: Vec::new(),
         }
@@ -600,6 +601,28 @@ pub fn export_schedule_dxf(
             }
         }
 
+        if !sched.meta.status_date.is_empty() {
+            let st_dt = parse_date(&sched.meta.status_date, Some(base_dt));
+            let st_off = cal.date_to_work_offset(st_dt);
+            if st_off > 0 && st_off <= horizon {
+                let sx = x_at(st_off as f64);
+                let mut pts = vec![(sx, y_axis_bot)];
+                for t in &sched.tasks {
+                    if !t.is_summary && !t.milestone {
+                        if let Some(&(_, _, t_cy)) = bar_xy.get(&t.seq) {
+                            let pct = t.progress_pct.clamp(0.0, 100.0);
+                            if (pct < 100.0 && t.es < st_off) || (pct > 0.0 && t.ef > st_off) {
+                                let prog_day = (t.es as f64) + (t.duration as f64) * (pct / 100.0);
+                                pts.push((x_at(prog_day), t_cy));
+                            }
+                        }
+                    }
+                }
+                pts.push((sx, y_gantt_bot));
+                dxf.polyline(&pts, "10_FRONTLINE", false, "DASHED");
+            }
+        }
+
         dxf.line(
             x0,
             y_gantt_bot,
@@ -646,6 +669,35 @@ pub fn export_schedule_dxf(
         }
 
         let net_lane_y = |ln: usize| -> f64 { y_net_top - 14.0 - (ln as f64) * net_lane_h };
+
+        if adm.partitions.len() >= 2 {
+            for (p_idx, part) in adm.partitions.iter().enumerate() {
+                let band_top = if p_idx == 0 {
+                    y_net_top
+                } else {
+                    net_lane_y(part.start_lane) + net_lane_h * 0.5
+                };
+                if p_idx > 0 {
+                    dxf.line(
+                        chart_x0,
+                        band_top,
+                        x0 + inner_w,
+                        band_top,
+                        "1_TIME_AXIS",
+                        "DASHED",
+                    );
+                }
+                dxf.text(
+                    chart_x0 + 3.0,
+                    band_top - 4.2,
+                    &format!("[{}] {}", part.wbs, slice_chars(&part.name, 14)),
+                    2.3,
+                    "9_TEXT_NOTES",
+                    false,
+                );
+            }
+        }
+
         let node_r = 4.0;
         let npos: HashMap<usize, (f64, f64)> = adm
             .nodes
@@ -802,6 +854,39 @@ pub fn export_schedule_dxf(
             };
             dxf.circle(nx, ny, node_r, n_lay);
             dxf.text(nx, ny - 1.2, &nd.num.to_string(), 2.6, n_lay, true);
+        }
+
+        if !sched.meta.status_date.is_empty() {
+            let st_dt = parse_date(&sched.meta.status_date, Some(base_dt));
+            let st_off = cal.date_to_work_offset(st_dt);
+            if st_off > 0 && st_off <= horizon {
+                let sx = x_at(st_off as f64);
+                let task_pct: HashMap<usize, f64> = sched
+                    .tasks
+                    .iter()
+                    .map(|t| (t.seq, t.progress_pct.clamp(0.0, 100.0)))
+                    .collect();
+                let mut fl_hits: Vec<(f64, f64)> = Vec::new();
+                for act in &adm.activities {
+                    if act.milestone {
+                        continue;
+                    }
+                    let pct = *task_pct.get(&act.task_seq).unwrap_or(&0.0);
+                    if (pct < 100.0 && act.es < st_off) || (pct > 0.0 && act.ef > st_off) {
+                        let prog_day = (act.es as f64) + (act.duration as f64) * (pct / 100.0);
+                        fl_hits.push((net_lane_y(act.lane), x_at(prog_day)));
+                    }
+                }
+                // DXF Y decreases downward, so sort descending by Y from y_net_top to y_net_bot
+                fl_hits.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+                let mut pts = vec![(sx, y_net_top)];
+                for &(py, px) in &fl_hits {
+                    pts.push((px, py));
+                    dxf.circle(px, py, 1.3, "10_FRONTLINE");
+                }
+                pts.push((sx, y_net_bot));
+                dxf.polyline(&pts, "10_FRONTLINE", false, "DASHED");
+            }
         }
 
         dxf.line(x0, y_net_bot, x0 + inner_w, y_net_bot, "0_TITLE_BLOCK", "");

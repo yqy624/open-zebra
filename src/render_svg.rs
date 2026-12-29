@@ -1013,6 +1013,55 @@ pub fn render_schedule_svg(
         ));
 
         let lane_y = |ln: usize| -> f64 { y_net_body + 34.0 + (ln as f64) * net_lane_h };
+
+        // Feature B: Render WBS Partition Swimlane horizontal bands & zone badges
+        if adm.partitions.len() >= 2 {
+            for (p_idx, part) in adm.partitions.iter().enumerate() {
+                let band_top = if p_idx == 0 {
+                    y_net_body
+                } else {
+                    lane_y(part.start_lane) - net_lane_h * 0.5
+                };
+                let band_bot = if p_idx + 1 == adm.partitions.len() {
+                    y_net_body_bot
+                } else {
+                    lane_y(part.start_lane + part.lane_count) - net_lane_h * 0.5
+                };
+                if p_idx % 2 == 1 {
+                    out.push(format!(
+                        r##"<rect class="net-zone-band" x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="#f8fafc" opacity="0.72"/>"##,
+                        chart_x0 + 1.0,
+                        band_top,
+                        chart_w - 2.0,
+                        (band_bot - band_top).max(12.0)
+                    ));
+                }
+                if p_idx > 0 {
+                    out.push(format!(
+                        r##"<line class="net-zone-div" x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#94a3b8" stroke-width="0.9" stroke-dasharray="6,4"/>"##,
+                        chart_x0,
+                        band_top,
+                        chart_x0 + chart_w,
+                        band_top
+                    ));
+                }
+                let badge_lbl = format!("[{}] {}", part.wbs, slice_chars(&part.name, 16));
+                let badge_w = ((char_count(&badge_lbl) as f64) * 9.5 + 14.0).clamp(76.0, 230.0);
+                let bx = chart_x0 + chart_w - badge_w - 8.0;
+                let by = band_top + 5.0;
+                out.push(format!(
+                    r##"<rect class="net-zone-tag" x="{:.1}" y="{:.1}" width="{:.1}" height="17.0" rx="3.0" fill="#ffffff" fill-opacity="0.9" stroke="#cbd5e1" stroke-width="0.8"/>"##,
+                    bx, by, badge_w
+                ));
+                out.push(format!(
+                    r##"<text x="{:.1}" y="{:.1}" font-size="9.5" font-weight="600" fill="#334155">{}</text>"##,
+                    bx + 6.0,
+                    by + 12.0,
+                    xml_escape(&badge_lbl)
+                ));
+            }
+        }
+
         let node_r = 9.5;
         let node_pos: HashMap<usize, (f64, f64)> = adm
             .nodes
@@ -1243,6 +1292,67 @@ pub fn render_schedule_svg(
                 nc,
                 nd.num
             ));
+        }
+
+        // Feature A: Render National-Standard JGJ/T 121 Frontline (`双代号时标网络图前锋线`)
+        if !sched.meta.status_date.is_empty() {
+            let st_dt = parse_date(&sched.meta.status_date, Some(base_dt));
+            let st_off = cal.date_to_work_offset(st_dt);
+            if st_off > 0 && st_off <= horizon {
+                let sx = x_at(st_off as f64);
+                let task_pct: HashMap<usize, f64> = sched
+                    .tasks
+                    .iter()
+                    .map(|t| (t.seq, t.progress_pct.clamp(0.0, 100.0)))
+                    .collect();
+                let mut fl_hits: Vec<(f64, f64, i32)> = Vec::new();
+                for act in &adm.activities {
+                    if act.milestone {
+                        continue;
+                    }
+                    let pct = *task_pct.get(&act.task_seq).unwrap_or(&0.0);
+                    let active_at_st =
+                        (pct < 100.0 && act.es < st_off) || (pct > 0.0 && act.ef > st_off);
+                    if active_at_st {
+                        let prog_day = (act.es as f64) + (act.duration as f64) * (pct / 100.0);
+                        let diff = (prog_day - (st_off as f64)).round() as i32;
+                        fl_hits.push((lane_y(act.lane), x_at(prog_day), diff));
+                    }
+                }
+                fl_hits.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+                let mut pts = vec![format!("{:.1},{:.1}", sx, y_net_body)];
+                for &(py, px, _) in &fl_hits {
+                    pts.push(format!("{:.1},{:.1}", px, py));
+                }
+                pts.push(format!("{:.1},{:.1}", sx, y_net_body_bot));
+                out.push(format!(
+                    r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#ff0000" stroke-width="0.8" stroke-dasharray="2,4" opacity="0.45"/>"##,
+                    sx, y_net_body, sx, y_net_body_bot
+                ));
+                out.push(format!(
+                    r##"<polyline class="net-frontline" points="{}" fill="none" stroke="#ff0000" stroke-width="1.8" stroke-dasharray="6,3"/>"##,
+                    pts.join(" ")
+                ));
+                for (py, px, diff) in fl_hits {
+                    out.push(format!(
+                        r##"<circle class="frontline-dot" cx="{:.1}" cy="{:.1}" r="3.5" fill="#ff0000" stroke="#ffffff" stroke-width="1.0"/>"##,
+                        px, py
+                    ));
+                    if diff != 0 {
+                        let dlbl = if diff > 0 {
+                            format!("+{}d", diff)
+                        } else {
+                            format!("{}d", diff)
+                        };
+                        out.push(format!(
+                            r##"<text x="{:.1}" y="{:.1}" font-size="9" font-weight="700" fill="#dc2626">{}</text>"##,
+                            px + 5.0,
+                            py - 4.0,
+                            dlbl
+                        ));
+                    }
+                }
+            }
         }
 
         draw_2tier_ruler(

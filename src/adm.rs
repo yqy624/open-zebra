@@ -5,7 +5,17 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::cpm::{ComputedSchedule, ComputedTask};
+use crate::cpm::{compute_schedule, ComputedSchedule, ComputedTask};
+use crate::models::{ScheduleProject, ScheduleTask};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdmPartition {
+    pub seq: usize,
+    pub wbs: String,
+    pub name: String,
+    pub start_lane: usize,
+    pub lane_count: usize,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AdmNode {
@@ -51,6 +61,8 @@ pub struct AdmNetwork {
     pub nodes: Vec<AdmNode>,
     pub activities: Vec<AdmActivityArrow>,
     pub dummies: Vec<AdmDummyArrow>,
+    #[serde(default)]
+    pub partitions: Vec<AdmPartition>,
     pub lane_count: usize,
     pub horizon: i32,
 }
@@ -60,6 +72,7 @@ impl AdmNetwork {
         json!({
             "lane_count": self.lane_count,
             "horizon": self.horizon,
+            "partitions": self.partitions,
             "nodes": self.nodes,
             "activities": self.activities,
             "dummies": self.dummies,
@@ -142,6 +155,13 @@ fn fits_lane(intervals: &[(i32, i32)], a: i32, b: i32) -> bool {
 }
 
 pub fn build_adm_network(sched: &ComputedSchedule) -> AdmNetwork {
+    build_adm_network_with_options(sched, true)
+}
+
+pub fn build_adm_network_with_options(
+    sched: &ComputedSchedule,
+    partition_by_wbs: bool,
+) -> AdmNetwork {
     let leaves: Vec<&ComputedTask> = sched.tasks.iter().filter(|t| !t.is_summary).collect();
     let horizon = sched.total_work_days.max(1);
     if leaves.is_empty() {
@@ -155,6 +175,7 @@ pub fn build_adm_network(sched: &ComputedSchedule) -> AdmNetwork {
             }],
             activities: Vec::new(),
             dummies: Vec::new(),
+            partitions: Vec::new(),
             lane_count: 1,
             horizon,
         };
@@ -236,60 +257,193 @@ pub fn build_adm_network(sched: &ComputedSchedule) -> AdmNetwork {
 
     let spine_seqs = extract_primary_critical_spine(&leaves);
     let spine_set: HashSet<usize> = spine_seqs.iter().copied().collect();
-    let mut lane_intervals: Vec<Vec<(i32, i32)>> = vec![Vec::new()];
+    let mut lane_intervals: Vec<Vec<(i32, i32)>> = Vec::new();
     let mut task_lane: HashMap<usize, usize> = HashMap::new();
+    let mut partitions: Vec<AdmPartition> = Vec::new();
 
-    for &s in &spine_seqs {
-        let t = by_seq[&s];
-        task_lane.insert(s, 0);
-        lane_intervals[0].push((t.es, t.ef.max(target_time_of[&s])));
+    // Feature B: Group Dual-Code Network lanes into disjoint WBS summary swimlane bands
+    let summaries: Vec<&ComputedTask> = sched.tasks.iter().filter(|t| t.is_summary).collect();
+    let min_sum_lvl = summaries.iter().map(|t| t.level).min().unwrap_or(1);
+    let top_summaries: Vec<&ComputedTask> = summaries
+        .into_iter()
+        .filter(|t| t.level == min_sum_lvl)
+        .collect();
+    let top_sum_set: HashSet<usize> = top_summaries.iter().map(|t| t.seq).collect();
+
+    let mut top_anc_of: HashMap<usize, usize> = HashMap::new();
+    if partition_by_wbs && top_summaries.len() >= 2 {
+        for &t in &leaves {
+            let mut cur = t.parent_seq;
+            let mut found = 0usize;
+            while cur > 0 {
+                if top_sum_set.contains(&cur) {
+                    found = cur;
+                    break;
+                }
+                cur = all_by_seq.get(&cur).map(|p| p.parent_seq).unwrap_or(0);
+            }
+            top_anc_of.insert(t.seq, found);
+        }
     }
 
-    let mut remaining: Vec<&ComputedTask> = leaves
-        .iter()
-        .copied()
-        .filter(|t| !spine_set.contains(&t.seq))
-        .collect();
-    remaining.sort_by_key(|x| (!x.is_critical, x.es, -x.duration, x.seq));
-
-    for t in remaining {
-        let s = t.seq;
-        let a = t.es;
-        let b = t.ef.max(target_time_of[&s]);
-        let preds: Vec<usize> = pred_of[&s]
+    let mut buckets: Vec<(usize, String, String, Vec<&ComputedTask>)> = Vec::new();
+    if partition_by_wbs && top_summaries.len() >= 2 {
+        let orphans: Vec<&ComputedTask> = leaves
             .iter()
-            .filter_map(|(p, _, _)| task_lane.get(p).copied())
+            .copied()
+            .filter(|t| *top_anc_of.get(&t.seq).unwrap_or(&0) == 0 && t.seq < top_summaries[0].seq)
             .collect();
-        let preferred = if preds.is_empty() {
-            1
-        } else {
-            preds.into_iter().min().unwrap_or(1).max(1)
-        };
-
-        let mut candidate_lanes = Vec::new();
-        if t.is_critical {
-            candidate_lanes.push(0);
+        if !orphans.is_empty() {
+            buckets.push((0, "0".into(), "前置总控工序".into(), orphans));
         }
-        for ln in preferred..lane_intervals.len() {
-            candidate_lanes.push(ln);
-        }
-        for ln in 1..preferred.min(lane_intervals.len()) {
-            candidate_lanes.push(ln);
-        }
-
-        let mut placed = false;
-        for ln in candidate_lanes {
-            if ln < lane_intervals.len() && fits_lane(&lane_intervals[ln], a, b) {
-                task_lane.insert(s, ln);
-                lane_intervals[ln].push((a, b));
-                placed = true;
-                break;
+        for sum_t in &top_summaries {
+            let grp: Vec<&ComputedTask> = leaves
+                .iter()
+                .copied()
+                .filter(|t| *top_anc_of.get(&t.seq).unwrap_or(&0) == sum_t.seq)
+                .collect();
+            if !grp.is_empty() {
+                buckets.push((sum_t.seq, sum_t.wbs.clone(), sum_t.name.clone(), grp));
             }
         }
-        if !placed {
-            let new_ln = lane_intervals.len();
-            lane_intervals.push(vec![(a, b)]);
-            task_lane.insert(s, new_ln);
+        let tail_orphans: Vec<&ComputedTask> = leaves
+            .iter()
+            .copied()
+            .filter(|t| *top_anc_of.get(&t.seq).unwrap_or(&0) == 0 && t.seq > top_summaries[0].seq)
+            .collect();
+        if !tail_orphans.is_empty() {
+            buckets.push((0, "99".into(), "收尾与竣工节点".into(), tail_orphans));
+        }
+    }
+
+    if buckets.len() >= 2 {
+        for (p_seq, p_wbs, p_name, grp) in buckets {
+            let band_start = lane_intervals.len();
+            lane_intervals.push(Vec::new());
+
+            let mut grp_spine: Vec<&ComputedTask> = grp
+                .iter()
+                .copied()
+                .filter(|t| spine_set.contains(&t.seq))
+                .collect();
+            grp_spine.sort_by_key(|t| (t.es, t.ef, t.seq));
+            for t in grp_spine {
+                let s = t.seq;
+                let a = t.es;
+                let b = t.ef.max(target_time_of[&s]);
+                if fits_lane(&lane_intervals[band_start], a, b) {
+                    task_lane.insert(s, band_start);
+                    lane_intervals[band_start].push((a, b));
+                } else {
+                    let new_ln = lane_intervals.len();
+                    lane_intervals.push(vec![(a, b)]);
+                    task_lane.insert(s, new_ln);
+                }
+            }
+
+            let mut rem: Vec<&ComputedTask> = grp
+                .into_iter()
+                .filter(|t| !task_lane.contains_key(&t.seq))
+                .collect();
+            rem.sort_by_key(|x| (!x.is_critical, x.es, -x.duration, x.seq));
+            for t in rem {
+                let s = t.seq;
+                let a = t.es;
+                let b = t.ef.max(target_time_of[&s]);
+                let mut placed = false;
+                let start_try = if t.is_critical {
+                    band_start
+                } else {
+                    let has_spine_in_band = !lane_intervals[band_start].is_empty();
+                    if has_spine_in_band && lane_intervals.len() > band_start + 1 {
+                        band_start + 1
+                    } else {
+                        band_start
+                    }
+                };
+                for (ln, lane_vec) in lane_intervals.iter_mut().enumerate().skip(start_try) {
+                    if fits_lane(lane_vec, a, b) {
+                        task_lane.insert(s, ln);
+                        lane_vec.push((a, b));
+                        placed = true;
+                        break;
+                    }
+                }
+                if !placed && start_try > band_start && fits_lane(&lane_intervals[band_start], a, b)
+                {
+                    task_lane.insert(s, band_start);
+                    lane_intervals[band_start].push((a, b));
+                    placed = true;
+                }
+                if !placed {
+                    let new_ln = lane_intervals.len();
+                    lane_intervals.push(vec![(a, b)]);
+                    task_lane.insert(s, new_ln);
+                }
+            }
+
+            partitions.push(AdmPartition {
+                seq: p_seq,
+                wbs: p_wbs,
+                name: p_name,
+                start_lane: band_start,
+                lane_count: (lane_intervals.len() - band_start).max(1),
+            });
+        }
+    } else {
+        lane_intervals.push(Vec::new());
+        for &s in &spine_seqs {
+            let t = by_seq[&s];
+            task_lane.insert(s, 0);
+            lane_intervals[0].push((t.es, t.ef.max(target_time_of[&s])));
+        }
+
+        let mut remaining: Vec<&ComputedTask> = leaves
+            .iter()
+            .copied()
+            .filter(|t| !spine_set.contains(&t.seq))
+            .collect();
+        remaining.sort_by_key(|x| (!x.is_critical, x.es, -x.duration, x.seq));
+
+        for t in remaining {
+            let s = t.seq;
+            let a = t.es;
+            let b = t.ef.max(target_time_of[&s]);
+            let preds: Vec<usize> = pred_of[&s]
+                .iter()
+                .filter_map(|(p, _, _)| task_lane.get(p).copied())
+                .collect();
+            let preferred = if preds.is_empty() {
+                1
+            } else {
+                preds.into_iter().min().unwrap_or(1).max(1)
+            };
+
+            let mut candidate_lanes = Vec::new();
+            if t.is_critical {
+                candidate_lanes.push(0);
+            }
+            for ln in preferred..lane_intervals.len() {
+                candidate_lanes.push(ln);
+            }
+            for ln in 1..preferred.min(lane_intervals.len()) {
+                candidate_lanes.push(ln);
+            }
+
+            let mut placed = false;
+            for ln in candidate_lanes {
+                if ln < lane_intervals.len() && fits_lane(&lane_intervals[ln], a, b) {
+                    task_lane.insert(s, ln);
+                    lane_intervals[ln].push((a, b));
+                    placed = true;
+                    break;
+                }
+            }
+            if !placed {
+                let new_ln = lane_intervals.len();
+                lane_intervals.push(vec![(a, b)]);
+                task_lane.insert(s, new_ln);
+            }
         }
     }
 
@@ -316,8 +470,23 @@ pub fn build_adm_network(sched: &ComputedSchedule) -> AdmNetwork {
         key
     };
 
-    let root_key = get_node(&mut node_records, "root".to_string(), 0, 0, true);
-    let terminal_key = get_node(&mut node_records, "terminal".to_string(), horizon, 0, true);
+    let root_lane = spine_seqs
+        .first()
+        .and_then(|s| task_lane.get(s).copied())
+        .unwrap_or(0);
+    let term_lane = spine_seqs
+        .last()
+        .and_then(|s| task_lane.get(s).copied())
+        .unwrap_or(0);
+
+    let root_key = get_node(&mut node_records, "root".to_string(), 0, root_lane, true);
+    let terminal_key = get_node(
+        &mut node_records,
+        "terminal".to_string(),
+        horizon,
+        term_lane,
+        true,
+    );
     node_records.get_mut(&terminal_key).unwrap().order_hint = 9999;
 
     let mut start_key_of: HashMap<usize, String> = HashMap::new();
@@ -330,7 +499,7 @@ pub fn build_adm_network(sched: &ComputedSchedule) -> AdmNetwork {
     for &t in &leaves_ordered {
         let s = t.seq;
         let ln = task_lane[&s];
-        if t.es == 0 && ln == 0 {
+        if t.es == 0 && ln == root_lane {
             start_key_of.insert(s, root_key.clone());
         } else if pred_of[&s].len() == 1 && pred_of[&s][0].1 == "FS" && pred_of[&s][0].2 == 0 {
             let p_seq = pred_of[&s][0].0;
@@ -384,7 +553,7 @@ pub fn build_adm_network(sched: &ComputedSchedule) -> AdmNetwork {
         let handoff_cand = format!("handoff_t{}_l{}", tgt_t, ln);
         let candidate_end = if node_records.contains_key(&handoff_cand) && tgt_t >= t.ef {
             Some(handoff_cand)
-        } else if succ_of[&s].is_empty() && ln == 0 && tgt_t == horizon {
+        } else if succ_of[&s].is_empty() && ln == term_lane && tgt_t == horizon {
             Some(terminal_key.clone())
         } else {
             None
@@ -633,7 +802,303 @@ pub fn build_adm_network(sched: &ComputedSchedule) -> AdmNetwork {
         nodes: adm_nodes,
         activities: adm_activities,
         dummies: adm_dummies,
+        partitions,
         lane_count: lane_intervals.len().max(1),
         horizon,
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LogicIssue {
+    pub category: String,
+    pub severity: String,
+    pub task_seq: usize,
+    pub task_name: String,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LogicAuditReport {
+    pub is_closed: bool,
+    pub issue_count: usize,
+    pub dangling_sinks: Vec<usize>,
+    pub open_starts: Vec<usize>,
+    pub issues: Vec<LogicIssue>,
+}
+
+/// Feature D: National-Standard `JGJ/T 121` Network Logic Doctor (`国标网络图逻辑体检医生`).
+pub fn audit_network_logic(sched: &ComputedSchedule) -> LogicAuditReport {
+    let leaves: Vec<&ComputedTask> = sched.tasks.iter().filter(|t| !t.is_summary).collect();
+    if leaves.len() <= 1 {
+        return LogicAuditReport {
+            is_closed: true,
+            issue_count: 0,
+            dangling_sinks: Vec::new(),
+            open_starts: Vec::new(),
+            issues: Vec::new(),
+        };
+    }
+
+    let by_seq: HashMap<usize, &ComputedTask> = leaves.iter().map(|&t| (t.seq, t)).collect();
+    let all_by_seq: HashMap<usize, &ComputedTask> =
+        sched.tasks.iter().map(|t| (t.seq, t)).collect();
+
+    let mut succ_count: HashMap<usize, usize> = leaves.iter().map(|t| (t.seq, 0)).collect();
+    let mut pred_list: HashMap<usize, Vec<(usize, String, i32)>> =
+        leaves.iter().map(|t| (t.seq, Vec::new())).collect();
+
+    for &t in &leaves {
+        for lk in &t.links {
+            let p = lk.target_seq;
+            if by_seq.contains_key(&p) {
+                *succ_count.get_mut(&p).unwrap() += 1;
+                pred_list
+                    .get_mut(&t.seq)
+                    .unwrap()
+                    .push((p, lk.rel.clone(), lk.lag));
+            } else if let Some(&sum_t) = all_by_seq.get(&p).filter(|x| x.is_summary) {
+                let mut q: std::collections::VecDeque<usize> =
+                    sum_t.children_seqs.iter().copied().collect();
+                while let Some(c) = q.pop_front() {
+                    if let Some(&ct) = all_by_seq.get(&c) {
+                        if ct.is_summary {
+                            q.extend(ct.children_seqs.iter().copied());
+                        } else if let Some(cnt) = succ_count.get_mut(&ct.seq) {
+                            *cnt += 1;
+                            pred_list
+                                .get_mut(&t.seq)
+                                .unwrap()
+                                .push((ct.seq, lk.rel.clone(), lk.lag));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let horizon = sched.total_work_days.max(1);
+    let mut issues = Vec::new();
+
+    // 1. Open starts (more than 1 start task, or unlinked start with es > 0)
+    let start_leaves: Vec<&ComputedTask> = leaves
+        .iter()
+        .copied()
+        .filter(|t| pred_list[&t.seq].is_empty())
+        .collect();
+    let mut open_starts = Vec::new();
+    for (idx, &t) in start_leaves.iter().enumerate() {
+        if idx > 0 || t.es > 0 {
+            open_starts.push(t.seq);
+            issues.push(LogicIssue {
+                category: "OPEN_START".into(),
+                severity: "warning".into(),
+                task_seq: t.seq,
+                task_name: t.name.clone(),
+                detail: format!(
+                    "工序 [{}]「{}」缺少紧前逻辑（当前在开工第 {}d 悬空启动），违反 JGJ/T 121 单一起点闭合原则。",
+                    t.seq, t.name, t.es
+                ),
+            });
+        }
+    }
+
+    // 2. Dangling sinks (sinks finishing before horizon, or multiple unclosed terminal sinks)
+    let sink_leaves: Vec<&ComputedTask> = leaves
+        .iter()
+        .copied()
+        .filter(|t| succ_count[&t.seq] == 0)
+        .collect();
+    let mut dangling_sinks = Vec::new();
+    let sole_terminal = sink_leaves.len() == 1 && sink_leaves[0].ef >= horizon;
+    if !sole_terminal {
+        for (idx, &t) in sink_leaves.iter().enumerate() {
+            let is_last_at_horizon = idx + 1 == sink_leaves.len() && t.ef >= horizon && t.milestone;
+            if !is_last_at_horizon {
+                dangling_sinks.push(t.seq);
+                issues.push(LogicIssue {
+                    category: "DANGLING_SINK".into(),
+                    severity: "warning".into(),
+                    task_seq: t.seq,
+                    task_name: t.name.clone(),
+                    detail: format!(
+                        "工序 [{}]「{}」（完工日 {}）无任何紧后工序收口，属于断头工作。",
+                        t.seq, t.name, t.end_date
+                    ),
+                });
+            }
+        }
+    }
+
+    // 3. Excessive negative lag & 4. Redundant transitive links
+    for &t in &leaves {
+        let direct_preds: Vec<usize> = t.links.iter().map(|l| l.target_seq).collect();
+        for lk in &t.links {
+            if lk.lag < 0 {
+                if let Some(&pt) = all_by_seq.get(&lk.target_seq) {
+                    if (lk.rel == "FS" && -lk.lag >= pt.duration && pt.duration > 0)
+                        || lk.lag <= -20
+                    {
+                        issues.push(LogicIssue {
+                            category: "EXCESSIVE_LEAD".into(),
+                            severity: "info".into(),
+                            task_seq: t.seq,
+                            task_name: t.name.clone(),
+                            detail: format!(
+                                "前置「{}」存在大幅负搭接（{}d），建议改为 SS 正搭接以符合现场工序流水习惯。",
+                                lk.format_code(),
+                                lk.lag
+                            ),
+                        });
+                    }
+                }
+            }
+            if lk.rel == "FS" && lk.lag <= 0 && direct_preds.len() >= 2 {
+                let is_redundant = direct_preds.iter().any(|&other| {
+                    other != lk.target_seq
+                        && sched
+                            .spotlight_graph
+                            .get(&other)
+                            .is_some_and(|sp| sp.upstream.contains(&lk.target_seq))
+                });
+                if is_redundant {
+                    issues.push(LogicIssue {
+                        category: "REDUNDANT_LINK".into(),
+                        severity: "info".into(),
+                        task_seq: t.seq,
+                        task_name: t.name.clone(),
+                        detail: format!(
+                            "前置「{}」已被同行的其他紧前链传递覆盖，属于冗余前置关系。",
+                            lk.format_code()
+                        ),
+                    });
+                }
+            }
+        }
+    }
+
+    LogicAuditReport {
+        is_closed: dangling_sinks.is_empty() && open_starts.is_empty(),
+        issue_count: issues.len(),
+        dangling_sinks,
+        open_starts,
+        issues,
+    }
+}
+
+/// Feature D: One-Click Auto-Close & De-Redundancy (`一键自动收口修复`) for `JGJ/T 121` compliance.
+pub fn auto_close_network_logic(project: &mut ScheduleProject) -> usize {
+    let sched = compute_schedule(project);
+    let report = audit_network_logic(&sched);
+    if report.issues.is_empty() {
+        return 0;
+    }
+
+    let mut fixed = 0usize;
+    let first_leaf_seq = sched
+        .tasks
+        .iter()
+        .find(|t| !t.is_summary)
+        .map(|t| t.seq)
+        .unwrap_or(1);
+
+    // 1. Remove redundant transitive FS<=0 links
+    for ct in &sched.tasks {
+        if ct.is_summary || ct.links.len() < 2 {
+            continue;
+        }
+        let direct_preds: Vec<usize> = ct.links.iter().map(|l| l.target_seq).collect();
+        let mut kept = Vec::new();
+        let mut removed_any = false;
+        for lk in &ct.links {
+            let redundant = lk.rel == "FS"
+                && lk.lag <= 0
+                && direct_preds.iter().any(|&other| {
+                    other != lk.target_seq
+                        && sched
+                            .spotlight_graph
+                            .get(&other)
+                            .is_some_and(|sp| sp.upstream.contains(&lk.target_seq))
+                });
+            if redundant {
+                removed_any = true;
+                fixed += 1;
+            } else {
+                kept.push(lk.format_code());
+            }
+        }
+        if removed_any {
+            if let Some(raw) = project.tasks.get_mut(ct.seq - 1) {
+                raw.predecessors = kept.join(", ");
+            }
+        }
+    }
+
+    // 2. Anchor unlinked secondary OPEN_START tasks to `first_leaf_seq`
+    let first_es = sched
+        .tasks
+        .get(first_leaf_seq.saturating_sub(1))
+        .map(|t| t.es)
+        .unwrap_or(0);
+    for &s in &report.open_starts {
+        if s == first_leaf_seq {
+            if let Some(raw) = project.tasks.get_mut(s - 1) {
+                if !raw.fixed_start.is_empty() {
+                    raw.fixed_start.clear();
+                    fixed += 1;
+                }
+            }
+            continue;
+        }
+        let cur_es = sched.tasks[s - 1].es;
+        let lag = (cur_es - first_es).max(0);
+        let code = if lag > 0 {
+            format!("{}SS+{}", first_leaf_seq, lag)
+        } else {
+            format!("{}SS", first_leaf_seq)
+        };
+        if let Some(raw) = project.tasks.get_mut(s - 1) {
+            raw.predecessors = code;
+            raw.fixed_start.clear();
+            fixed += 1;
+        }
+    }
+
+    // 3. Close DANGLING_SINK open-end tasks into a single terminal completion milestone
+    if !report.dangling_sinks.is_empty() {
+        let last_leaf = sched.tasks.iter().rev().find(|t| !t.is_summary);
+        if let Some(lt) = last_leaf.filter(|t| t.milestone && t.ef >= sched.total_work_days) {
+            let mut existing: Vec<String> = lt.links.iter().map(|l| l.format_code()).collect();
+            let existing_seqs: HashSet<usize> = lt.links.iter().map(|l| l.target_seq).collect();
+            for &ds in &report.dangling_sinks {
+                if ds != lt.seq && !existing_seqs.contains(&ds) {
+                    existing.push(ds.to_string());
+                    fixed += 1;
+                }
+            }
+            if let Some(raw) = project.tasks.get_mut(lt.seq - 1) {
+                raw.predecessors = existing.join(", ");
+            }
+        } else {
+            let new_seq = project.tasks.len() + 1;
+            let last_lvl = project.tasks.last().map(|t| t.level).unwrap_or(1);
+            let preds = report
+                .dangling_sinks
+                .iter()
+                .map(|s| s.to_string())
+                .collect::<Vec<_>>()
+                .join(", ");
+            fixed += report.dangling_sinks.len();
+            project.tasks.push(ScheduleTask {
+                seq: new_seq,
+                level: last_lvl,
+                name: "工程竣工移交收口（里程碑）".into(),
+                duration: 0,
+                milestone: true,
+                predecessors: preds,
+                ..ScheduleTask::default()
+            });
+        }
+    }
+
+    fixed
 }

@@ -1034,3 +1034,211 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
         spotlight_graph: spotlight,
     }
 }
+
+/// Feature A: Straighten the Frontline (`一键拉直前锋线`) at `status_date`.
+/// Uncompleted leaf tasks behind or crossing `status_date` have their remaining duration
+/// (`ceil(duration * (1 - progress_pct/100))`) rescheduled starting from `status_date`,
+/// propagating downstream impacts across all successor chains.
+pub fn straighten_frontline(project: &mut ScheduleProject, status_date: &str) -> Value {
+    let before = compute_schedule(project);
+    let base_dt = parse_date(&before.meta.start_date, None);
+    let st_str = if status_date.trim().is_empty() {
+        if !project.meta.status_date.trim().is_empty() {
+            project.meta.status_date.trim().to_string()
+        } else {
+            let mid = (before.total_work_days / 2).max(1);
+            let mut tmp_cal =
+                EngineeringCalendar::new(base_dt, before.meta.workweek_days, &before.meta.holidays);
+            tmp_cal
+                .work_offset_to_date(mid)
+                .format("%Y-%m-%d")
+                .to_string()
+        }
+    } else {
+        status_date.trim().to_string()
+    };
+    project.meta.status_date = st_str.clone();
+
+    let mut cal =
+        EngineeringCalendar::new(base_dt, before.meta.workweek_days, &before.meta.holidays);
+    let st_dt = parse_date(&st_str, Some(base_dt));
+    let st_off = cal.date_to_work_offset(st_dt).max(1);
+
+    let mut adjusted = Vec::new();
+    for ct in &before.tasks {
+        if ct.is_summary || ct.milestone {
+            continue;
+        }
+        let pct = ct.progress_pct.clamp(0.0, 100.0);
+        if pct >= 100.0 {
+            continue;
+        }
+        if ct.es < st_off || pct > 0.0 {
+            let rem_dur = ((ct.duration as f64) * (1.0 - pct / 100.0)).ceil() as i32;
+            let new_dur = rem_dur.max(1);
+            if let Some(raw) = project.tasks.get_mut(ct.seq - 1) {
+                if ct.es < st_off {
+                    raw.fixed_start = st_str.clone();
+                }
+                raw.duration = new_dur;
+                raw.progress_pct = 0.0;
+                adjusted.push(json!({
+                    "seq": ct.seq,
+                    "name": ct.name,
+                    "prev_duration": ct.duration,
+                    "prev_progress_pct": pct,
+                    "remaining_duration": new_dur,
+                }));
+            }
+        }
+    }
+
+    let after = compute_schedule(project);
+    let before_end = parse_date(&before.end_date, Some(base_dt));
+    let after_end = parse_date(&after.end_date, Some(base_dt));
+    let delay_days = (after_end - before_end).num_days();
+
+    json!({
+        "status_date": st_str,
+        "before_end_date": before.end_date,
+        "after_end_date": after.end_date,
+        "before_total_calendar_days": before.total_calendar_days,
+        "after_total_calendar_days": after.total_calendar_days,
+        "delay_calendar_days": delay_days,
+        "critical_path_changed": before.critical_leaf_seqs != after.critical_leaf_seqs,
+        "adjusted_count": adjusted.len(),
+        "adjusted_tasks": adjusted,
+    })
+}
+
+/// Feature E: Back-schedule (`以终为始 · 按目标竣工死线一键倒排开工日期`) keeping task durations
+/// and topological links intact while respecting project workweek & holiday calendars.
+pub fn back_schedule_to_target_end(
+    project: &mut ScheduleProject,
+    target_end_date: &str,
+) -> ComputedSchedule {
+    let cur_sched = compute_schedule(project);
+    let old_base = parse_date(&project.meta.start_date, None);
+    let target_end = parse_date(target_end_date, Some(old_base));
+
+    let fixed_deltas: Vec<Option<i64>> = project
+        .tasks
+        .iter()
+        .map(|t| {
+            if t.fixed_start.trim().is_empty() {
+                None
+            } else {
+                Some((parse_date(&t.fixed_start, Some(old_base)) - old_base).num_days())
+            }
+        })
+        .collect();
+
+    let apply_start = |proj: &mut ScheduleProject, cand_start: NaiveDate| {
+        proj.meta.start_date = cand_start.format("%Y-%m-%d").to_string();
+        for (i, delta) in fixed_deltas.iter().enumerate() {
+            if let Some(d) = delta {
+                proj.tasks[i].fixed_start = (cand_start + Duration::days(*d))
+                    .format("%Y-%m-%d")
+                    .to_string();
+            }
+        }
+    };
+
+    let span_bound = (cur_sched.total_calendar_days.max(cur_sched.total_work_days) as i64) * 3 + 30;
+    let mut lo = -span_bound;
+    let mut hi = 0i64;
+    let mut trial = project.clone();
+
+    while lo < hi {
+        let mid = lo + (hi - lo + 1) / 2;
+        let cand = target_end + Duration::days(mid);
+        apply_start(&mut trial, cand);
+        let sc = compute_schedule(&trial);
+        let end_dt = parse_date(&sc.end_date, Some(cand));
+        if end_dt <= target_end {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+
+    let chosen_start = target_end + Duration::days(lo);
+    apply_start(project, chosen_start);
+    let exact_limit = ((target_end - chosen_start).num_days() as i32 + 1).max(1);
+    project.meta.contract_limit_days = exact_limit;
+    compute_schedule(project)
+}
+
+/// Feature C: Extract Weekly / Monthly Period Sub-Schedule (`周计划 / 月计划一键截取`).
+pub fn extract_period_schedule(
+    sched: &ComputedSchedule,
+    period_start: &str,
+    period_end: &str,
+) -> Value {
+    let base_dt = parse_date(&sched.meta.start_date, None);
+    let mut p1 = parse_date(period_start, Some(base_dt));
+    let mut p2 = parse_date(period_end, Some(p1));
+    if p2 < p1 {
+        std::mem::swap(&mut p1, &mut p2);
+    }
+    let cal = EngineeringCalendar::new(base_dt, sched.meta.workweek_days, &sched.meta.holidays);
+    let mut items = Vec::new();
+    let mut peak_workers = 0i32;
+
+    for t in &sched.tasks {
+        if t.is_summary {
+            continue;
+        }
+        let ts = parse_date(&t.start_date, Some(base_dt));
+        let te = parse_date(&t.end_date, Some(ts));
+        if te < p1 || ts > p2 {
+            continue;
+        }
+        let ov_start = ts.max(p1);
+        let ov_end = te.min(p2);
+        let mut active_days = 0i32;
+        let mut cur = ov_start;
+        while cur <= ov_end {
+            if cal.is_working_day(cur) {
+                active_days += 1;
+            }
+            cur += Duration::days(1);
+        }
+        if t.milestone {
+            active_days = 0;
+        }
+        let share = if t.duration > 0 {
+            ((active_days as f64) / (t.duration as f64)).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        let period_qty = if t.numeric_qty > 0.0 {
+            format!("{}{}", fmt_g(t.numeric_qty * share), t.unit)
+        } else {
+            t.quantity.clone()
+        };
+        peak_workers = peak_workers.max(t.workers_per_shift);
+        items.push(json!({
+            "seq": t.seq,
+            "wbs": t.wbs,
+            "name": t.name,
+            "period_start": ov_start.format("%Y-%m-%d").to_string(),
+            "period_end": ov_end.format("%Y-%m-%d").to_string(),
+            "period_work_days": active_days,
+            "period_share_pct": (share * 1000.0).round() / 10.0,
+            "period_quantity": period_qty,
+            "workers_per_shift": t.workers_per_shift,
+            "is_critical": t.is_critical,
+            "milestone": t.milestone,
+        }));
+    }
+
+    json!({
+        "period_start": p1.format("%Y-%m-%d").to_string(),
+        "period_end": p2.format("%Y-%m-%d").to_string(),
+        "period_calendar_days": (p2 - p1).num_days() + 1,
+        "task_count": items.len(),
+        "max_single_shift_workers_per_task": peak_workers,
+        "tasks": items,
+    })
+}

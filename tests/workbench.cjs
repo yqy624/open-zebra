@@ -189,7 +189,7 @@ const path = require('node:path');
     await p.click('#fitWidth');
     assert.ok(await p.locator('#svgViewport').evaluate(v=>v.scrollWidth<=v.clientWidth+1));
     await p.click('[data-view=combo]');
-    for(const id of ['projectOpen','controlOpen','btnPrintPdf','btnOpenAiTpl','btnPasteExcel','btnExportPlanMd']){
+    for(const id of ['projectOpen','controlOpen','frontlineOpen','periodOpen','auditOpen','btnPrintPdf','btnOpenAiTpl','btnPasteExcel','btnExportPlanMd']){
       await p.evaluate(id=>document.getElementById(id).click(),id);
       assert.ok(await p.isVisible('dialog[open]'));
       await p.keyboard.press('Escape');
@@ -251,6 +251,86 @@ const path = require('node:path');
     assert.equal(await days(), '81 日历天');
     assert.equal(await p.locator('.in-dur').nth(1).inputValue(), '61');
     assert.equal(await p.locator('[data-col=pred]').nth(2).inputValue(), '2FS-10');
+
+    // === Verify v2.5.0 Five Zebra Flagship Features (A, B, C, D, E) ===
+    if (await p.locator('dialog[open]').count()) await p.keyboard.press('Escape');
+    // Feature B: WBS Partition Swimlanes & Parent-Child Folded Network on Multi-Section Tunnel Template
+    await p.click('#btnOpenAiTpl');
+    await p.selectOption('#tplType', 'tunnel');
+    await p.click('#btnConfirmTpl');
+    await p.click('[data-view=network]');
+    assert.equal(await p.locator('#svgViewport .net-zone-tag').count(), 4);
+    const fullNetHits = await p.locator('#svgViewport .svg-task-hit').count();
+    assert.ok(fullNetHits >= 12);
+    await p.click('#btnFoldAllZones');
+    assert.equal(await p.locator('#svgViewport .svg-task-hit').count(), 4);
+    await p.click('#btnFoldAllZones');
+    assert.equal(await p.locator('#svgViewport .svg-task-hit').count(), fullNetHits);
+    await p.click('#toggleZones');
+    assert.equal(await p.locator('#svgViewport .net-zone-tag').count(), 0);
+    await p.click('#toggleZones');
+    assert.equal(await p.locator('#svgViewport .net-zone-tag').count(), 4);
+    await p.click('[data-view=combo]');
+
+    // Feature A: Dual-Code Network Frontline & 1-Click Straighten Frontline (+ Ctrl+Z Undo)
+    await load([
+      { name: '路基清表', duration: 10, progress_pct: 40, workers_per_shift: 12 },
+      { name: '管网开挖', duration: 10, predecessors: '1', workers_per_shift: 16 }
+    ]);
+    assert.equal(await days(), '20 日历天');
+    await p.click('#frontlineOpen');
+    await p.fill('#flStatusDate', '2027-03-08');
+    await p.dispatchEvent('#flStatusDate', 'change');
+    assert.equal(await p.locator('#svgViewport .net-frontline').count(), 1);
+    assert.equal(await p.locator('#svgViewport .gantt-frontline').count(), 1);
+    assert.match(await p.textContent('#flImpactSummary'), /顺延 3 天/);
+    await p.click('#btnStraightenFrontline');
+    assert.equal(await days(), '23 日历天');
+    await p.click('#undo');
+    assert.equal(await days(), '20 日历天');
+
+    // Feature C: Weekly / Monthly Period Sub-Schedule Slicer & SVG Export
+    await p.click('#periodOpen');
+    await p.click('#perWeek1');
+    assert.ok(await p.locator('#periodTbody tr').count() >= 1);
+    assert.match(await p.innerHTML('#periodSvgBox'), /<svg/);
+    const perDl = p.waitForEvent('download', { timeout: 10000 });
+    await p.click('#btnExportPeriodSvg');
+    const perBytes = require('node:fs').readFileSync(await (await perDl).path());
+    assert.match(perBytes.toString('utf8', 0, 1024), /期间施工进度计划/);
+    await p.keyboard.press('Escape');
+
+    // Feature D: National-Standard JGJ/T 121 Logic Doctor & 1-Click Auto-Close (+ Undo)
+    await load([
+      { name: '主线A', duration: 5 },
+      { name: '主线B', duration: 8, predecessors: '1' },
+      { name: '主线C', duration: 6, predecessors: '1, 2' },
+      { name: '悬空断头支线', duration: 4, fixed_start: '2027-03-04' }
+    ]);
+    assert.match(await p.textContent('#auditBadge'), /项/);
+    await p.click('#auditOpen');
+    assert.ok(await p.locator('#auditTbody tr').count() >= 3);
+    await p.click('#btnAutoFixLogic');
+    assert.equal(await p.textContent('#auditBadge'), '闭合');
+    await p.keyboard.press('Escape');
+    await p.click('#undo');
+    assert.match(await p.textContent('#auditBadge'), /项/);
+
+    // Feature E: Back-Schedule from Target Completion Deadline (`按完工日倒排开工` + Undo)
+    await load([
+      { name: '基础施工', duration: 10 },
+      { name: '主体安装', duration: 10, predecessors: '1' }
+    ]);
+    assert.equal(await days(), '20 日历天');
+    await p.click('#projectOpen');
+    await p.fill('#contractEnd', '2027-03-15');
+    await p.dispatchEvent('#contractEnd', 'input');
+    await p.click('#backSchedule');
+    assert.equal(await days(), '20 日历天');
+    assert.match(await p.textContent('#kpiDateSpan'), /2027-02-24.*2027-03-15/);
+    await p.click('#undo');
+    assert.match(await p.textContent('#kpiDateSpan'), /2027-03-01.*2027-03-20/);
+
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 })();

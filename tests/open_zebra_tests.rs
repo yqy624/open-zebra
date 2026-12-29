@@ -838,3 +838,158 @@ fn test_native_primavera_p6_xer_gb18030_and_euro_byte_reader() {
     assert_eq!(re_sc.tasks[1].start_date, "2026-10-01");
     assert_eq!(re_sc.tasks[2].end_date, "2026-12-20");
 }
+
+#[test]
+fn test_zebra_v25_flagship_features_abcde() {
+    use open_zebra::adm::{
+        audit_network_logic, auto_close_network_logic, build_adm_network_with_options,
+    };
+    use open_zebra::cpm::{
+        back_schedule_to_target_end, extract_period_schedule, straighten_frontline,
+    };
+    use open_zebra::export_dxf::export_schedule_dxf;
+
+    let td = tempdir().unwrap();
+
+    // Feature B: WBS Partition Swimlanes on multi-section tunnel schedule
+    let mut tunnel = generate_from_engineering_template("tunnel", "", "2027-03-01", 600.0, 0, false);
+    let sc_tun = compute_schedule(&tunnel);
+    let net_zoned = build_adm_network(&sc_tun);
+    assert_eq!(net_zoned.partitions.len(), 4);
+    for w in net_zoned.partitions.windows(2) {
+        assert_eq!(w[0].start_lane + w[0].lane_count, w[1].start_lane);
+    }
+    let net_flat = build_adm_network_with_options(&sc_tun, false);
+    assert!(net_flat.partitions.is_empty());
+
+    // Feature A: Dual-Code Network & DXF Frontline + 1-Click Straighten Frontline
+    tunnel.meta.status_date = "2027-03-10".into();
+    tunnel.tasks[1].progress_pct = 40.0; // lagging behind day 9
+    let sc_fl = compute_schedule(&tunnel);
+    let svg_net = render_schedule_svg(&sc_fl, Some(&net_zoned), "network", 0);
+    assert!(svg_net.contains("class=\"net-frontline\""));
+    assert!(svg_net.contains("class=\"net-zone-tag\""));
+    let dxf_p = export_schedule_dxf(&sc_fl, &td.path().join("frontline.dxf"), "combo").unwrap();
+    let dxf_txt = fs::read_to_string(&dxf_p).unwrap();
+    assert!(dxf_txt.contains("10_FRONTLINE"));
+
+    let mut fl_proj = ScheduleProject {
+        meta: ProjectMeta {
+            project_name: "前锋线纠偏测试".into(),
+            start_date: "2027-03-01".into(),
+            status_date: "2027-03-08".into(),
+            ..ProjectMeta::default()
+        },
+        tasks: vec![
+            ScheduleTask {
+                seq: 1,
+                name: "路基清表".into(),
+                duration: 10,
+                progress_pct: 40.0, // 6d remaining at day 7 -> finishes day 13 (+3d delay)
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 2,
+                name: "管网开挖".into(),
+                duration: 10,
+                predecessors: "1".into(),
+                ..ScheduleTask::default()
+            },
+        ],
+    };
+    let fl_res = straighten_frontline(&mut fl_proj, "2027-03-08");
+    assert_eq!(fl_res["delay_calendar_days"].as_i64(), Some(3));
+    assert_eq!(fl_res["after_total_calendar_days"].as_i64(), Some(23));
+
+    // Feature C: Weekly / Monthly Period Sub-Schedule Extraction
+    let per = extract_period_schedule(&sc_tun, "2027-03-01", "2027-03-07");
+    assert_eq!(per["period_calendar_days"].as_i64(), Some(7));
+    assert!(per["task_count"].as_u64().unwrap_or(0) >= 1);
+
+    // Feature D: National-Standard JGJ/T 121 Network Logic Doctor & Auto-Close
+    let mut broken = ScheduleProject {
+        meta: ProjectMeta {
+            project_name: "逻辑体检测试".into(),
+            start_date: "2027-03-01".into(),
+            ..ProjectMeta::default()
+        },
+        tasks: vec![
+            ScheduleTask {
+                seq: 1,
+                name: "主线工序A".into(),
+                duration: 5,
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 2,
+                name: "主线工序B".into(),
+                duration: 8,
+                predecessors: "1".into(),
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 3,
+                name: "主线工序C（含冗余前置1）".into(),
+                duration: 6,
+                predecessors: "1, 2".into(),
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 4,
+                name: "悬空支线（无紧前无紧后断头）".into(),
+                duration: 4,
+                fixed_start: "2027-03-04".into(),
+                ..ScheduleTask::default()
+            },
+        ],
+    };
+    let audit_before = audit_network_logic(&compute_schedule(&broken));
+    assert!(!audit_before.is_closed);
+    assert!(!audit_before.open_starts.is_empty());
+    assert!(!audit_before.dangling_sinks.is_empty());
+    assert!(audit_before
+        .issues
+        .iter()
+        .any(|x| x.category == "REDUNDANT_LINK"));
+
+    let fixed_cnt = auto_close_network_logic(&mut broken);
+    assert!(fixed_cnt >= 3);
+    let audit_after = audit_network_logic(&compute_schedule(&broken));
+    assert!(audit_after.is_closed, "Expected closed network: {:?}", audit_after);
+    assert_eq!(audit_after.issue_count, 0);
+
+    // Feature E: Back-Schedule from Target Completion Deadline (respecting holidays & workweek)
+    let mut back_proj = ScheduleProject {
+        meta: ProjectMeta {
+            project_name: "倒排测试".into(),
+            start_date: "2027-03-01".into(),
+            workweek_days: 6,
+            holidays: vec![HolidayRange {
+                name: "清明停工".into(),
+                start_date: "2027-04-04".into(),
+                end_date: "2027-04-05".into(),
+                skip_work: true,
+            }],
+            ..ProjectMeta::default()
+        },
+        tasks: vec![
+            ScheduleTask {
+                seq: 1,
+                name: "基础施工".into(),
+                duration: 12,
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 2,
+                name: "主体吊装".into(),
+                duration: 10,
+                predecessors: "1".into(),
+                ..ScheduleTask::default()
+            },
+        ],
+    };
+    let back_sc = back_schedule_to_target_end(&mut back_proj, "2027-04-20");
+    assert_eq!(back_sc.end_date, "2027-04-20");
+    assert_eq!(back_proj.tasks[0].duration, 12);
+    assert_eq!(back_proj.tasks[1].duration, 10);
+}
