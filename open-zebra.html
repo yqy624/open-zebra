@@ -713,9 +713,9 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           <summary class="btn"><svg class="icon" aria-hidden="true"><use href="#oz-Upload"/></svg> 导入 <svg class="icon" aria-hidden="true"><use href="#oz-ChevronDown"/></svg></summary>
           <div class="flyout">
             <button class="btn" id="chooseFile"><svg class="icon" aria-hidden="true"><use href="#oz-FolderOpen"/></svg> 打开本地文件</button>
-            <input id="fileImportInput" type="file" accept=".mpp,.xlsx,.csv,.tsv,.xml,.json" hidden>
+            <input id="fileImportInput" type="file" accept=".mpp,.xer,.xlsx,.csv,.tsv,.xml,.json" hidden>
             <button class="btn" id="btnPasteExcel"><svg class="icon" aria-hidden="true"><use href="#oz-ClipboardPaste"/></svg> 粘贴 Excel 表格</button>
-            <p>可直接拖入 Project、Excel、CSV、TSV 或 JSON 文件。</p>
+            <p>可直接拖入 Project (.mpp/.xml)、P6 (.xer)、Excel、CSV、TSV 或 JSON 文件。</p>
             <label><input type="checkbox" id="chkAutoLink" checked> 自动推导空白前置关系</label>
           </div>
         </details>
@@ -4359,7 +4359,315 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       toast(`原生直读 MS Project (.mpp) 成功：共 ${project.tasks.length} 道工序、${linkCnt} 条前置搭接！`);
     }
 
-    // File Upload & Drag-and-Drop (.mpp / .xlsx / .csv / .xml / .json)
+    function decodeXerText(u8) {
+      const bytes = (u8.length >= 3 && u8[0] === 0xEF && u8[1] === 0xBB && u8[2] === 0xBF) ? u8.subarray(3) : u8;
+      try {
+        return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), encoding: 'UTF-8' };
+      } catch (_) {}
+      let cjkTriplets = 0, badSeqs = 0;
+      for (let i = 0; i < bytes.length;) {
+        const b0 = bytes[i];
+        if (b0 < 0x80) { i++; }
+        else if (b0 >= 0xC2 && b0 <= 0xDF) {
+          if (i + 1 < bytes.length && bytes[i + 1] >= 0x80 && bytes[i + 1] <= 0xBF) i += 2;
+          else { badSeqs++; i++; }
+        } else if (b0 >= 0xE0 && b0 <= 0xEF) {
+          if (i + 2 < bytes.length && bytes[i + 1] >= 0x80 && bytes[i + 1] <= 0xBF && bytes[i + 2] >= 0x80 && bytes[i + 2] <= 0xBF) {
+            if (b0 >= 0xE4 && b0 <= 0xE9) cjkTriplets++;
+            i += 3;
+          } else { badSeqs++; i++; }
+        } else if (b0 >= 0xF0 && b0 <= 0xF4) {
+          if (i + 3 < bytes.length && bytes[i + 1] >= 0x80 && bytes[i + 1] <= 0xBF && bytes[i + 2] >= 0x80 && bytes[i + 2] <= 0xBF && bytes[i + 3] >= 0x80 && bytes[i + 3] <= 0xBF) i += 4;
+          else { badSeqs++; i++; }
+        } else { badSeqs++; i++; }
+      }
+      if (cjkTriplets >= 2 && badSeqs <= 3) return { text: new TextDecoder('utf-8').decode(bytes), encoding: 'UTF-8' };
+      return { text: new TextDecoder('gb18030').decode(bytes), encoding: 'GB18030' };
+    }
+
+    function importPrimaveraXerBuffer(arrayBuffer, fileStem) {
+      const { text, encoding } = decodeXerText(new Uint8Array(arrayBuffer));
+      const lines = text.split(/\r?\n/);
+      const firstLine = (lines.find(l => l.trim().length > 0) || '');
+      if (!firstLine.startsWith('ERMHDR') && !text.includes('%T\tTASK')) {
+        throw new Error('不是有效的 Primavera P6 (.xer) 进度文件');
+      }
+      const iso10 = s => {
+        const m = String(s || '').trim().match(/^(\d{4}-\d{2}-\d{2})/);
+        return m ? m[1] : '';
+      };
+
+      let curTable = '', curCols = null;
+      const calendars = new Map(), projects = [], wbsList = [], tasksAll = [], predsAll = [], rsrcTypes = new Map(), rawTaskRsrc = [];
+      for (let idx = 0; idx < lines.length; idx++) {
+        const ln = lines[idx];
+        if (ln.startsWith('%T\t')) {
+          curTable = ln.slice(3).trim().toUpperCase();
+          curCols = null;
+          continue;
+        }
+        if (ln.startsWith('%F\t')) {
+          curCols = new Map();
+          ln.slice(3).split('\t').forEach((c, i) => curCols.set(c.trim().toLowerCase(), i));
+          continue;
+        }
+        if (!ln.startsWith('%R\t') || !curCols) continue;
+        const vals = ln.slice(3).split('\t');
+        const cell = k => {
+          const ci = curCols.get(k);
+          return (ci !== undefined && ci < vals.length) ? vals[ci].trim() : '';
+        };
+        if (curTable === 'CALENDAR') {
+          const cid = cell('clndr_id');
+          if (!cid) continue;
+          const dHr = parseFloat(cell('day_hr_cnt'));
+          const dayHr = (Number.isFinite(dHr) && dHr >= 1 && dHr <= 24) ? dHr : 8;
+          const wHr = parseFloat(cell('week_hr_cnt')) || 56;
+          const cname = cell('clndr_name');
+          let weekDays = Math.min(7, Math.max(5, Math.round(wHr / dayHr)));
+          if (/7天|7-Day|连续/i.test(cname)) weekDays = 7;
+          else if (/6天|6-Day/i.test(cname)) weekDays = 6;
+          else if (/5天|5-Day|双休/i.test(cname)) weekDays = 5;
+          calendars.set(cid, { dayHr, weekDays, isDefault: cell('default_flag').toUpperCase() === 'Y' });
+        } else if (curTable === 'PROJECT') {
+          const pid = cell('proj_id');
+          if (pid) projects.push({
+            proj_id: pid,
+            short_name: cell('proj_short_name'),
+            clndr_id: cell('clndr_id'),
+            plan_start: iso10(cell('plan_start_date')),
+            primary: cell('export_flag').toUpperCase() === 'Y' || cell('project_flag').toUpperCase() === 'Y'
+          });
+        } else if (curTable === 'PROJWBS') {
+          const wid = cell('wbs_id');
+          if (wid) wbsList.push({
+            wbs_id: wid,
+            proj_id: cell('proj_id'),
+            parent_wbs_id: cell('parent_wbs_id'),
+            is_root: cell('proj_node_flag').toUpperCase() === 'Y',
+            seq_num: parseFloat(cell('seq_num')) || 0,
+            short_name: cell('wbs_short_name'),
+            name: cell('wbs_name'),
+            order: idx
+          });
+        } else if (curTable === 'TASK') {
+          const tid = cell('task_id'), ttype = cell('task_type');
+          if (!tid || ttype.toUpperCase() === 'TT_WBS') continue;
+          const tname = cell('task_name'), tcode = cell('task_code');
+          if (!tname && !tcode) continue;
+          const tDrtn = parseFloat(cell('target_drtn_hr_cnt'));
+          const rDrtn = parseFloat(cell('remain_drtn_hr_cnt'));
+          const startDate = iso10(cell('target_start_date')) || iso10(cell('early_start_date')) || iso10(cell('act_start_date')) || iso10(cell('restart_date'));
+          tasksAll.push({
+            task_id: tid,
+            proj_id: cell('proj_id'),
+            wbs_id: cell('wbs_id'),
+            clndr_id: cell('clndr_id'),
+            task_type: ttype,
+            status_code: cell('status_code'),
+            task_code: tcode,
+            task_name: tname || tcode,
+            target_drtn_hr: Number.isFinite(tDrtn) ? tDrtn : null,
+            remain_drtn_hr: Number.isFinite(rDrtn) ? rDrtn : null,
+            phys_pct: Math.min(100, Math.max(0, parseFloat(cell('phys_complete_pct')) || 0)),
+            start_date: startDate,
+            act_start: iso10(cell('act_start_date')),
+            act_end: iso10(cell('act_end_date')),
+            cstr_type: cell('cstr_type'),
+            cstr_date: iso10(cell('cstr_date')),
+            order: idx
+          });
+        } else if (curTable === 'TASKPRED') {
+          const tid = cell('task_id'), pid = cell('pred_task_id');
+          if (tid && pid) predsAll.push({
+            task_id: tid,
+            pred_task_id: pid,
+            pred_type: cell('pred_type'),
+            lag_hr: parseFloat(cell('lag_hr_cnt')) || 0
+          });
+        } else if (curTable === 'RSRC') {
+          const rid = cell('rsrc_id');
+          if (rid) rsrcTypes.set(rid, { type: cell('rsrc_type'), name: cell('rsrc_name') });
+        } else if (curTable === 'TASKRSRC') {
+          const tid = cell('task_id');
+          if (tid) rawTaskRsrc.push({
+            task_id: tid,
+            rsrc_id: cell('rsrc_id'),
+            q_hr: parseFloat(cell('target_qty_per_hr')) || 0,
+            q_tot: parseFloat(cell('target_qty')) || 0
+          });
+        }
+      }
+
+      if (!tasksAll.length) throw new Error('未能在 .xer 文件中找到有效 TASK 工序记录');
+
+      const countsByProj = new Map();
+      for (const t of tasksAll) countsByProj.set(t.proj_id, (countsByProj.get(t.proj_id) || 0) + 1);
+      let primaryProjId = tasksAll[0].proj_id;
+      if (countsByProj.size > 1) {
+        const cands = projects.filter(p => countsByProj.has(p.proj_id));
+        cands.sort((a, b) => (Number(b.primary) - Number(a.primary)) || ((countsByProj.get(b.proj_id) || 0) - (countsByProj.get(a.proj_id) || 0)));
+        if (cands.length) primaryProjId = cands[0].proj_id;
+      }
+
+      const selProj = projects.find(p => p.proj_id === primaryProjId);
+      const defCal = (selProj && calendars.get(selProj.clndr_id)) || [...calendars.values()].find(c => c.isDefault) || { dayHr: 8, weekDays: 7 };
+      const projTasks = tasksAll.filter(t => t.proj_id === primaryProjId);
+      const projWbs = wbsList.filter(w => w.proj_id === primaryProjId);
+
+      const rsrcByTask = new Map();
+      for (const r of rawTaskRsrc) {
+        const rt = rsrcTypes.get(r.rsrc_id) || { type: 'RT_Labor', name: '' };
+        let agg = rsrcByTask.get(r.task_id);
+        if (!agg) { agg = { workers: 0, qty: 0, unitName: '' }; rsrcByTask.set(r.task_id, agg); }
+        if (/RT_Labor/i.test(rt.type)) {
+          if (r.q_hr > 0) agg.workers += r.q_hr;
+        } else if (r.q_tot > 0 && agg.qty <= 0) {
+          agg.qty = r.q_tot;
+          agg.unitName = rt.name;
+        }
+      }
+
+      const wbsById = new Map(projWbs.map(w => [w.wbs_id, w]));
+      const rootWbs = projWbs.find(w => w.is_root) || projWbs.find(w => !wbsById.has(w.parent_wbs_id));
+      const projTitle = (rootWbs && rootWbs.name.trim()) || (selProj && selProj.short_name.trim()) || fileStem || 'Primavera P6 (.xer) 进度计划';
+
+      const tasksByWbs = new Map();
+      for (const t of projTasks) {
+        if (!tasksByWbs.has(t.wbs_id)) tasksByWbs.set(t.wbs_id, []);
+        tasksByWbs.get(t.wbs_id).push(t);
+      }
+      const kidsByWbs = new Map(), topWbs = [];
+      for (const w of projWbs) {
+        if (wbsById.has(w.parent_wbs_id) && w.parent_wbs_id !== w.wbs_id) {
+          if (!kidsByWbs.has(w.parent_wbs_id)) kidsByWbs.set(w.parent_wbs_id, []);
+          kidsByWbs.get(w.parent_wbs_id).push(w);
+        } else {
+          topWbs.push(w);
+        }
+      }
+      const sortW = arr => arr.sort((a, b) => (a.seq_num - b.seq_num) || (a.order - b.order));
+      sortW(topWbs);
+      for (const arr of kidsByWbs.values()) sortW(arr);
+
+      const activeWbs = new Set(), visiting = new Set();
+      const markActive = wid => {
+        if (visiting.has(wid)) return false;
+        visiting.add(wid);
+        let has = (tasksByWbs.get(wid) || []).length > 0;
+        for (const k of (kidsByWbs.get(wid) || [])) {
+          if (markActive(k.wbs_id)) has = true;
+        }
+        if (has) activeWbs.add(wid);
+        return has;
+      };
+      for (const w of topWbs) markActive(w.wbs_id);
+
+      const emitted = [], emittedIds = new Set();
+      const emitSubtree = (w, level, skipSelf) => {
+        if (!activeWbs.has(w.wbs_id)) return;
+        let childLevel = level;
+        if (!skipSelf) {
+          const clamped = Math.min(5, Math.max(1, level));
+          emitted.push({ summary: true, level: clamped, name: w.name.trim() || w.short_name.trim() || `分部 ${w.wbs_id}` });
+          childLevel = Math.min(6, clamped + 1);
+        }
+        for (const t of (tasksByWbs.get(w.wbs_id) || [])) {
+          if (!emittedIds.has(t.task_id)) {
+            emittedIds.add(t.task_id);
+            emitted.push({ summary: false, level: Math.min(6, Math.max(1, childLevel)), row: t });
+          }
+        }
+        for (const k of (kidsByWbs.get(w.wbs_id) || [])) emitSubtree(k, childLevel, false);
+      };
+      const skipRoot = topWbs.length === 1 && topWbs[0].is_root;
+      for (const w of topWbs) emitSubtree(w, 1, skipRoot && w.is_root);
+      for (const t of projTasks) {
+        if (!emittedIds.has(t.task_id)) {
+          emittedIds.add(t.task_id);
+          emitted.push({ summary: false, level: 1, row: t });
+        }
+      }
+
+      const taskIdToSeq = new Map(), taskIdToDayHr = new Map(), leafStarts = [];
+      emitted.forEach((it, i) => {
+        if (!it.summary) {
+          const seq = i + 1;
+          const dHr = (calendars.get(it.row.clndr_id) || defCal).dayHr;
+          taskIdToSeq.set(it.row.task_id, seq);
+          taskIdToDayHr.set(it.row.task_id, dHr);
+          if (it.row.start_date) leafStarts.push(it.row.start_date);
+        }
+      });
+      leafStarts.sort();
+      const projStart = leafStarts[0] || (selProj && selProj.plan_start) || '2027-03-01';
+
+      const predsBySeq = new Map();
+      let linkCnt = 0;
+      for (const pr of predsAll) {
+        const pSeq = taskIdToSeq.get(pr.pred_task_id), sSeq = taskIdToSeq.get(pr.task_id);
+        if (!pSeq || !sSeq || pSeq === sSeq) continue;
+        const dHr = taskIdToDayHr.get(pr.task_id) || defCal.dayHr;
+        const up = pr.pred_type.toUpperCase();
+        const rel = (up === 'PR_SS' || up === 'SS') ? 'SS' : (up === 'PR_FF' || up === 'FF') ? 'FF' : (up === 'PR_SF' || up === 'SF') ? 'SF' : 'FS';
+        const lagDays = Math.round(pr.lag_hr / dHr);
+        const tok = (rel === 'FS' && lagDays === 0) ? `${pSeq}` : `${pSeq}${rel}${lagDays > 0 ? '+' + lagDays : (lagDays < 0 ? lagDays : '')}`;
+        if (!predsBySeq.has(sSeq)) predsBySeq.set(sSeq, []);
+        const arr = predsBySeq.get(sSeq);
+        if (!arr.includes(tok)) { arr.push(tok); linkCnt++; }
+      }
+
+      resetStamp();
+      project.meta.project_name = projTitle;
+      project.meta.start_date = projStart;
+      project.meta.workweek_days = defCal.weekDays || 7;
+      project.tasks = emitted.map((it, i) => {
+        const seq = i + 1;
+        if (it.summary) {
+          return {
+            seq, wbs: '', level: it.level, name: it.name, quantity: '',
+            duration: 1, predecessors: '', fixed_start: '',
+            workers_per_shift: 0, shifts: 1, equipment: '', progress_pct: 0,
+            milestone: false, note: ''
+          };
+        }
+        const r = it.row;
+        const dHr = taskIdToDayHr.get(r.task_id) || defCal.dayHr;
+        const rawHr = Math.max(0, r.target_drtn_hr !== null ? r.target_drtn_hr : (r.remain_drtn_hr !== null ? r.remain_drtn_hr : dHr));
+        const isMile = /^(TT_Mile|TT_FinMile)$/i.test(r.task_type) || rawHr === 0;
+        const dur = isMile ? 0 : Math.max(1, Math.round(rawHr / dHr));
+        let pct = 0;
+        if (/^TK_Complete$/i.test(r.status_code)) pct = 100;
+        else if (r.phys_pct > 0) pct = r.phys_pct;
+        else if (/^TK_Active$/i.test(r.status_code) && rawHr > 0 && r.remain_drtn_hr !== null) {
+          pct = Math.min(99, Math.max(0, Math.round((1 - Math.min(rawHr, Math.max(0, r.remain_drtn_hr)) / rawHr) * 100)));
+        }
+        const predStr = (predsBySeq.get(seq) || []).join(', ');
+        const hasCstr = /^(CS_MSO|CS_MSOA|CS_SNET|CS_MANDSTART)$/i.test(r.cstr_type) && r.cstr_date;
+        const fixedS = (hasCstr && r.cstr_date > projStart) ? r.cstr_date : ((!predStr && r.start_date && r.start_date > projStart) ? r.start_date : '');
+        const rAgg = rsrcByTask.get(r.task_id);
+        const wps = rAgg ? Math.max(0, Math.round(rAgg.workers)) : 0;
+        const qtyStr = (rAgg && rAgg.qty > 0) ? (rAgg.unitName ? `${Number(rAgg.qty.toFixed(2))} ${rAgg.unitName}` : `${Number(rAgg.qty.toFixed(2))}`) : '';
+        const tObj = {
+          seq, wbs: '', level: it.level, name: r.task_name, quantity: qtyStr,
+          duration: dur, predecessors: predStr, fixed_start: fixedS,
+          workers_per_shift: wps, shifts: 1, equipment: '', progress_pct: pct,
+          milestone: isMile, note: r.task_code ? `作业代码:${r.task_code}` : ''
+        };
+        if (r.act_start) tObj.actual_start = r.act_start;
+        if (r.act_end) tObj.actual_end = r.act_end;
+        return tObj;
+      });
+      if (!linkCnt && $('chkAutoLink')?.checked) {
+        autoLinkTasksInPlace(project.tasks);
+      }
+      spotlightSeq = 0;
+      syncMetaInputs();
+      rebuildAll();
+      toast(`原生直读 Primavera P6 (.xer · ${encoding}) 成功：共 ${projTasks.length} 道作业、${linkCnt} 条逻辑搭接！`);
+    }
+
+    // File Upload & Drag-and-Drop (.mpp / .xer / .xlsx / .csv / .xml / .json)
     async function handleFileObject(file) {
       if (!file) return;
       const ext = file.name.toLowerCase().split('.').pop();
@@ -4367,6 +4675,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       try {
         if (ext === 'mpp') {
           importMsProjectMppBuffer(await file.arrayBuffer(), stem);
+        } else if (ext === 'xer') {
+          importPrimaveraXerBuffer(await file.arrayBuffer(), stem);
         } else if (ext === 'xlsx') {
           const rows = await parseXlsxInBrowser(await file.arrayBuffer());
           importRowsMatrix(rows, stem);
@@ -4386,7 +4696,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           rebuildAll();
           toast(`已加载 JSON 项目：${project.meta.project_name}`);
         } else {
-          toast('支持导入 .xlsx / .csv / .xml (MS Project) / .json');
+          toast('支持导入 .mpp / .xer / .xlsx / .csv / .xml / .json');
         }
       } catch (err) {
         toast('导入失败：' + err.message);
