@@ -15,7 +15,18 @@
     .edit-tools {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
     .edit-tools select {padding:4px}
     button:disabled {opacity:.5;cursor:default}
-    #linkMode[aria-pressed=true] {background:#076758;color:white}
+    #linkMode[aria-pressed=true], .btn-toggle[aria-pressed=true] {background:#076758;color:white;border-color:#076758}
+    .badge-pill {display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:99px;font-size:11px;font-weight:700;background:light-dark(#def7ec,#153e31);color:light-dark(#076445,#6ee7b7)}
+    .badge-pill.warn {background:light-dark(#fef3c7,#482f11);color:light-dark(#b45309,#fcd34d)}
+    #frontlineDialog, #auditDialog {width:min(840px,94vw);max-height:92dvh;overflow:auto}
+    #periodDialog {width:min(980px,95vw);max-height:92dvh;overflow:auto}
+    .dlg-table-wrap {overflow:auto;max-height:34vh;border:1px solid var(--border);border-radius:8px;margin:10px 0}
+    .dlg-table {width:100%;min-width:580px;border-collapse:collapse;font-size:12.5px}
+    .dlg-table :is(th,td) {padding:6px 8px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+    .dlg-table thead th {position:sticky;top:0;background:var(--panel-muted);z-index:1;font-weight:600}
+    .dlg-summary {padding:9px 12px;border-radius:8px;background:var(--panel-muted);border:1px solid var(--border);font-size:13px;margin:8px 0}
+    #periodSvgBox {overflow:auto;max-height:34vh;background:#ffffff;border:1px solid var(--border);border-radius:8px;padding:6px;margin:8px 0}
+    #periodSvgBox svg {display:block;max-width:100%;height:auto}
     [data-mode] {cursor:ew-resize;touch-action:none}
     [data-mode=move] {cursor:grab}
     .linking [data-mode] {cursor:crosshair}
@@ -395,7 +406,7 @@
       max-height: 92dvh;
       box-shadow: 0 20px 50px #0d142733;
     }
-    dialog::backdrop { background: #12182680; backdrop-filter: blur(2px); }
+    dialog::backdrop { background: #12182680; backdrop-filter: blur(2px); overflow: hidden; overscroll-behavior: contain; }
     dialog :is(input:not([type=checkbox]), select, textarea), #relType {
       min-height: 34px; min-width: 0; padding: 6px 8px; max-width: 100%;
       border: 1px solid var(--border-strong); border-radius: 6px;
@@ -643,6 +654,9 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     <symbol id="oz-ChevronRight" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
     <symbol id="oz-Trash2" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></symbol>
     <symbol id="oz-Sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+    <symbol id="oz-Activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></symbol>
+    <symbol id="oz-CalendarCheck" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></symbol>
+    <symbol id="oz-ShieldCheck" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
   </svg>
   <dialog id="control" aria-label="施工日历与进度">
     <form id="controlForm">
@@ -782,6 +796,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       </div>
       <form method="dialog" class="edit-tools" style="justify-content:flex-end">
         <button class="btn" value="close">关闭</button>
+        <button type="button" id="backSchedule" class="btn" title="保持工序工期与逻辑不变，按目标完工死线倒推最晚必须进场开工日期">按完工日倒排开工</button>
         <button type="button" id="compress" class="btn btn-primary">按目标节点倒排压缩</button>
       </form>
   </dialog>
@@ -792,9 +807,12 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       <h1 id="projectName"></h1>
       <small id="saveState" role="status"></small>
       <div class="tools">
-        <button class="btn" id="projectOpen"><svg class="icon" aria-hidden="true"><use href="#oz-Settings2"/></svg> 工程设置</button>
-        <button class="btn" id="controlOpen" title="施工日历与进度"><svg class="icon" aria-hidden="true"><use href="#oz-CalendarDays"/></svg> 施工日历</button>
-        <button class="btn" id="btnPrintPdf" title="图纸设置 / PDF"><svg class="icon" aria-hidden="true"><use href="#oz-Printer"/></svg> 图纸设置</button>
+        <button type="button" class="btn" id="projectOpen"><svg class="icon" aria-hidden="true"><use href="#oz-Settings2"/></svg> 工程设置</button>
+        <button type="button" class="btn" id="controlOpen" title="施工日历与进度"><svg class="icon" aria-hidden="true"><use href="#oz-CalendarDays"/></svg> 施工日历</button>
+        <button type="button" class="btn" id="frontlineOpen" title="双代号网络图前锋线检查与一键拉直动态纠偏"><svg class="icon" aria-hidden="true"><use href="#oz-Activity"/></svg> 前锋线纠偏</button>
+        <button type="button" class="btn" id="periodOpen" title="从总进度计划一键截取周计划、月计划及现场派工单"><svg class="icon" aria-hidden="true"><use href="#oz-CalendarCheck"/></svg> 周/月计划</button>
+        <button type="button" class="btn" id="auditOpen" title="国标 JGJ/T 121 网络图断头/悬空/冗余逻辑体检与一键收口"><svg class="icon" aria-hidden="true"><use href="#oz-ShieldCheck"/></svg> 逻辑体检 <span id="auditBadge" class="badge-pill">闭合</span></button>
+        <button type="button" class="btn" id="btnPrintPdf" title="图纸设置 / PDF"><svg class="icon" aria-hidden="true"><use href="#oz-Printer"/></svg> 图纸设置</button>
       </div>
     </div>
 
@@ -903,12 +921,17 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         </div>
       </div>
       <div class="no-print edit-tools">
-        <button class="btn btn-sm" id="linkMode" aria-pressed="false" title="从前置横道拖到后续工序所在行"><svg class="icon" aria-hidden="true"><use href="#oz-Link2"/></svg> 连接工序</button>
+        <button type="button" class="btn btn-sm" id="linkMode" aria-pressed="false" title="从前置横道拖到后续工序所在行"><svg class="icon" aria-hidden="true"><use href="#oz-Link2"/></svg> 连接工序</button>
         <select id="relType" aria-label="搭接类型"><option>FS</option><option>SS</option><option>FF</option><option>SF</option></select>
-        <button class="btn btn-sm" id="zoomOut" title="缩小" aria-label="缩小"><svg class="icon" aria-hidden="true"><use href="#oz-Minus"/></svg></button>
-        <button class="btn btn-sm" id="zoomReset" title="恢复原始比例">100%</button>
-        <button class="btn btn-sm" id="zoomIn" title="放大" aria-label="放大"><svg class="icon" aria-hidden="true"><use href="#oz-Plus"/></svg></button>
-        <button class="btn btn-sm" id="fitWidth">适应宽度</button>
+        <button type="button" class="btn btn-sm" id="zoomOut" title="缩小" aria-label="缩小"><svg class="icon" aria-hidden="true"><use href="#oz-Minus"/></svg></button>
+        <button type="button" class="btn btn-sm" id="zoomReset" title="恢复原始比例">100%</button>
+        <button type="button" class="btn btn-sm" id="zoomIn" title="放大" aria-label="放大"><svg class="icon" aria-hidden="true"><use href="#oz-Plus"/></svg></button>
+        <button type="button" class="btn btn-sm" id="fitWidth">适应宽度</button>
+        <span class="divider"></span>
+        <button type="button" class="btn btn-sm btn-toggle" id="toggleZones" aria-pressed="true" title="按一级 WBS 分部划分双代号时标网络图水平分区泳道">分区泳道</button>
+        <button type="button" class="btn btn-sm btn-toggle" id="toggleFoldNet" aria-pressed="true" title="折叠上方 WBS 分部行时，同步将双代号网络图与横道图折叠为父网络">折叠父网络联动</button>
+        <button type="button" class="btn btn-sm" id="btnFoldAllZones" title="一键折叠或展开全部一级分部为高层父级网络">收拢父网络</button>
+        <button type="button" class="btn btn-sm" id="btnQuickStraighten" hidden title="按当前前锋线检查日期一键拉直前锋线并重算工期">拉直前锋线</button>
         <output id="feedback"></output>
       </div>
       <div class="svg-viewport" id="svgViewport"></div>
@@ -982,6 +1005,87 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     </div>
   </dialog>
 
+  <!-- Native Modal 4: Feature A - Frontline Inspection & 1-Click Straighten -->
+  <dialog id="frontlineDialog" closedby="any" aria-labelledby="frontlineTitle">
+    <h1 id="frontlineTitle" style="margin:0 0 8px;font-size:18px;">前锋线进度检查与一键拉直纠偏</h1>
+    <p style="margin:0 0 10px;color:var(--text-muted);font-size:12.5px;">
+      在横道图与双代号时标网络图同步绘制红色前锋线。填报检查日实际完成率后，可点击「一键拉直前锋线」按剩余工期动态推演下游顺延影响（支持 Ctrl+Z 撤销）。
+    </p>
+    <div class="edit-tools">
+      <label for="flStatusDate" style="font-size:13px;font-weight:600;">前锋线检查日期</label>
+      <input type="date" id="flStatusDate">
+      <button type="button" class="btn btn-sm" id="flPickMid">取工期中点</button>
+      <button type="button" class="btn btn-sm" id="flPickToday">取今日</button>
+      <button type="button" class="btn btn-sm" id="flClearDate">清除前锋线</button>
+    </div>
+    <div id="flImpactSummary" class="dlg-summary"></div>
+    <div class="dlg-table-wrap">
+      <table class="dlg-table">
+        <thead>
+          <tr><th>序号</th><th>工序名称</th><th>计划起止</th><th>计划工期</th><th>实际完成 %</th><th>前锋线偏差</th><th>拉直后剩余</th></tr>
+        </thead>
+        <tbody id="flTbody"></tbody>
+      </table>
+    </div>
+    <div class="edit-tools" style="justify-content:flex-end">
+      <form method="dialog" style="margin:0;"><button value="close" class="btn">关闭</button></form>
+      <button type="button" class="btn" id="btnStraightenAndCompress" hidden>拉直并按合同期抢工压缩</button>
+      <button type="button" class="btn btn-primary" id="btnStraightenFrontline">一键拉直前锋线</button>
+    </div>
+  </dialog>
+
+  <!-- Native Modal 5: Feature C - Weekly / Monthly Period Schedule Slicer -->
+  <dialog id="periodDialog" closedby="any" aria-labelledby="periodTitle">
+    <h1 id="periodTitle" style="margin:0 0 8px;font-size:18px;">总计划截取 · 周计划 / 月计划与现场派工单</h1>
+    <div class="edit-tools">
+      <button type="button" class="btn btn-sm" id="perWeek1">首周计划 (7天)</button>
+      <button type="button" class="btn btn-sm" id="perWeek2">次周计划 (7天)</button>
+      <button type="button" class="btn btn-sm" id="perMonth1">首月计划 (30天)</button>
+      <button type="button" class="btn btn-sm" id="perMonth2">次月计划 (30天)</button>
+      <button type="button" class="btn btn-sm" id="perAroundStatus">按检查日当周</button>
+      <span class="divider"></span>
+      <label style="font-size:12.5px;">起始 <input type="date" id="periodStart"></label>
+      <label style="font-size:12.5px;">截止 <input type="date" id="periodEnd"></label>
+    </div>
+    <div id="periodKpi" class="dlg-summary"></div>
+    <div id="periodSvgBox" aria-label="期间进度横道图预览"></div>
+    <div class="dlg-table-wrap">
+      <table class="dlg-table">
+        <thead>
+          <tr><th>序号</th><th>WBS</th><th>施工工序</th><th>本期作业区间</th><th>本期天数</th><th>本期参考工程量 (占比)</th><th>单班人数</th><th>属性</th></tr>
+        </thead>
+        <tbody id="periodTbody"></tbody>
+      </table>
+    </div>
+    <div class="edit-tools" style="justify-content:flex-end">
+      <button type="button" class="btn" id="btnCopyPeriodMd">复制派工单 Markdown</button>
+      <button type="button" class="btn" id="btnDownloadPeriodMd">下载周/月报 .md</button>
+      <button type="button" class="btn btn-primary" id="btnExportPeriodSvg">导出期间横道图 SVG</button>
+      <form method="dialog" style="margin:0;"><button value="close" class="btn">关闭</button></form>
+    </div>
+  </dialog>
+
+  <!-- Native Modal 6: Feature D - National-Standard JGJ/T 121 Network Logic Doctor -->
+  <dialog id="auditDialog" closedby="any" aria-labelledby="auditTitle">
+    <h1 id="auditTitle" style="margin:0 0 8px;font-size:18px;">国标 JGJ/T 121 网络图逻辑体检与自动收口</h1>
+    <p style="margin:0 0 10px;color:var(--text-muted);font-size:12.5px;">
+      依据《工程网络计划技术规程》(JGJ/T 121) 自动诊断断头无紧后工作、多起点悬空工作、大幅逆向负搭接与冗余传递前置关系。
+    </p>
+    <div id="auditSummary" class="dlg-summary"></div>
+    <div class="dlg-table-wrap">
+      <table class="dlg-table">
+        <thead>
+          <tr><th>诊断类别</th><th>工序</th><th>体检说明与建议</th><th>操作</th></tr>
+        </thead>
+        <tbody id="auditTbody"></tbody>
+      </table>
+    </div>
+    <div class="edit-tools" style="justify-content:flex-end">
+      <form method="dialog" style="margin:0;"><button value="close" class="btn">关闭</button></form>
+      <button type="button" class="btn btn-primary" id="btnAutoFixLogic">一键自动收口与去冗余</button>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script>
@@ -1007,6 +1111,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     let viewMode = 'combo';
     let spotlightSeq = 0;
     let lastSvgString = '';
+    let zoneSwimlaneMode = true;
+    let foldSyncNetMode = true;
+    const foldedSeqs = new Set();
+    let drawSched = null;
 
     // Default seeded project: Pumped-Storage / Tunnel Drill & Blast Parallel Schedule
     let project = buildTemplateProject('tunnel', 600, '2027-03-01', '');
@@ -1545,6 +1653,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           equipment: t.equipment || '',
           progress_pct: Math.max(0, Math.min(100, Number(t.progress_pct) || 0)),
           note: t.note || '',
+          parent_seq: parentOf[s] || 0,
           children_seqs: childrenOf[s]
         };
       });
@@ -1615,15 +1724,133 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     }
 
     /* =====================================================================
-       3. DUAL-CODE TIME-SCALED NETWORK LAYOUT (双代号时标网络图引擎)
+       3. DUAL-CODE TIME-SCALED NETWORK LAYOUT (双代号时标网络图引擎 · 支持 WBS 分区泳道与父子折叠)
        ===================================================================== */
-    function buildAdmNetwork(sc) {
+    function buildFoldedViewSchedule(sc) {
+      if (!foldSyncNetMode || !foldedSeqs.size) return sc;
+      const bySeq = Object.fromEntries(sc.tasks.map(t => [t.seq, t]));
+      const activeFoldRoots = new Set();
+      for (const s of foldedSeqs) {
+        const t = bySeq[s];
+        if (!t || !t.is_summary) continue;
+        let anc = t.parent_seq, nested = false;
+        while (anc > 0) {
+          if (foldedSeqs.has(anc)) { nested = true; break; }
+          anc = bySeq[anc]?.parent_seq || 0;
+        }
+        if (!nested) activeFoldRoots.add(s);
+      }
+      if (!activeFoldRoots.size) return sc;
+
+      const repOf = {};
+      for (const t of sc.tasks) {
+        let cur = t.seq, rep = t.seq;
+        while (cur > 0) {
+          if (activeFoldRoots.has(cur)) { rep = cur; break; }
+          cur = bySeq[cur]?.parent_seq || 0;
+        }
+        repOf[t.seq] = rep;
+      }
+
+      const descLeavesOf = {};
+      for (const r of activeFoldRoots) descLeavesOf[r] = [];
+      for (const t of sc.tasks) {
+        if (!t.is_summary && activeFoldRoots.has(repOf[t.seq])) {
+          descLeavesOf[repOf[t.seq]].push(t);
+        }
+      }
+
+      const extLinksByRep = {};
+      for (const t of sc.tasks) {
+        if (t.is_summary) continue;
+        const ru = repOf[t.seq];
+        for (const lk of (t.leaf_links || [])) {
+          const rv = repOf[lk.target_seq];
+          if (!rv || ru === rv) continue;
+          (extLinksByRep[ru] = extLinksByRep[ru] || []).push({ fromRep: rv, origLink: lk });
+        }
+      }
+
+      const projected = [];
+      for (const t of sc.tasks) {
+        const rep = repOf[t.seq];
+        if (rep !== t.seq) continue; // Hidden descendant inside folded WBS summary
+        if (activeFoldRoots.has(t.seq)) {
+          const dLeaves = descLeavesOf[t.seq] || [];
+          const totDur = dLeaves.reduce((a, x) => a + Math.max(1, x.duration), 0) || 1;
+          const wPct = dLeaves.length
+            ? Math.round(dLeaves.reduce((a, x) => a + x.progress_pct * Math.max(1, x.duration), 0) / totDur)
+            : 0;
+          const seenPred = new Set();
+          const pLinks = [];
+          for (const { fromRep } of (extLinksByRep[t.seq] || [])) {
+            if (seenPred.has(fromRep)) continue;
+            seenPred.add(fromRep);
+            const pt = bySeq[fromRep];
+            if (!pt) continue;
+            if (pt.ef <= t.es) {
+              const lag = t.es - pt.ef;
+              pLinks.push({ target_seq: fromRep, rel: 'FS', lag, code: lag > 0 ? `${fromRep}FS+${lag}` : `${fromRep}` });
+            } else {
+              const lag = t.es - pt.es;
+              pLinks.push({ target_seq: fromRep, rel: 'SS', lag, code: lag !== 0 ? `${fromRep}SS${lag > 0 ? '+' + lag : lag}` : `${fromRep}SS` });
+            }
+          }
+          projected.push({
+            ...t,
+            origSeq: t.seq,
+            name: `${t.name} [含${dLeaves.length}项]`,
+            is_summary: false,
+            is_folded_parent: true,
+            milestone: t.duration === 0,
+            quantity: t.quantity || `${dLeaves.length}项工序`,
+            progress_pct: wPct,
+            links: pLinks,
+            leaf_links: pLinks,
+            predecessors_fmt: pLinks.map(l => l.code).join(', ')
+          });
+        } else if (!t.is_summary) {
+          const seenPred = new Set();
+          const mLinks = [];
+          for (const lk of (t.leaf_links || [])) {
+            const rv = repOf[lk.target_seq];
+            if (!rv || rv === t.seq) continue;
+            const key = `${rv}:${lk.rel}`;
+            if (seenPred.has(key)) continue;
+            seenPred.add(key);
+            if (rv === lk.target_seq) {
+              mLinks.push(lk);
+            } else {
+              const pt = bySeq[rv];
+              if (pt && pt.ef <= t.es) {
+                const lag = t.es - pt.ef;
+                mLinks.push({ target_seq: rv, rel: 'FS', lag, code: lag > 0 ? `${rv}FS+${lag}` : `${rv}` });
+              } else if (pt) {
+                const lag = t.es - pt.es;
+                mLinks.push({ target_seq: rv, rel: 'SS', lag, code: lag !== 0 ? `${rv}SS${lag > 0 ? '+' + lag : lag}` : `${rv}SS` });
+              }
+            }
+          }
+          projected.push({ ...t, origSeq: t.seq, links: mLinks, leaf_links: mLinks });
+        } else {
+          projected.push({ ...t, origSeq: t.seq });
+        }
+      }
+      return {
+        ...sc,
+        tasks: projected,
+        critLeaves: projected.filter(t => !t.is_summary && t.is_critical)
+      };
+    }
+
+    function buildAdmNetwork(sc, useZones = zoneSwimlaneMode) {
       const leaves = sc.tasks.filter(t => !t.is_summary);
       const horizon = sc.horizon;
-      if (!leaves.length) return { nodes: [{ num: 1, time: 0, lane: 0, crit: true }], acts: [], dummies: [], laneCount: 1 };
+      if (!leaves.length) return { nodes: [{ num: 1, time: 0, lane: 0, crit: true }], acts: [], dummies: [], partitions: [], laneCount: 1 };
 
       const bySeq = {};
       leaves.forEach(t => { bySeq[t.seq] = t; });
+      const allBySeq = Object.fromEntries(sc.tasks.map(t => [t.seq, t]));
       const succOf = {}, predOf = {};
       leaves.forEach(t => { succOf[t.seq] = []; predOf[t.seq] = []; });
       leaves.forEach(t => {
@@ -1649,7 +1876,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         }
       }
 
-      // Extract primary continuous critical spine -> Lane 0
+      // Extract primary continuous critical spine
       const crits = leaves.filter(t => t.is_critical).sort((a, b) => a.es - b.es || a.seq - b.seq);
       const bestLen = {}, prevChoice = {};
       for (const t of crits) {
@@ -1662,42 +1889,124 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           }
         }
       }
-      const spineSet = new Set();
+      const spineSeqs = [];
       if (crits.length) {
         let cur = crits.reduce((a, b) => (b.ef > a.ef || (b.ef === a.ef && bestLen[b.seq] > bestLen[a.seq])) ? b : a).seq;
-        while (cur > 0) { spineSet.add(cur); cur = prevChoice[cur] || 0; }
+        while (cur > 0) { spineSeqs.push(cur); cur = prevChoice[cur] || 0; }
+        spineSeqs.reverse();
       }
+      const spineSet = new Set(spineSeqs);
 
-      const laneIntervals = [[]];
+      const laneIntervals = [];
       const taskLane = {};
+      const partitions = [];
       const fits = (arr, a, b) => arr.every(([x1, x2]) => {
         if (a === b && x1 === x2 && a === x1) return false;
         return Math.max(a, x1) >= Math.min(Math.max(b, a + 1), Math.max(x2, x1 + 1));
       });
 
-      for (const t of leaves) {
-        if (spineSet.has(t.seq)) {
-          taskLane[t.seq] = 0;
-          laneIntervals[0].push([t.es, Math.max(t.ef, targetTime[t.seq])]);
+      // Feature B: Partition lanes into disjoint WBS summary swimlanes when >= 2 top sections exist
+      const summaries = sc.tasks.filter(t => t.is_summary);
+      const minSumLvl = summaries.length ? Math.min(...summaries.map(t => t.level)) : 1;
+      const topSummaries = summaries.filter(t => t.level === minSumLvl);
+      const topSet = new Set(topSummaries.map(t => t.seq));
+      const buckets = [];
+
+      if (useZones && (topSummaries.length + leaves.filter(t => t.is_folded_parent).length) >= 2) {
+        // Build ordered zone groups across top-level summaries and folded parent activities
+        const zoneHeaders = sc.tasks.filter(t => (t.is_summary && t.level === minSumLvl) || (t.is_folded_parent && t.level === minSumLvl));
+        if (zoneHeaders.length >= 2) {
+          const topAnc = {};
+          for (const t of leaves) {
+            if (t.is_folded_parent && t.level === minSumLvl) { topAnc[t.seq] = t.seq; continue; }
+            let cur = t.parent_seq || 0, found = 0;
+            while (cur > 0) {
+              if (topSet.has(cur)) { found = cur; break; }
+              cur = allBySeq[cur]?.parent_seq || 0;
+            }
+            topAnc[t.seq] = found;
+          }
+          const headOrphans = leaves.filter(t => !topAnc[t.seq] && t.seq < zoneHeaders[0].seq);
+          if (headOrphans.length) buckets.push({ seq: 0, wbs: '0', name: '前置总控工序', list: headOrphans });
+          for (const zh of zoneHeaders) {
+            const grp = leaves.filter(t => topAnc[t.seq] === zh.seq);
+            if (grp.length) buckets.push({ seq: zh.seq, wbs: zh.wbs, name: zh.name.replace(/\s*\[含\d+项\]$/, ''), list: grp });
+          }
+          const tailOrphans = leaves.filter(t => !topAnc[t.seq] && t.seq > zoneHeaders[0].seq);
+          if (tailOrphans.length) buckets.push({ seq: 0, wbs: '99', name: '收尾与竣工节点', list: tailOrphans });
         }
       }
-      const rest = leaves.filter(t => !spineSet.has(t.seq)).sort((a, b) => (b.is_critical - a.is_critical) || (a.es - b.es) || (b.duration - a.duration));
-      for (const t of rest) {
-        const a = t.es, b = Math.max(t.ef, targetTime[t.seq]);
-        let placed = false;
-        for (let ln = 1; ln < laneIntervals.length; ln++) {
-          if (fits(laneIntervals[ln], a, b)) {
-            taskLane[t.seq] = ln;
-            laneIntervals[ln].push([a, b]);
-            placed = true;
-            break;
+
+      if (buckets.length >= 2) {
+        for (const b of buckets) {
+          const bandStart = laneIntervals.length;
+          laneIntervals.push([]);
+          const grpSpine = b.list.filter(t => spineSet.has(t.seq)).sort((x, y) => x.es - y.es || x.seq - y.seq);
+          for (const t of grpSpine) {
+            const a = t.es, e = Math.max(t.ef, targetTime[t.seq]);
+            if (fits(laneIntervals[bandStart], a, e)) {
+              taskLane[t.seq] = bandStart;
+              laneIntervals[bandStart].push([a, e]);
+            } else {
+              taskLane[t.seq] = laneIntervals.length;
+              laneIntervals.push([[a, e]]);
+            }
+          }
+          const rem = b.list.filter(t => taskLane[t.seq] === undefined)
+            .sort((x, y) => (y.is_critical - x.is_critical) || (x.es - y.es) || (y.duration - x.duration));
+          for (const t of rem) {
+            const a = t.es, e = Math.max(t.ef, targetTime[t.seq]);
+            let placed = false;
+            const startTry = (!t.is_critical && laneIntervals[bandStart].length && laneIntervals.length > bandStart + 1) ? (bandStart + 1) : bandStart;
+            for (let ln = startTry; ln < laneIntervals.length; ln++) {
+              if (fits(laneIntervals[ln], a, e)) {
+                taskLane[t.seq] = ln;
+                laneIntervals[ln].push([a, e]);
+                placed = true;
+                break;
+              }
+            }
+            if (!placed && startTry > bandStart && fits(laneIntervals[bandStart], a, e)) {
+              taskLane[t.seq] = bandStart;
+              laneIntervals[bandStart].push([a, e]);
+              placed = true;
+            }
+            if (!placed) {
+              taskLane[t.seq] = laneIntervals.length;
+              laneIntervals.push([[a, e]]);
+            }
+          }
+          partitions.push({ seq: b.seq, wbs: b.wbs, name: b.name, startLane: bandStart, laneCount: Math.max(1, laneIntervals.length - bandStart) });
+        }
+      } else {
+        laneIntervals.push([]);
+        for (const t of leaves) {
+          if (spineSet.has(t.seq)) {
+            taskLane[t.seq] = 0;
+            laneIntervals[0].push([t.es, Math.max(t.ef, targetTime[t.seq])]);
           }
         }
-        if (!placed) {
-          taskLane[t.seq] = laneIntervals.length;
-          laneIntervals.push([[a, b]]);
+        const rest = leaves.filter(t => !spineSet.has(t.seq)).sort((a, b) => (b.is_critical - a.is_critical) || (a.es - b.es) || (b.duration - a.duration));
+        for (const t of rest) {
+          const a = t.es, b = Math.max(t.ef, targetTime[t.seq]);
+          let placed = false;
+          for (let ln = 1; ln < laneIntervals.length; ln++) {
+            if (fits(laneIntervals[ln], a, b)) {
+              taskLane[t.seq] = ln;
+              laneIntervals[ln].push([a, b]);
+              placed = true;
+              break;
+            }
+          }
+          if (!placed) {
+            taskLane[t.seq] = laneIntervals.length;
+            laneIntervals.push([[a, b]]);
+          }
         }
       }
+
+      const rootLane = spineSeqs.length && taskLane[spineSeqs[0]] !== undefined ? taskLane[spineSeqs[0]] : 0;
+      const termLane = spineSeqs.length && taskLane[spineSeqs[spineSeqs.length - 1]] !== undefined ? taskLane[spineSeqs[spineSeqs.length - 1]] : 0;
 
       const nodeRecs = new Map();
       const getNode = (k, tm, ln, crit, hint = 0) => {
@@ -1705,15 +2014,15 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         else if (crit) nodeRecs.get(k).crit = true;
         return k;
       };
-      const rootK = getNode('root', 0, 0, true, -10);
-      const termK = getNode('term', horizon, 0, true, 9999);
+      const rootK = getNode('root', 0, rootLane, true, -10);
+      const termK = getNode('term', horizon, termLane, true, 9999);
 
       const startK = {}, endK = {}, rawDummies = [];
       const sortedLeaves = [...leaves].sort((a, b) => a.es - b.es || taskLane[a.seq] - taskLane[b.seq] || a.seq - b.seq);
 
       for (const t of sortedLeaves) {
         const s = t.seq, ln = taskLane[s];
-        if (t.es === 0 && ln === 0) startK[s] = rootK;
+        if (t.es === 0 && ln === rootLane) startK[s] = rootK;
         else if (predOf[s].length === 1 && predOf[s][0].rel === 'FS' && predOf[s][0].lag === 0 && bySeq[predOf[s][0].p].ef === t.es && taskLane[predOf[s][0].p] === ln) {
           startK[s] = getNode(`ho_${t.es}_${ln}`, t.es, ln, t.is_critical);
         } else {
@@ -1726,7 +2035,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       for (const t of sortedLeaves) {
         const s = t.seq, ln = taskLane[s], tt = targetTime[s], sk = startK[s];
         const ho = `ho_${tt}_${ln}`;
-        let cand = nodeRecs.has(ho) && tt >= t.ef ? ho : (!succOf[s].length && ln === 0 && tt === horizon ? termK : null);
+        let cand = nodeRecs.has(ho) && tt >= t.ef ? ho : (!succOf[s].length && ln === termLane && tt === horizon ? termK : null);
         if (cand && cand !== sk && !usedPairs.has(`${sk}->${cand}`)) {
           endK[s] = cand;
           if (t.is_critical) nodeRecs.get(cand).crit = true;
@@ -1810,7 +2119,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           crit: cr, label: lb
         }));
 
-      return { nodes, acts, dummies, laneCount: Math.max(1, laneIntervals.length) };
+      return { nodes, acts, dummies, partitions, laneCount: Math.max(1, laneIntervals.length) };
     }
 
     /* =====================================================================
@@ -2090,10 +2399,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
             barCoords[t.seq] = [bx1, bx1, cy, cy - dr, cy + dr];
           } else {
             const bw = Math.max(2.5, bx2 - bx1), bh = 10.5, by = ry + (rowH - bh) * 0.5;
-            out.push(`<rect x="${bx1}" y="${by}" width="${bw}" height="${bh}" fill="${t.is_critical ? '#ff0000' : '#0000ff'}"/>`);
+            out.push(`<rect x="${bx1}" y="${by}" width="${bw}" height="${bh}" rx="${t.is_folded_parent ? 2 : 0}" fill="${t.is_critical ? '#ff0000' : '#0000ff'}"/>`);
+            if (t.is_folded_parent) out.push(`<rect x="${bx1}" y="${by - 2}" width="${bw}" height="2" fill="#000000"/>`);
             if (t.progress_pct > 0) out.push(`<rect x="${bx1}" y="${by + 3.2}" width="${bw * Math.min(1, t.progress_pct / 100)}" height="4" fill="#000000"/>`);
             barCoords[t.seq] = [bx1, bx1 + bw, cy, by, by + bh];
-            const raw = project.tasks[t.seq-1];
+            const raw = project.tasks[(t.origSeq || t.seq)-1] || {};
             const track = (start,end,y,color,label) => {
               if (!start) return;
               const a = Math.max(0,sc.calendar.offset(start)), b = sc.calendar.offset(end || start)+1;
@@ -2140,12 +2450,12 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           if (stOff > 0 && stOff <= horizon) {
             const sx = xAt(stOff), pts = [`${sx},${yRowsTop}`];
             for (const t of sc.tasks) {
-              if (!t.is_summary && !t.milestone && barCoords[t.seq] && ((t.es < stOff && stOff < t.ef) || t.progress_pct > 0)) {
+              if (!t.is_summary && !t.milestone && barCoords[t.seq] && ((t.progress_pct < 100 && t.es < stOff) || (t.progress_pct > 0 && t.ef > stOff))) {
                 pts.push(`${xAt(t.es + t.duration * (t.progress_pct / 100))},${barCoords[t.seq][2]}`);
               }
             }
             pts.push(`${sx},${yRowsBot}`);
-            out.push(`<polyline points="${pts.join(' ')}" fill="none" stroke="#ff0000" stroke-width="1.6" stroke-dasharray="5,3"/>`);
+            out.push(`<polyline class="gantt-frontline" points="${pts.join(' ')}" fill="none" stroke="#ff0000" stroke-width="1.6" stroke-dasharray="5,3"/>`);
           }
         }
         out.push(`<line x1="${frameX}" y1="${yRowsBot}" x2="${frameX + frameW}" y2="${yRowsBot}" stroke="#000000" stroke-width="1.0"/>`);
@@ -2200,6 +2510,29 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         );
 
         const laneY = ln => yNetBody + 60 + ln * laneH;
+        const scBySeq = Object.fromEntries(sc.tasks.map(t => [t.seq, t]));
+
+        // Feature B: Render WBS Partition Swimlane horizontal bands & zone badges
+        if (net.partitions && net.partitions.length >= 2) {
+          net.partitions.forEach((part, pIdx) => {
+            const bandTop = pIdx === 0 ? yNetBody : (laneY(part.startLane) - laneH * 0.5);
+            const bandBot = pIdx + 1 === net.partitions.length ? yNetBot : (laneY(part.startLane + part.laneCount) - laneH * 0.5);
+            if (pIdx % 2 === 1) {
+              out.push(`<rect class="net-zone-band" x="${chartX0 + 1}" y="${bandTop}" width="${chartW - 2}" height="${Math.max(12, bandBot - bandTop)}" fill="#f8fafc" fill-opacity="0.72"/>`);
+            }
+            if (pIdx > 0) {
+              out.push(`<line class="net-zone-div" x1="${chartX0}" y1="${bandTop}" x2="${chartX0 + chartW}" y2="${bandTop}" stroke="#94a3b8" stroke-width="0.95" stroke-dasharray="6,4"/>`);
+            }
+            const zLabel = `[${part.wbs}] ${part.name.slice(0, 16)}`;
+            const zW = Math.min(230, Math.max(78, zLabel.length * 10 + 14));
+            const zx = chartX0 + chartW - zW - 8, zy = bandTop + 5;
+            out.push(
+              `<rect class="net-zone-tag" x="${zx}" y="${zy}" width="${zW}" height="17" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#cbd5e1" stroke-width="0.8"/>`,
+              `<text x="${zx + 6}" y="${zy + 12}" font-size="9.5" font-weight="600" fill="#334155">${escHtml(zLabel)}</text>`
+            );
+          });
+        }
+
         const nPos = {}, nr = 9.5;
         net.nodes.forEach(nd => { nPos[nd.num] = [xAt(nd.time), laneY(nd.lane)]; });
 
@@ -2232,7 +2565,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           const xs = xAt(act.es), xef = xAt(act.ef);
           const [xt, yt] = nPos[act.j], [xsn, ysn] = nPos[act.i];
           const aCol = act.crit ? '#ff0000' : '#000000', aW = act.crit ? '1.9' : '1.2', aMk = act.crit ? 'url(#arrRed)' : 'url(#arrBlk)';
-          const task = sc.tasks[act.seq-1];
+          const task = scBySeq[act.seq] || sc.tasks[0];
           out.push(`<g class="svg-task-hit" data-seq="${act.seq}" opacity="${op}"><title>${escHtml(task.name)}｜工期 ${task.duration} 天｜${task.start_date} 至 ${task.end_date}｜总时差 ${task.tf} 天｜自由时差 ${task.ff} 天</title>`);
           let ax1 = xs + nr;
           if (Math.abs(ysn - yLn) > 2 || Math.abs(xsn - xs) > 2) {
@@ -2276,6 +2609,38 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
             `<text x="${nx}" y="${ny + 3.5}" text-anchor="middle" font-size="9.5" fill="${nc}">${nd.num}</text>`
           );
         }
+
+        // Feature A: Render National-Standard JGJ/T 121 Frontline on Dual-Code Time-Scaled Network
+        if (project.meta.status_date) {
+          const stOff = Math.round((parseDateUTC(project.meta.status_date, sc.baseMs) - sc.baseMs) / MS_DAY);
+          if (stOff > 0 && stOff <= horizon) {
+            const sx = xAt(stOff);
+            const flHits = [];
+            for (const act of net.acts) {
+              if (act.milestone) continue;
+              const t = scBySeq[act.seq];
+              const pct = Math.max(0, Math.min(100, Number(t?.progress_pct) || 0));
+              if ((pct < 100 && act.es < stOff) || (pct > 0 && act.ef > stOff)) {
+                const progDay = act.es + act.duration * (pct / 100);
+                const diff = Math.round(progDay - stOff);
+                flHits.push({ y: laneY(act.lane), x: xAt(progDay), diff });
+              }
+            }
+            flHits.sort((a, b) => a.y - b.y);
+            const pts = [`${sx},${yNetBody}`, ...flHits.map(h => `${h.x},${h.y}`), `${sx},${yNetBot}`];
+            out.push(
+              `<line x1="${sx}" y1="${yNetBody}" x2="${sx}" y2="${yNetBot}" stroke="#ff0000" stroke-width="0.8" stroke-dasharray="2,4" opacity="0.45"/>`,
+              `<polyline class="net-frontline" points="${pts.join(' ')}" fill="none" stroke="#ff0000" stroke-width="1.8" stroke-dasharray="6,3"/>`
+            );
+            for (const h of flHits) {
+              out.push(`<circle class="frontline-dot" cx="${h.x}" cy="${h.y}" r="3.6" fill="#ff0000" stroke="#ffffff" stroke-width="1.0"/>`);
+              if (h.diff !== 0) {
+                out.push(`<text x="${h.x + 5}" y="${h.y - 4}" font-size="9.5" font-weight="700" fill="#dc2626">${h.diff > 0 ? '+' + h.diff : h.diff}d</text>`);
+              }
+            }
+          }
+        }
+
         draw2TierRuler(yNetBot, true, !incGantt);
         curY = yNetBot + netBotRulerH;
         out.push(`<line x1="${frameX}" y1="${curY}" x2="${frameX + frameW}" y2="${curY}" stroke="#000000" stroke-width="1.0"/>`);
@@ -2526,6 +2891,14 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       text(m + 5, yGanttBot - 8.2, '双代号时标网络图（JGJ/T 121 国标规程）', 3.4, '0_TITLE_BLOCK');
       line(cx0, yNetTop, cx0, yNetBot, '3_CRITICAL_PATH');
       const laneY = ln => yNetTop - 14 - ln * 26;
+      const scBySeqDxf = Object.fromEntries(sc.tasks.map(t => [t.seq, t]));
+      if (net.partitions && net.partitions.length >= 2) {
+        net.partitions.forEach((part, pIdx) => {
+          const bandTop = pIdx === 0 ? yNetTop : (laneY(part.startLane) + 13);
+          if (pIdx > 0) line(cx0, bandTop, m + inW, bandTop, '1_TIME_AXIS', 'DASHED');
+          text(cx0 + 3, bandTop - 4.2, `[${part.wbs}] ${part.name.slice(0, 14)}`, 2.3, '9_TEXT_NOTES');
+        });
+      }
       const nPos = {}, nr = 4.0;
       net.nodes.forEach(nd => { nPos[nd.num] = [xAt(nd.time), laneY(nd.lane)]; });
       for (const dm of net.dummies) {
@@ -2550,6 +2923,33 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         circle(nx, ny, nr, nLay);
         text(nx, ny - 1.2, String(nd.num), 2.6, nLay, true);
       }
+      if (project.meta.status_date) {
+        const stOff = Math.round((parseDateUTC(project.meta.status_date, sc.baseMs) - sc.baseMs) / MS_DAY);
+        if (stOff > 0 && stOff <= sc.horizon) {
+          const sx = xAt(stOff);
+          const gPts = [[sx, yAxisBot]];
+          for (const t of sc.tasks) {
+            if (!t.is_summary && !t.milestone && barXy[t.seq] && ((t.progress_pct < 100 && t.es < stOff) || (t.progress_pct > 0 && t.ef > stOff))) {
+              gPts.push([xAt(t.es + t.duration * (t.progress_pct / 100)), barXy[t.seq][2]]);
+            }
+          }
+          gPts.push([sx, yGanttBot]);
+          poly(gPts, '10_FRONTLINE', false, 'DASHED');
+
+          const nHits = [];
+          for (const act of net.acts) {
+            if (act.milestone) continue;
+            const pct = Math.max(0, Math.min(100, Number(scBySeqDxf[act.seq]?.progress_pct) || 0));
+            if ((pct < 100 && act.es < stOff) || (pct > 0 && act.ef > stOff)) {
+              nHits.push([xAt(act.es + act.duration * (pct / 100)), laneY(act.lane)]);
+            }
+          }
+          nHits.sort((a, b) => b[1] - a[1]);
+          const nPts = [[sx, yNetTop], ...nHits, [sx, yNetBot]];
+          poly(nPts, '10_FRONTLINE', false, 'DASHED');
+          for (const [px, py] of nHits) circle(px, py, 1.3, '10_FRONTLINE');
+        }
+      }
       line(m, yBotRuler, m + inW, yBotRuler, '0_TITLE_BLOCK');
 
       text(m + 6, m + 18, `说明: (1) 计划开工: ${sc.start_date}, 计划完工: ${sc.end_date}, 总工期 ${sc.horizon} 日历天。`, 2.8, '9_TEXT_NOTES');
@@ -2559,7 +2959,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         ['0', 7, 'CONTINUOUS'], ['0_TITLE_BLOCK', 7, 'CONTINUOUS'], ['1_TIME_AXIS', 8, 'CONTINUOUS'],
         ['2_WBS_TABLE', 7, 'CONTINUOUS'], ['3_CRITICAL_PATH', 1, 'CONTINUOUS'], ['4_GANTT_BLUE', 5, 'CONTINUOUS'],
         ['5_ADM_NORMAL_WORK', 7, 'CONTINUOUS'], ['6_DUMMY_WORK', 7, 'DASHED'], ['7_EVENT_NODES', 7, 'CONTINUOUS'],
-        ['8_LABOR_CURVE', 7, 'CONTINUOUS'], ['9_TEXT_NOTES', 7, 'CONTINUOUS']
+        ['8_LABOR_CURVE', 7, 'CONTINUOUS'], ['9_TEXT_NOTES', 7, 'CONTINUOUS'], ['10_FRONTLINE', 1, 'DASHED']
       ];
       return [
         '0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n9\n$DWGCODEPAGE\n3\nUTF-8\n0\nENDSEC',
@@ -3295,14 +3695,61 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       return n>0 ? fmtDateUTC(parseDateUTC(start_date)+(n-1)*MS_DAY) : '';
     }
     function syncContract() {
-      $('contractEnd').min = project.meta.start_date;
+      $('contractEnd').removeAttribute('min');
       $('contractEnd').value = contractDate();
       $('compress').disabled = !(project.meta.contract_limit_days>0);
+      $('backSchedule').disabled = !$('contractEnd').value;
     }
     $('contractEnd').oninput = e => {
       if (!e.target.validity.valid) return;
-      $('inLimitDays').value = e.target.value ? sched.calendar.offset(e.target.value)+1 : 0;
-      $('inLimitDays').dispatchEvent(new Event('input'));
+      const val = e.target.value;
+      $('backSchedule').disabled = !val;
+      if (!val) {
+        $('inLimitDays').value = 0;
+        $('inLimitDays').dispatchEvent(new Event('input'));
+        return;
+      }
+      const off = sched.calendar.offset(val);
+      if (off >= 0) {
+        $('inLimitDays').value = off + 1;
+        $('inLimitDays').dispatchEvent(new Event('input'));
+      } else {
+        project.meta.contract_limit_days = 0;
+        $('inLimitDays').value = 0;
+        $('compress').disabled = true;
+      }
+    };
+    // Feature E: Back-Schedule from Target Completion Date (`以终为始 · 按完工日倒排开工`)
+    $('backSchedule').onclick = () => {
+      const targetVal = $('contractEnd').value;
+      if (!targetVal) return toast('请先填写目标完工日期');
+      const targetMs = parseDateUTC(targetVal);
+      const oldBaseMs = parseDateUTC(project.meta.start_date);
+      const fixedDeltas = project.tasks.map(t => t.fixed_start ? Math.round((parseDateUTC(t.fixed_start, oldBaseMs) - oldBaseMs) / MS_DAY) : null);
+      const applyStart = (proj, candMs) => {
+        proj.meta.start_date = fmtDateUTC(candMs);
+        proj.tasks.forEach((t, i) => {
+          if (fixedDeltas[i] !== null) t.fixed_start = fmtDateUTC(candMs + fixedDeltas[i] * MS_DAY);
+        });
+      };
+      const trial = structuredClone(project);
+      const spanBound = Math.max(30, sched.horizon * 3 + 30);
+      let lo = -spanBound, hi = 0;
+      while (lo < hi) {
+        const mid = lo + Math.ceil((hi - lo) / 2);
+        applyStart(trial, targetMs + mid * MS_DAY);
+        const sc = computeSchedule(trial);
+        if (parseDateUTC(sc.end_date) <= targetMs) lo = mid;
+        else hi = mid - 1;
+      }
+      const chosenStartMs = targetMs + lo * MS_DAY;
+      editing = null;
+      applyStart(project, chosenStartMs);
+      project.meta.contract_limit_days = Math.max(1, Math.round((targetMs - chosenStartMs) / MS_DAY) + 1);
+      $('projectDialog').close();
+      syncMetaInputs();
+      rebuildAll();
+      toast(`以终为始倒排完成：锁定完工日 ${sched.end_date}，最晚须于 ${sched.start_date} 进场开工（可撤销）`);
     };
     $('compress').onclick = () => {
       if (!$('contractEnd').reportValidity()) return;
@@ -3563,8 +4010,32 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       navLinks[drawing ? 1 : 0].setAttribute('aria-current','location');
     }, {rootMargin:'0px 0px -40% 0px'}).observe($('drawings'));
 
-    function foldRows(row, button) {
+    function syncFoldDomFromSet() {
+      const rows = [...$('gridTbody').querySelectorAll('tr')];
+      let hiddenBelow = Infinity;
+      rows.forEach((tr, idx) => {
+        const ct = sched.tasks[idx];
+        const level = +tr.dataset.level;
+        if (level <= hiddenBelow) hiddenBelow = Infinity;
+        tr.hidden = level > hiddenBelow;
+        const btn = tr.querySelector('.fold');
+        if (btn && ct) {
+          const isFolded = foldedSeqs.has(ct.seq);
+          btn.setAttribute('aria-expanded', String(!isFolded));
+          if (!tr.hidden && isFolded) hiddenBelow = level;
+        }
+      });
+      const sumSeqs = sched.tasks.filter(t => t.is_summary).map(t => t.seq);
+      const allFolded = sumSeqs.length > 0 && sumSeqs.every(s => foldedSeqs.has(s));
+      $('btnFoldAllZones').textContent = allFolded ? '展开子网络' : '收拢父网络';
+    }
+
+    function foldRows(row, button, seq) {
       const collapsed = button.getAttribute('aria-expanded') === 'true';
+      if (seq) {
+        if (collapsed) foldedSeqs.add(seq);
+        else foldedSeqs.delete(seq);
+      }
       button.setAttribute('aria-expanded', !collapsed);
       let hiddenBelow = collapsed ? +row.dataset.level : Infinity;
       for (let next = row.nextElementSibling; next && +next.dataset.level > +row.dataset.level; next = next.nextElementSibling) {
@@ -3573,15 +4044,99 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         next.hidden = level > hiddenBelow;
         if (!next.hidden && next.querySelector('.fold[aria-expanded=false]')) hiddenBelow = level;
       }
+      const sumSeqs = sched.tasks.filter(t => t.is_summary).map(t => t.seq);
+      $('btnFoldAllZones').textContent = (sumSeqs.length > 0 && sumSeqs.every(s => foldedSeqs.has(s))) ? '展开子网络' : '收拢父网络';
+      if (foldSyncNetMode) refreshVisualsOnly(sched);
+    }
+
+    // Feature D: National-Standard JGJ/T 121 Logic Auditor
+    function auditScheduleLogic(sc) {
+      const leaves = sc.tasks.filter(t => !t.is_summary);
+      if (leaves.length <= 1) return { isClosed: true, issues: [], danglingSinks: [], openStarts: [] };
+      const bySeq = Object.fromEntries(sc.tasks.map(t => [t.seq, t]));
+      const succCnt = {};
+      leaves.forEach(t => { succCnt[t.seq] = 0; });
+      leaves.forEach(t => {
+        for (const lk of (t.leaf_links || [])) {
+          if (succCnt[lk.target_seq] !== undefined) succCnt[lk.target_seq]++;
+        }
+      });
+
+      const issues = [], openStarts = [], danglingSinks = [];
+      const starts = leaves.filter(t => !(t.leaf_links && t.leaf_links.length));
+      starts.forEach((t, idx) => {
+        if (idx > 0 || t.es > 0) {
+          openStarts.push(t.seq);
+          issues.push({
+            cat: 'OPEN_START', badge: '悬空起点', taskSeq: t.seq, taskName: t.name,
+            detail: `无紧前逻辑（开工第 ${t.es} 天悬空启动），违反 JGJ/T 121 单一起点闭合规则`
+          });
+        }
+      });
+
+      const sinks = leaves.filter(t => succCnt[t.seq] === 0);
+      const soleTerminal = sinks.length === 1 && sinks[0].ef >= sc.horizon;
+      if (!soleTerminal) {
+        sinks.forEach((t, idx) => {
+          const isLastTerminalMile = idx + 1 === sinks.length && t.ef >= sc.horizon && t.milestone;
+          if (!isLastTerminalMile) {
+            danglingSinks.push(t.seq);
+            issues.push({
+              cat: 'DANGLING_SINK', badge: '断头工作', taskSeq: t.seq, taskName: t.name,
+              detail: `完工于 ${t.end_date} 后无任何紧后工序或竣工里程碑收口`
+            });
+          }
+        });
+      }
+
+      for (const t of leaves) {
+        const directPreds = (t.links || []).map(l => l.target_seq);
+        for (const lk of (t.links || [])) {
+          const pt = bySeq[lk.target_seq];
+          if (lk.lag < 0 && pt) {
+            if ((lk.rel === 'FS' && -lk.lag >= pt.duration && pt.duration > 0) || lk.lag <= -20) {
+              issues.push({
+                cat: 'EXCESSIVE_LEAD', badge: '大幅负搭接', taskSeq: t.seq, taskName: t.name,
+                detail: `前置「${lk.code}」负搭接达 ${lk.lag}d，建议改为 SS 正搭接以清晰反映平行流水`
+              });
+            }
+          }
+          if (lk.rel === 'FS' && lk.lag <= 0 && directPreds.length >= 2) {
+            const redundant = directPreds.some(other => other !== lk.target_seq && sc.spotlight[other]?.upstream?.includes(lk.target_seq));
+            if (redundant) {
+              issues.push({
+                cat: 'REDUNDANT_LINK', badge: '冗余前置', taskSeq: t.seq, taskName: t.name,
+                detail: `前置「${lk.code}」已被同行其他紧前链传递包含，可自动精简去重`
+              });
+            }
+          }
+        }
+      }
+      return { isClosed: !openStarts.length && !danglingSinks.length, issues, danglingSinks, openStarts };
     }
 
     function refreshVisualsOnly(computed) {
       sched = computed || computeSchedule(project);
       checkpoint();
-      adm = buildAdmNetwork(sched);
+      for (const s of [...foldedSeqs]) {
+        const t = sched.tasks[s - 1];
+        if (!t || !t.is_summary) foldedSeqs.delete(s);
+      }
+      drawSched = buildFoldedViewSchedule(sched);
+      adm = buildAdmNetwork(drawSched, zoneSwimlaneMode);
 
       updateOverview();
       const days = timelineScale();
+
+      // Update live Logic Doctor badge & quick Straighten Frontline button visibility
+      const auditRep = auditScheduleLogic(sched);
+      const ab = $('auditBadge');
+      if (ab) {
+        ab.textContent = auditRep.issues.length ? `${auditRep.issues.length}项` : '闭合';
+        ab.classList.toggle('warn', auditRep.issues.length > 0);
+      }
+      const qFl = $('btnQuickStraighten');
+      if (qFl) qFl.hidden = !project.meta.status_date;
 
       const wc = $('warnContainer');
       if (sched.warnings.length) {
@@ -3600,7 +4155,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         $('spotlightBanner').hidden = true;
       }
 
-      lastSvgString = renderSvg(sched, adm);
+      lastSvgString = renderSvg(drawSched, adm);
       $('svgViewport').innerHTML = lastSvgString;
       installHandles();
 
@@ -3680,8 +4235,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           fold.className = 'row-btn fold';
           fold.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#oz-ChevronDown"/></svg>';
           fold.setAttribute('aria-label', '折叠或展开分部');
-          fold.setAttribute('aria-expanded', 'true');
-          fold.onclick = () => foldRows(tr, fold);
+          fold.setAttribute('aria-expanded', String(!foldedSeqs.has(ct.seq)));
+          fold.onclick = () => foldRows(tr, fold, ct.seq);
           title.appendChild(fold);
           thSeq.title = '折叠或展开分部';
           seq.setAttribute('aria-label', '折叠或展开第 ' + ct.seq + ' 行分部');
@@ -3923,6 +4478,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         tbody.appendChild(tr);
       });
 
+      syncFoldDomFromSet();
       refreshVisualsOnly(sched);
     }
 
@@ -3965,12 +4521,14 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       if (!geometry) return;
       const {top, rowH, pxDay, chartX0} = geometry;
       const handles = [];
-      sched.tasks.forEach((t,i) => {
-        if (t.is_summary) return;
+      const activeTasks = (drawSched || sched).tasks;
+      activeTasks.forEach((t,i) => {
+        if (t.is_summary || t.is_folded_parent) return;
+        const origRow = t.seq - 1;
         const x = chartX0 + t.es * pxDay, y = top + i * rowH + rowH/2 - 9;
         const width = Math.max(4, (t.ef-t.es) * pxDay);
         const handle = (mode, start, w, label) => {
-          handles.push(`<rect data-mode="${mode}" data-row="${i}" x="${start}" y="${y}" width="${w}" height="18" fill="transparent"><title>${label} · ${escHtml(t.name)}</title></rect>`);
+          handles.push(`<rect data-mode="${mode}" data-row="${origRow}" data-vis="${i}" x="${start}" y="${y}" width="${w}" height="18" fill="transparent"><title>${label} · ${escHtml(t.name)}</title></rect>`);
         };
         handle('move', t.milestone ? x-6 : x, t.milestone ? 12 : width, '移动开工日期');
         if (!t.milestone) {
@@ -3982,7 +4540,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     }
 
     function connect(source, target) {
-      if (!target || target.is_summary || target.seq === source.seq) return toast('请选择另一道非汇总工序');
+      if (!target || target.is_summary || target.is_folded_parent || target.seq === source.seq) return toast('请选择另一道非汇总工序');
       if (sched.spotlight[source.seq].upstream.includes(target.seq)) return toast('该连接会形成循环，已取消');
       const rel = $('relType').value;
       if (target.leaf_links.some(l => l.target_seq === source.seq && l.rel === rel)) return toast('该关系已存在');
@@ -4004,15 +4562,16 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       svg.append(guide);
       viewport.setPointerCapture(e.pointerId);
       drag = {id:e.pointerId, x:e.clientX, y:e.clientY, t:sched.tasks[+el.dataset.row],
+        visIdx:el.dataset.vis !== undefined ? +el.dataset.vis : +el.dataset.row,
         mode:linking ? 'link' : el.dataset.mode, guide, svg};
     };
 
     function preview(e) {
-      const {guide,svg,t,mode,x} = drag;
+      const {guide,svg,t,visIdx,mode,x} = drag;
       const {chartX0,top,rowH,pxDay} = geometry;
       const box = svg.getBoundingClientRect();
       const yy = (e.clientY-box.top)/zoom;
-      const cy = top + (t.seq-.5)*rowH;
+      const cy = top + (visIdx + .5)*rowH;
       const delta = Math.round((e.clientX-x)/zoom/pxDay);
       const start = mode === 'right' ? t.es : Math.max(0, Math.min(t.es+delta, mode === 'left' ? t.ef-1 : Infinity));
       let duration = t.duration;
@@ -4022,7 +4581,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         for (let d=start;d<end;d++) if (sched.calendar.active(t.seq,d)) duration++;
         duration=Math.max(1,duration);
       }
-      const target = sched.tasks[Math.floor((yy-top)/rowH)];
+      const visRow = (drawSched || sched).tasks[Math.floor((yy-top)/rowH)];
+      const target = (visRow && !visRow.is_summary && !visRow.is_folded_parent) ? sched.tasks[visRow.seq-1] : visRow;
       const attrs = mode === 'link'
         ? {x1:chartX0+($('relType').value[0]==='F'?t.ef:t.es)*pxDay,y1:cy,x2:(e.clientX-box.left)/zoom,y2:yy}
         : {x:chartX0+start*pxDay,y:cy-7,width:Math.max(4,duration*pxDay),height:14};
@@ -4247,6 +4807,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       if (dlg.returnValue === 'apply') {
         project = buildTemplateProject($('tplType').value, $('tplLength').value, $('tplStart').value, $('tplCustomTitle').value.trim());
         spotlightSeq = 0;
+        foldedSeqs.clear();
         syncMetaInputs();
         rebuildAll();
         toast('已按工程工艺拓扑生成完整进度计划与双代号时标网络图！');
@@ -4839,6 +5400,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           const {tasks, ...meta} = d;
           project = {meta:d.meta || meta, tasks};
           spotlightSeq = 0;
+          foldedSeqs.clear();
           syncMetaInputs();
           rebuildAll();
           toast(`已加载 JSON 项目：${project.meta.project_name}`);
@@ -4909,6 +5471,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     function resetStamp() {
       for (const f of fields) delete project.meta[f.id];
       spotlightSeq = 0;
+      foldedSeqs.clear();
     }
     function loadSheet() {
       const defaults = {paper:'A3',orientation:'landscape',split:'auto',sheetDate:fmtDateUTC(Date.now())};
@@ -4929,10 +5492,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       const {width:W,height:H} = viewport.firstElementChild.viewBox.baseVal;
       const room = W*h/w - 58;
       const paginate = viewMode === 'gantt' && split === 'auto' && H > room;
+      const activePrintSched = drawSched || sched;
       const per = paginate ? Math.max(1,Math.floor((room-geometry.top-20)/geometry.rowH)) : 1;
-      const count = paginate ? Math.ceil(sched.tasks.length/per) : 1;
+      const count = paginate ? Math.ceil(activePrintSched.tasks.length/per) : 1;
       $('pageCount').textContent = paper+' · 共 '+count+' 页';
-      const printSvg = renderSvg(sched, adm, true);
+      const printSvg = renderSvg(activePrintSched, adm, true);
       const drawing = printSvg.slice(printSvg.indexOf('>')+1,printSvg.lastIndexOf('</svg>'));
       const pages = [];
       for (let i=0;i<count;i++) {
@@ -4941,7 +5505,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         let chart = slice(0,0,H);
         if (paginate) {
           const {top,rowH} = geometry;
-          const rows = Math.min(per,sched.tasks.length-i*per);
+          const rows = Math.min(per,activePrintSched.tasks.length-i*per);
           chart = slice(0,0,top)+slice(top,top+i*per*rowH,rows*rowH)
             +`<path d="M18 ${top}H${W-18} M18 ${top+rows*rowH}H${W-18}" stroke="black"/>`;
         }
@@ -5004,6 +5568,501 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       downloadBlob(new Blob([JSON.stringify({ schema: 'open-zebra/v1', ...project }, null, 2)], { type: 'application/json;charset=utf-8' }), `${safeStem()}.json`);
       toast('已保存项目源文件 (.json)');
     });
+
+    /* =====================================================================
+       7. ZEBRA PRO FLAGSHIP WORKFLOWS (Features A, B, C, D)
+       ===================================================================== */
+    // Feature B: WBS Swimlane Toggle & Parent-Child Folded Network Controls
+    $('toggleZones').onclick = () => {
+      zoneSwimlaneMode = !zoneSwimlaneMode;
+      $('toggleZones').setAttribute('aria-pressed', String(zoneSwimlaneMode));
+      refreshVisualsOnly(sched);
+    };
+    $('toggleFoldNet').onclick = () => {
+      foldSyncNetMode = !foldSyncNetMode;
+      $('toggleFoldNet').setAttribute('aria-pressed', String(foldSyncNetMode));
+      refreshVisualsOnly(sched);
+    };
+    $('btnFoldAllZones').onclick = () => {
+      const sums = sched.tasks.filter(t => t.is_summary);
+      if (!sums.length) return toast('当前计划无分部汇总行可折叠');
+      const minLvl = Math.min(...sums.map(t => t.level));
+      const topSums = sums.filter(t => t.level === minLvl);
+      const allFolded = topSums.every(t => foldedSeqs.has(t.seq));
+      if (allFolded) foldedSeqs.clear();
+      else topSums.forEach(t => foldedSeqs.add(t.seq));
+      syncFoldDomFromSet();
+      refreshVisualsOnly(sched);
+      toast(allFolded ? '已展开全部明细子网络' : `已将 ${topSums.length} 个一级分部收拢为高层父级网络`);
+    };
+
+    // Feature A: Frontline Inspection & 1-Click Straighten (`前锋线检查与一键拉直纠偏`)
+    function defaultFrontlineDate() {
+      if (project.meta.status_date) return project.meta.status_date;
+      const midOff = Math.max(1, Math.min(sched.horizon - 1, Math.floor(sched.horizon * 0.45)));
+      return fmtDateUTC(sched.baseMs + midOff * MS_DAY);
+    }
+
+    function simulateStraighten(stDateStr) {
+      const trial = structuredClone(project);
+      trial.meta.status_date = stDateStr;
+      const curSc = computeSchedule(trial);
+      const stOff = Math.max(1, Math.round((parseDateUTC(stDateStr, curSc.baseMs) - curSc.baseMs) / MS_DAY));
+      let adjustedCount = 0;
+      for (const ct of curSc.tasks) {
+        if (ct.is_summary || ct.milestone) continue;
+        const pct = Math.max(0, Math.min(100, Number(ct.progress_pct) || 0));
+        if (pct >= 100) continue;
+        if (ct.es < stOff || pct > 0) {
+          const remDur = Math.max(1, Math.ceil(ct.duration * (1 - pct / 100)));
+          const raw = trial.tasks[ct.seq - 1];
+          if (ct.es < stOff) {
+            raw.fixed_start = stDateStr;
+            if (!raw.actual_start && pct > 0) raw.actual_start = ct.start_date;
+          }
+          raw.duration = remDur;
+          raw.progress_pct = 0;
+          adjustedCount++;
+        }
+      }
+      if (!trial.tasks.some(t => t.baseline)) {
+        curSc.tasks.forEach(t => { trial.tasks[t.seq - 1].baseline = { start: t.start_date, end: t.end_date }; });
+      }
+      const afterSc = computeSchedule(trial);
+      const delayDays = Math.round((parseDateUTC(afterSc.end_date) - parseDateUTC(curSc.end_date)) / MS_DAY);
+      const critChanged = JSON.stringify(curSc.critLeaves.map(t => t.seq)) !== JSON.stringify(afterSc.critLeaves.map(t => t.seq));
+      return { trial, curSc, afterSc, stOff, adjustedCount, delayDays, critChanged };
+    }
+
+    function renderFrontlineDialog() {
+      const stDate = $('flStatusDate').value || defaultFrontlineDate();
+      $('flStatusDate').value = stDate;
+      project.meta.status_date = stDate;
+      $('inStatusDate').value = stDate;
+      refreshVisualsOnly();
+
+      const sim = simulateStraighten(stDate);
+      const { curSc, afterSc, stOff, adjustedCount, delayDays, critChanged } = sim;
+      const sumEl = $('flImpactSummary');
+      const shiftTxt = delayDays > 0
+        ? `预计总完工日将顺延 ${delayDays} 天（${curSc.end_date} → ${afterSc.end_date}）`
+        : (delayDays < 0 ? `预计总完工日可提前 ${-delayDays} 天（${curSc.end_date} → ${afterSc.end_date}）` : `总完工日保持 ${afterSc.end_date} 不变`);
+      sumEl.textContent = `检查日 ${stDate}（第 ${stOff} 日历天）｜受影响在建/滞后工序 ${adjustedCount} 项｜拉直推演：${shiftTxt}${critChanged ? '｜关键线路发生转移' : ''}`;
+
+      const limit = Number(project.meta.contract_limit_days) || 0;
+      $('btnStraightenAndCompress').hidden = !(limit > 0 && afterSc.horizon > limit);
+
+      const tbody = $('flTbody');
+      tbody.replaceChildren();
+      for (const ct of curSc.tasks) {
+        if (ct.is_summary || ct.milestone) continue;
+        const pct = Math.max(0, Math.min(100, Number(ct.progress_pct) || 0));
+        if (!(ct.es < stOff + 7 || pct > 0)) continue;
+        const tr = tbody.insertRow();
+        tr.insertCell().textContent = String(ct.seq);
+        tr.insertCell().textContent = ct.name;
+        tr.insertCell().textContent = `${ct.start_date} ~ ${ct.end_date}`;
+        tr.insertCell().textContent = `${ct.duration}d`;
+
+        const tdPct = tr.insertCell();
+        const inp = document.createElement('input');
+        inp.type = 'number'; inp.min = '0'; inp.max = '100';
+        inp.value = String(pct);
+        inp.style.width = '68px';
+        inp.setAttribute('aria-label', `工序 ${ct.seq} 实际完成百分比`);
+        inp.oninput = () => {
+          const v = Math.max(0, Math.min(100, Number(inp.value) || 0));
+          project.tasks[ct.seq - 1].progress_pct = v;
+          const gridInput = $('gridTbody').rows[ct.seq - 1]?.querySelector('[data-col=pct]');
+          if (gridInput) gridInput.value = String(v);
+          refreshVisualsOnly();
+          const nextSim = simulateStraighten(stDate);
+          const nShift = nextSim.delayDays > 0 ? `顺延 ${nextSim.delayDays} 天（→ ${nextSim.afterSc.end_date}）` : (nextSim.delayDays < 0 ? `提前 ${-nextSim.delayDays} 天` : '工期不变');
+          sumEl.textContent = `检查日 ${stDate}（第 ${nextSim.stOff} 日历天）｜受影响工序 ${nextSim.adjustedCount} 项｜拉直推演：${nShift}`;
+          const progDay = ct.es + ct.duration * (v / 100);
+          const dev = (v >= 100 && ct.ef <= stOff) ? 0 : Math.round(progDay - stOff);
+          tdDev.textContent = v >= 100 ? '已完成' : (dev === 0 ? '按期' : (dev < 0 ? `滞后 ${-dev}d` : `超前 +${dev}d`));
+          tdDev.style.color = dev < 0 ? 'var(--crit)' : (dev > 0 ? 'var(--green)' : '');
+          tdRem.textContent = v >= 100 ? '0d' : `${Math.max(1, Math.ceil(ct.duration * (1 - v / 100)))}d`;
+        };
+        tdPct.appendChild(inp);
+
+        const progDay = ct.es + ct.duration * (pct / 100);
+        const dev = (pct >= 100 && ct.ef <= stOff) ? 0 : Math.round(progDay - stOff);
+        const tdDev = tr.insertCell();
+        tdDev.textContent = pct >= 100 ? '已完成' : (dev === 0 ? '按期' : (dev < 0 ? `滞后 ${-dev}d` : `超前 +${dev}d`));
+        tdDev.style.color = dev < 0 ? 'var(--crit)' : (dev > 0 ? 'var(--green)' : '');
+
+        const tdRem = tr.insertCell();
+        tdRem.textContent = pct >= 100 ? '0d' : `${Math.max(1, Math.ceil(ct.duration * (1 - pct / 100)))}d`;
+      }
+    }
+
+    function executeStraightenFrontline(alsoCompress = false) {
+      const stDate = $('flStatusDate').value || project.meta.status_date || defaultFrontlineDate();
+      const sim = simulateStraighten(stDate);
+      if (!sim.adjustedCount) {
+        $('frontlineDialog').close();
+        return toast('当前检查日前无未完滞后工序，前锋线已处于拉直状态');
+      }
+      editing = null;
+      project = sim.trial;
+      syncMetaInputs();
+      rebuildAll();
+      $('frontlineDialog').close();
+      if (alsoCompress && project.meta.contract_limit_days > 0 && sched.horizon > project.meta.contract_limit_days) {
+        $('compress').click();
+        return;
+      }
+      const msg = sim.delayDays > 0
+        ? `已拉直前锋线：受滞后工序影响，完工日顺延 ${sim.delayDays} 天至 ${sched.end_date}（可撤销）`
+        : `已拉直前锋线至 ${stDate}，当前预计完工日 ${sched.end_date}（可撤销）`;
+      toast(msg);
+    }
+
+    $('frontlineOpen').onclick = () => {
+      $('flStatusDate').value = defaultFrontlineDate();
+      renderFrontlineDialog();
+      $('frontlineDialog').showModal();
+    };
+    $('flStatusDate').onchange = renderFrontlineDialog;
+    $('flPickMid').onclick = () => {
+      const midOff = Math.max(1, Math.floor(sched.horizon * 0.45));
+      $('flStatusDate').value = fmtDateUTC(sched.baseMs + midOff * MS_DAY);
+      renderFrontlineDialog();
+    };
+    $('flPickToday').onclick = () => {
+      $('flStatusDate').value = fmtDateUTC(Date.now());
+      renderFrontlineDialog();
+    };
+    $('flClearDate').onclick = () => {
+      editing = null;
+      project.meta.status_date = '';
+      $('flStatusDate').value = '';
+      syncMetaInputs();
+      refreshVisualsOnly();
+      $('frontlineDialog').close();
+      toast('已清除前锋线检查日期');
+    };
+    $('btnStraightenFrontline').onclick = () => executeStraightenFrontline(false);
+    $('btnStraightenAndCompress').onclick = () => executeStraightenFrontline(true);
+    $('btnQuickStraighten').onclick = () => executeStraightenFrontline(false);
+
+    // Feature C: Weekly / Monthly Period Sub-Schedule Slicer (`周计划 / 月计划一键截取`)
+    let lastPeriodSvg = '', lastPeriodMd = '';
+    function setPeriodRange(startIso, spanDays) {
+      $('periodStart').value = startIso;
+      $('periodEnd').value = fmtDateUTC(parseDateUTC(startIso) + Math.max(0, spanDays - 1) * MS_DAY);
+      renderPeriodView();
+    }
+
+    function computePeriodData(pStartIso, pEndIso) {
+      let sMs = parseDateUTC(pStartIso, sched.baseMs);
+      let eMs = parseDateUTC(pEndIso, sMs);
+      if (eMs < sMs) [sMs, eMs] = [eMs, sMs];
+      const wStartOff = Math.round((sMs - sched.baseMs) / MS_DAY);
+      const wEndOff = Math.round((eMs - sched.baseMs) / MS_DAY) + 1; // exclusive
+      const spanDays = Math.max(1, wEndOff - wStartOff);
+      const rows = [];
+      const dailyCrew = new Array(spanDays).fill(0);
+
+      for (const t of sched.tasks) {
+        if (t.is_summary) continue;
+        const hitsMile = t.milestone && t.es >= wStartOff && t.es < wEndOff;
+        const ovS = Math.max(t.es, wStartOff), ovE = Math.min(t.ef, wEndOff);
+        if (!hitsMile && ovE <= ovS) continue;
+
+        let actDays = 0;
+        for (let d = ovS; d < ovE; d++) {
+          if (sched.calendar.active(t.seq, d)) {
+            actDays++;
+            if (d >= wStartOff && d < wEndOff) dailyCrew[d - wStartOff] += t.workers_per_shift;
+          }
+        }
+        const share = t.milestone ? 1 : (t.duration > 0 ? Math.min(1, actDays / t.duration) : 1);
+        const [unitS, qtyS] = splitQtyUnitJs(t.quantity);
+        const numQ = parseFloat(qtyS);
+        const perQty = (!Number.isNaN(numQ) && numQ > 0)
+          ? `${Math.round(numQ * share * 10) / 10}${unitS} (${Math.round(share * 100)}%)`
+          : (t.quantity ? `${t.quantity} (${Math.round(share * 100)}%)` : `${Math.round(share * 100)}%`);
+        rows.push({
+          task: t,
+          ovS,
+          ovE: hitsMile ? ovS : ovE,
+          pStartDate: fmtDateUTC(sched.baseMs + ovS * MS_DAY),
+          pEndDate: fmtDateUTC(sched.baseMs + Math.max(ovS, (hitsMile ? ovS : ovE - 1)) * MS_DAY),
+          actDays: t.milestone ? 0 : actDays,
+          sharePct: Math.round(share * 100),
+          perQty,
+          contLeft: t.es < wStartOff,
+          contRight: t.ef > wEndOff
+        });
+      }
+      const peakCrew = Math.max(0, ...dailyCrew);
+      return {
+        pStart: fmtDateUTC(sMs),
+        pEnd: fmtDateUTC(eMs),
+        sMs,
+        wStartOff,
+        wEndOff,
+        spanDays,
+        rows,
+        peakCrew
+      };
+    }
+
+    function renderPeriodSvg(pd) {
+      const leftW = 330, pxDay = pd.spanDays <= 10 ? 52 : (pd.spanDays <= 35 ? 19 : Math.max(5, 620 / pd.spanDays));
+      const chartW = Math.max(420, pd.spanDays * pxDay);
+      const rowH = 26, headH = 34, rulerH = 28, m = 12;
+      const bodyRows = Math.max(1, pd.rows.length);
+      const W = Math.round(m * 2 + leftW + chartW), H = Math.round(m * 2 + headH + rulerH + bodyRows * rowH + 24);
+      const cx0 = m + leftW, xAt = off => cx0 + (off - pd.wStartOff) * pxDay;
+
+      const out = [
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="background:#ffffff;font-family:'SimSun','Microsoft YaHei',sans-serif;">`,
+        `<rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>`,
+        `<rect x="${m}" y="${m}" width="${W - 2 * m}" height="${H - 2 * m}" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>`,
+        `<line x1="${m}" y1="${m + headH}" x2="${W - m}" y2="${m + headH}" stroke="#000000"/>`,
+        `<text x="${W * 0.5}" y="${m + 22}" text-anchor="middle" font-size="14" font-weight="700" fill="#000000">${escHtml(project.meta.project_name)} · 期间施工进度计划（${pd.pStart} 至 ${pd.pEnd}）</text>`,
+        `<line x1="${cx0}" y1="${m + headH}" x2="${cx0}" y2="${H - m - 24}" stroke="#000000"/>`,
+        `<line x1="${m}" y1="${m + headH + rulerH}" x2="${W - m}" y2="${m + headH + rulerH}" stroke="#000000"/>`,
+        `<text x="${m + 22}" y="${m + headH + 18}" text-anchor="middle" font-size="11" font-weight="600">序号</text>`,
+        `<text x="${m + 145}" y="${m + headH + 18}" text-anchor="middle" font-size="11" font-weight="600">期间施工工序名称</text>`,
+        `<text x="${m + 292}" y="${m + headH + 18}" text-anchor="middle" font-size="11" font-weight="600">本期量/人数</text>`
+      ];
+
+      const step = pd.spanDays <= 16 ? 1 : (pd.spanDays <= 45 ? 2 : Math.ceil(pd.spanDays / 15));
+      for (let d = 0; d < pd.spanDays; d += step) {
+        const gx = cx0 + d * pxDay;
+        const dt = new Date(pd.sMs + d * MS_DAY);
+        out.push(
+          `<line x1="${gx}" y1="${m + headH}" x2="${gx}" y2="${H - m - 24}" stroke="#d4d4d4" stroke-width="0.6"/>`,
+          `<text x="${gx + Math.min(step * pxDay, pxDay) * 0.5}" y="${m + headH + 18}" text-anchor="middle" font-size="9.5" fill="#000000">${dt.getUTCMonth() + 1}/${dt.getUTCDate()}</text>`
+        );
+      }
+
+      const y0 = m + headH + rulerH;
+      if (!pd.rows.length) {
+        out.push(`<text x="${W * 0.5}" y="${y0 + 18}" text-anchor="middle" font-size="11" fill="#64748b">所选日期窗口内暂无在建施工工序</text>`);
+      } else {
+        pd.rows.forEach((r, idx) => {
+          const ry = y0 + idx * rowH, cy = ry + rowH * 0.5, t = r.task;
+          out.push(
+            `<line x1="${m}" y1="${ry + rowH}" x2="${W - m}" y2="${ry + rowH}" stroke="#e2e8f0" stroke-width="0.7"/>`,
+            `<text x="${m + 22}" y="${ry + 17}" text-anchor="middle" font-size="10">${t.seq}</text>`,
+            `<text x="${m + 46}" y="${ry + 17}" font-size="10.5" font-weight="${t.is_critical ? '700' : '400'}" fill="${t.is_critical ? '#b91c1c' : '#000000'}">${escHtml(t.name.slice(0, 18))}</text>`,
+            `<text x="${m + 324}" y="${ry + 17}" text-anchor="end" font-size="9.5" fill="#334155">${escHtml((r.actDays ? r.actDays + 'd' : '节点') + (t.workers_per_shift ? '/' + t.workers_per_shift + '人' : ''))}</text>`
+          );
+          if (t.milestone) {
+            const mx = xAt(r.ovS);
+            out.push(`<polygon points="${mx},${cy - 5} ${mx + 5},${cy} ${mx},${cy + 5} ${mx - 5},${cy}" fill="#ff0000"/>`);
+          } else {
+            const bx1 = xAt(r.ovS), bx2 = Math.max(bx1 + 4, xAt(r.ovE));
+            out.push(`<rect x="${bx1}" y="${ry + 7}" width="${bx2 - bx1}" height="12" fill="${t.is_critical ? '#ff0000' : '#0000ff'}"/>`);
+            if (r.contLeft) out.push(`<text x="${bx1 + 3}" y="${ry + 16.5}" font-size="9" fill="#ffffff">←续</text>`);
+            if (r.contRight) out.push(`<text x="${bx2 - 3}" y="${ry + 16.5}" text-anchor="end" font-size="9" fill="#ffffff">跨→</text>`);
+          }
+        });
+      }
+      out.push(
+        `<line x1="${m}" y1="${H - m - 24}" x2="${W - m}" y2="${H - m - 24}" stroke="#000000"/>`,
+        `<text x="${m + 10}" y="${H - m - 8}" font-size="10">期间：${pd.pStart} 至 ${pd.pEnd}（共 ${pd.spanDays} 日历天）｜本期在建工序：${pd.rows.length} 项｜关键工序：${pd.rows.filter(r => r.task.is_critical).length} 项｜期间高峰单班人数：${pd.peakCrew} 人</text>`,
+        `</svg>`
+      );
+      return out.join('\n');
+    }
+
+    function renderPeriodView() {
+      const pStart = $('periodStart').value || sched.start_date;
+      const pEnd = $('periodEnd').value || fmtDateUTC(parseDateUTC(pStart) + 6 * MS_DAY);
+      const pd = computePeriodData(pStart, pEnd);
+      const critCnt = pd.rows.filter(r => r.task.is_critical).length;
+      $('periodKpi').textContent = `截取区间：${pd.pStart} 至 ${pd.pEnd}（${pd.spanDays} 天）｜涉及作业工序 ${pd.rows.length} 项（关键控制工序 ${critCnt} 项）｜期间最高单班人数 ${pd.peakCrew} 人`;
+      lastPeriodSvg = renderPeriodSvg(pd);
+      $('periodSvgBox').innerHTML = lastPeriodSvg;
+
+      const tbody = $('periodTbody');
+      tbody.replaceChildren();
+      const mdLines = [
+        `## 期间施工进度计划与现场派工单（${pd.pStart} ～ ${pd.pEnd}）`,
+        '',
+        `- **所属总控工程**：${project.meta.project_name}`,
+        `- **计划窗口天数**：${pd.spanDays} 日历天｜**在建工序**：${pd.rows.length} 项（其中关键工序 ${critCnt} 项）｜**期间单班高峰人数**：${pd.peakCrew} 人`,
+        '',
+        '| 序号 | WBS | 施工工序名称 | 本期作业起止 | 本期天数 | 本期计划量 (占比) | 单班人数 | 属性 |',
+        '| --- | --- | --- | --- | --- | --- | --- | --- |'
+      ];
+
+      for (const r of pd.rows) {
+        const t = r.task;
+        const tag = t.milestone ? '里程碑' : (t.is_critical ? '关键工序' : '一般工序');
+        const tr = tbody.insertRow();
+        for (const val of [t.seq, t.wbs, t.name, `${r.pStartDate} ~ ${r.pEndDate}`, t.milestone ? '节点' : `${r.actDays}d`, r.perQty, `${t.workers_per_shift}人`, tag]) {
+          const td = tr.insertCell();
+          td.textContent = String(val);
+          if (val === '关键工序') { td.style.color = 'var(--crit)'; td.style.fontWeight = '700'; }
+        }
+        mdLines.push(`| ${t.seq} | ${t.wbs} | ${t.name.replace(/\|/g, '｜')} | ${r.pStartDate} ~ ${r.pEndDate} | ${t.milestone ? '0（节点）' : r.actDays + 'd'} | ${r.perQty} | ${t.workers_per_shift}人 | ${tag} |`);
+      }
+      lastPeriodMd = mdLines.join('\n');
+    }
+
+    $('periodOpen').onclick = () => {
+      const anchor = project.meta.status_date || sched.start_date;
+      setPeriodRange(anchor, 7);
+      $('periodDialog').showModal();
+    };
+    $('perWeek1').onclick = () => setPeriodRange(sched.start_date, 7);
+    $('perWeek2').onclick = () => setPeriodRange(fmtDateUTC(sched.baseMs + 7 * MS_DAY), 7);
+    $('perMonth1').onclick = () => setPeriodRange(sched.start_date, 30);
+    $('perMonth2').onclick = () => setPeriodRange(fmtDateUTC(sched.baseMs + 30 * MS_DAY), 30);
+    $('perAroundStatus').onclick = () => setPeriodRange(project.meta.status_date || sched.start_date, 7);
+    $('periodStart').onchange = $('periodEnd').onchange = renderPeriodView;
+    $('btnCopyPeriodMd').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(lastPeriodMd);
+        toast('已复制周/月施工派工单 Markdown 表格！');
+      } catch {
+        toast('剪贴板受限，请点击下载 .md 文件');
+      }
+    };
+    $('btnDownloadPeriodMd').onclick = () => {
+      downloadBlob(new Blob([lastPeriodMd], { type: 'text/markdown;charset=utf-8' }), `${safeStem()}_期间进度派工单_${$('periodStart').value}.md`);
+      toast('已下载周/月施工进度派工单 (.md)');
+    };
+    $('btnExportPeriodSvg').onclick = () => {
+      downloadBlob(new Blob([lastPeriodSvg], { type: 'image/svg+xml;charset=utf-8' }), `${safeStem()}_期间横道图_${$('periodStart').value}_${$('periodEnd').value}.svg`);
+      toast('已导出期间施工横道图 (.svg)');
+    };
+
+    // Feature D: National-Standard JGJ/T 121 Network Logic Doctor Dialog & 1-Click Auto-Close
+    function renderAuditDialog() {
+      const rep = auditScheduleLogic(sched);
+      const sum = $('auditSummary');
+      if (!rep.issues.length) {
+        sum.textContent = '✓ 网络拓扑 100% 通过国标 JGJ/T 121 闭合校验：唯一总起点、唯一总终点收口，无断头工作与冗余前置关系。';
+      } else {
+        sum.textContent = `共发现 ${rep.issues.length} 项待优化拓扑关系（断头工作 ${rep.danglingSinks.length} 项 · 悬空起点 ${rep.openStarts.length} 项）。点击下方「一键自动收口与去冗余」即可闭合（支持 Ctrl+Z 撤销）。`;
+      }
+      $('btnAutoFixLogic').disabled = !rep.issues.some(x => x.cat !== 'EXCESSIVE_LEAD');
+      const tbody = $('auditTbody');
+      tbody.replaceChildren();
+      if (!rep.issues.length) {
+        const tr = tbody.insertRow();
+        const td = tr.insertCell();
+        td.colSpan = 4;
+        td.textContent = '全部工序前后逻辑链严密闭合，无需修复。';
+        return;
+      }
+      for (const it of rep.issues) {
+        const tr = tbody.insertRow();
+        const tdCat = tr.insertCell();
+        tdCat.textContent = it.badge;
+        tdCat.style.fontWeight = '700';
+        tdCat.style.color = (it.cat === 'DANGLING_SINK' || it.cat === 'OPEN_START') ? 'var(--crit)' : 'var(--warn)';
+        tr.insertCell().textContent = `[${it.taskSeq}] ${it.taskName}`;
+        tr.insertCell().textContent = it.detail;
+        const tdAct = tr.insertCell();
+        const btnJump = document.createElement('button');
+        btnJump.type = 'button';
+        btnJump.className = 'btn btn-sm';
+        btnJump.textContent = '定位聚焦';
+        btnJump.onclick = () => {
+          $('auditDialog').close();
+          spotlightSeq = it.taskSeq;
+          refreshVisualsOnly();
+          $('gridTbody').rows[it.taskSeq - 1]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        };
+        tdAct.appendChild(btnJump);
+      }
+    }
+
+    function autoFixScheduleLogic() {
+      const rep = auditScheduleLogic(sched);
+      const fixable = rep.issues.filter(x => x.cat !== 'EXCESSIVE_LEAD');
+      if (!fixable.length) return toast('当前无需要自动收口或去重的拓扑项');
+
+      editing = null;
+      let fixed = 0;
+      const firstLeaf = sched.tasks.find(t => !t.is_summary);
+      const firstSeq = firstLeaf ? firstLeaf.seq : 1;
+      const firstEs = firstLeaf ? firstLeaf.es : 0;
+
+      // 1. Strip redundant transitive FS<=0 predecessors
+      for (const ct of sched.tasks) {
+        if (ct.is_summary || (ct.links || []).length < 2) continue;
+        const directPreds = ct.links.map(l => l.target_seq);
+        const kept = [];
+        let changed = false;
+        for (const lk of ct.links) {
+          const redundant = lk.rel === 'FS' && lk.lag <= 0 &&
+            directPreds.some(other => other !== lk.target_seq && sched.spotlight[other]?.upstream?.includes(lk.target_seq));
+          if (redundant) { changed = true; fixed++; }
+          else kept.push(lk.code);
+        }
+        if (changed) project.tasks[ct.seq - 1].predecessors = kept.join(', ');
+      }
+
+      // 2. Anchor secondary open-start tasks to initial start task
+      for (const s of rep.openStarts) {
+        const raw = project.tasks[s - 1];
+        if (!raw) continue;
+        if (s === firstSeq) {
+          if (raw.fixed_start) { raw.fixed_start = ''; fixed++; }
+          continue;
+        }
+        const lag = Math.max(0, sched.tasks[s - 1].es - firstEs);
+        raw.predecessors = lag > 0 ? `${firstSeq}SS+${lag}` : `${firstSeq}SS`;
+        raw.fixed_start = '';
+        fixed++;
+      }
+
+      // 3. Close dangling sinks into terminal completion milestone
+      if (rep.danglingSinks.length) {
+        const leaves = sched.tasks.filter(t => !t.is_summary);
+        const lastLeaf = leaves[leaves.length - 1];
+        if (lastLeaf && lastLeaf.milestone && lastLeaf.ef >= sched.horizon) {
+          const existingCodes = lastLeaf.links.map(l => l.code);
+          const existingSet = new Set(lastLeaf.links.map(l => l.target_seq));
+          for (const ds of rep.danglingSinks) {
+            if (ds !== lastLeaf.seq && !existingSet.has(ds)) {
+              existingCodes.push(String(ds));
+              fixed++;
+            }
+          }
+          project.tasks[lastLeaf.seq - 1].predecessors = existingCodes.join(', ');
+        } else {
+          const lastLvl = project.tasks[project.tasks.length - 1]?.level || 1;
+          project.tasks.push({
+            seq: project.tasks.length + 1,
+            wbs: '',
+            level: lastLvl,
+            name: '工程竣工移交收口（里程碑）',
+            quantity: '',
+            duration: 0,
+            predecessors: rep.danglingSinks.join(', '),
+            workers_per_shift: 0,
+            shifts: 1,
+            equipment: '',
+            progress_pct: 0,
+            milestone: true,
+            note: ''
+          });
+          fixed += rep.danglingSinks.length;
+        }
+      }
+
+      rebuildAll();
+      renderAuditDialog();
+      toast(`已完成 JGJ/T 121 自动收口与去重（修复 ${fixed} 处，可按 Ctrl+Z 撤销）`);
+    }
+
+    $('auditOpen').onclick = () => {
+      renderAuditDialog();
+      $('auditDialog').showModal();
+    };
+    $('btnAutoFixLogic').onclick = autoFixScheduleLogic;
 
     // Two-state system-respecting dark mode toggle (Modern Web Guidance)
     $('btnThemeToggle').addEventListener('click', () => {
