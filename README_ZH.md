@@ -7,12 +7,12 @@
 <p align="center">
   <img src="https://img.shields.io/badge/核心引擎-100%25%20Rust-b7410e?style=flat-square&logo=rust" alt="100% Rust">
   <img src="https://img.shields.io/badge/运行时依赖-零依赖%20(免Python%20%2F%20免Java%20%2F%20免浏览器)-0f766e?style=flat-square" alt="零运行时依赖">
-  <img src="https://img.shields.io/badge/直读格式-.mpp%20%7C%20.xlsx%20%7C%20.xml%20%7C%20.dxf%20%7C%20.svg%20%7C%20.png-1d4ed8?style=flat-square" alt="直读格式">
+  <img src="https://img.shields.io/badge/直读格式-.mpp%20%7C%20.xer%20%7C%20.xlsx%20%7C%20.xml%20%7C%20.dxf%20%7C%20.svg%20%7C%20.png-1d4ed8?style=flat-square" alt="直读格式">
   <img src="https://img.shields.io/badge/AI%20生态-原生%20MCP%20%26%20Skill-7c3aed?style=flat-square" alt="MCP">
   <img src="https://img.shields.io/badge/开源协议-AGPL--3.0--only-111827?style=flat-square" alt="AGPL-3.0">
 </p>
 
-### 不装 3000 元/年的商业进度软件和 MS Project，电脑免装 Python / Java / Chrome：单文件原生二进制毫秒级直读 `.mpp` 与 Excel 公式表，1:1 输出施工现场审定版「9 列标准横道图 + 国标 `JGJ/T 121` 红黑双代号时标网络图 + 劳动力动态曲线 + 原生 AutoCAD `.dxf` 图纸」
+### 不装 3000 元/年的商业进度软件、MS Project 与 Primavera P6，电脑免装 Python / Java / Chrome：单文件原生二进制毫秒级直读 `.mpp`、P6 `.xer`（原生识别 `GB18030` / `UTF-8`）与 Excel 公式表，1:1 输出施工现场审定版「9 列标准横道图 + 国标 `JGJ/T 121` 红黑双代号时标网络图 + 劳动力动态曲线 + 原生 AutoCAD `.dxf` 图纸」
 
 ![OpenZebra 1:1 现场审定标准同轴工程出图](./docs/showcase_combo.png)
 

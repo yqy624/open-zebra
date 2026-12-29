@@ -8,13 +8,13 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Core-100%25%20Rust-b7410e?style=flat-square&logo=rust" alt="100% Rust">
   <img src="https://img.shields.io/badge/Runtime%20Deps-Zero%20(No%20Python%20%2F%20No%20Java%20%2F%20No%20Chrome)-0f766e?style=flat-square" alt="Zero Runtime Deps">
-  <img src="https://img.shields.io/badge/Formats-.mpp%20%7C%20.xlsx%20%7C%20.xml%20%7C%20.dxf%20%7C%20.svg%20%7C%20.png-1d4ed8?style=flat-square" alt="Formats">
+  <img src="https://img.shields.io/badge/Formats-.mpp%20%7C%20.xer%20%7C%20.xlsx%20%7C%20.xml%20%7C%20.dxf%20%7C%20.svg%20%7C%20.png-1d4ed8?style=flat-square" alt="Formats">
   <img src="https://img.shields.io/badge/MCP-Stdio%20%26%20Skill%20Ready-7c3aed?style=flat-square" alt="MCP Ready">
   <img src="https://img.shields.io/badge/License-AGPL--3.0--only-111827?style=flat-square" alt="AGPL-3.0">
   <a href="https://glama.ai/mcp/servers/yqy624/open-zebra"><img src="https://glama.ai/mcp/servers/yqy624/open-zebra/badges/score.svg" alt="OpenZebra MCP server"></a>
 </p>
 
-**No commercial Zebra Progress (¥3,000/yr + cloud login), no MS Project, and no Python/Java/Chrome runtime required.** Drop in a native binary Microsoft Project `.mpp` file or an Excel formula schedule `.xlsx`—or ask any AI Agent in one sentence—to deterministically compute Critical Path Method (CPM) schedules in milliseconds and export **1:1 Field-Authentic WBS Gantt Charts + Chinese National-Standard Dual-Code Time-Scaled Network Diagrams (`双代号时标网络图`, `JGJ/T 121`) + Co-axial Labor Dynamic Curves + Native 300-DPI PNGs + Multi-Layer AutoCAD `.dxf` Drawings**.
+**No commercial Zebra Progress (¥3,000/yr + cloud login), no MS Project / Primavera P6, and no Python/Java/Chrome runtime required.** Drop in a native binary Microsoft Project `.mpp` file, an Oracle Primavera P6 `.xer` file (auto-detecting `GB18030` / `UTF-8`), or an Excel formula schedule `.xlsx`—or ask any AI Agent in one sentence—to deterministically compute Critical Path Method (CPM) schedules in milliseconds and export **1:1 Field-Authentic WBS Gantt Charts + Chinese National-Standard Dual-Code Time-Scaled Network Diagrams (`双代号时标网络图`, `JGJ/T 121`) + Co-axial Labor Dynamic Curves + Native 300-DPI PNGs + Multi-Layer AutoCAD `.dxf` Drawings**.
 
 ![OpenZebra 1:1 Field-Authentic Engineering Schedule Output](./docs/showcase_combo.png)
 

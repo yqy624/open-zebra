@@ -20,6 +20,7 @@ pub mod plan_bridge;
 pub mod render_svg;
 pub mod templates_lib;
 pub mod util;
+pub mod xer_reader;
 
 /// Embedded single-file offline HTML5 workbench (`web/open-zebra.html`), allowing `open-zebra`
 /// to serve or export the full interactive UI as a single portable executable anywhere.

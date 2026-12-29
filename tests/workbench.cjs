@@ -202,6 +202,43 @@ const path = require('node:path');
       const bytes=require('node:fs').readFileSync(await (await pending).path());
       assert.match(bytes.toString('utf8',0,4096),{Dxf:/SECTION/,Svg:/<svg/,Png:/PNG/,MspXml:/<Project/,PlanMd:/3\.1-1/}[type]);
     }
+    // Verify Primavera P6 (.xer) drag/upload with raw GB18030 Chinese bytes + 0x80 Euro byte in CURRTYPE
+    const gbLines = [
+      'ERMHDR\t22.12\t2026-09-01\tProject\tADMIN',
+      '%T\tCURRTYPE',
+      '%F\tcurr_id\tcurr_symbol',
+      '%R\t15\t__EURO__\t',
+      '%T\tCALENDAR',
+      '%F\tclndr_id\tdefault_flag\tclndr_name\tday_hr_cnt\tweek_hr_cnt',
+      '%R\t6590\tY\t7天工作制\t8\t40',
+      '%T\tPROJECT',
+      '%F\tproj_id\tproject_flag\tproj_short_name\tclndr_id',
+      '%R\t1\tY\tP6DEMO\t6590',
+      '%T\tPROJWBS',
+      '%F\twbs_id\tproj_id\tparent_wbs_id\tproj_node_flag\tseq_num\twbs_name',
+      '%R\t10\t1\t\tY\t1\tP6总控进度测试',
+      '%R\t20\t1\t10\tN\t1\t场坪与环保工程',
+      '%T\tTASK',
+      '%F\ttask_id\tproj_id\twbs_id\tclndr_id\ttask_type\tstatus_code\ttask_code\ttask_name\ttarget_drtn_hr_cnt\ttarget_start_date\ttarget_end_date',
+      '%R\t101\t1\t20\t6590\tTT_Task\tTK_NotStart\tA7455\t洞口喷播及场坪（含污水处理系统）\t488\t2026-10-01 08:00\t2026-11-30 16:00',
+      '%R\t102\t1\t20\t6590\tTT_Task\tTK_NotStart\tA7460\t污水处理设备联调\t240\t2026-11-21 08:00\t2026-12-20 16:00',
+      '%T\tTASKPRED',
+      '%F\ttask_pred_id\ttask_id\tpred_task_id\tpred_type\tlag_hr_cnt',
+      '%R\t1\t102\t101\tPR_FS\t-80',
+      '%E'
+    ].join('\r\n');
+    // Encode Chinese test payload to real GB18030 via python3 one-liner or iconv-free mapping
+    const xerGbBuf = require('node:child_process').execFileSync('python3', [
+      '-c',
+      'import sys; b = sys.stdin.read().encode("gb18030").replace(b"__EURO__", b"\\x80"); sys.stdout.buffer.write(b)'
+    ], { input: gbLines });
+    await p.setInputFiles('#fileImportInput', { name: 'p6_gb18030.xer', mimeType: 'application/octet-stream', buffer: xerGbBuf });
+    await p.waitForFunction(() => document.querySelector('#projectName')?.textContent === 'P6总控进度测试');
+    assert.equal(await days(), '81 日历天');
+    assert.equal(await p.locator('#gridTbody tr').count(), 3);
+    assert.equal(await p.locator('[data-col=name]').nth(1).inputValue(), '洞口喷播及场坪（含污水处理系统）');
+    assert.equal(await p.locator('.in-dur').nth(1).inputValue(), '61');
+    assert.equal(await p.locator('[data-col=pred]').nth(2).inputValue(), '2FS-10');
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 })();

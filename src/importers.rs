@@ -23,6 +23,7 @@ use crate::models::{ProjectMeta, ScheduleProject, ScheduleTask};
 use crate::mpp_reader::import_msproject_mpp;
 use crate::templates_lib::auto_link_bare_tasks;
 use crate::util::{char_count, fmt_g, parse_date, py_round, slice_chars, xml_escape};
+use crate::xer_reader::import_primavera_xer;
 
 const XLSX_NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const MSP_NS: &str = "http://schemas.microsoft.com/project";
@@ -2040,6 +2041,7 @@ pub fn import_schedule_file(path: &Path, auto_link: bool) -> Result<(SchedulePro
             Ok((proj, rep))
         }
         "mpp" => import_msproject_mpp(path),
+        "xer" => import_primavera_xer(path, auto_link),
         "xml" => {
             let proj = import_msproject_xml(path)?;
             let cnt = proj.tasks.len();
@@ -2050,7 +2052,7 @@ pub fn import_schedule_file(path: &Path, auto_link: bool) -> Result<(SchedulePro
         }
         "gzp" | "zpet" => probe_import_zebra_gzp(path, auto_link),
         _ => bail!(
-            "暂不支持的文件后缀 .{}（支持 .mpp [MS Project] / .xlsx / .xls / .csv / .xml / .pdf / .json）",
+            "暂不支持的文件后缀 .{}（支持 .mpp [MS Project] / .xer [Primavera P6] / .xlsx / .xls / .csv / .xml / .pdf / .json）",
             ext
         ),
     }

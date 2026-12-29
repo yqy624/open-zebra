@@ -737,3 +737,86 @@ fn test_full_deliverables_native_png_dxf_verified_by_cad_and_mcp_stdio() {
     assert_eq!(call_payload["ok"].as_bool(), Some(true));
     assert!(mcp_out_dir.join("resource_bus.json").is_file());
 }
+
+#[test]
+fn test_native_primavera_p6_xer_gb18030_and_euro_byte_reader() {
+    use encoding_rs::GB18030;
+
+    let td = tempdir().unwrap();
+    let xer_path = td.path().join("p6_schedule.xer");
+
+    let xer_text = [
+        "ERMHDR\t22.12\t2026-09-01\tProject\tADMIN\tAdministrator\tdbxDatabaseNoName\tProject Management\tU",
+        "%T\tCURRTYPE",
+        "%F\tcurr_id\tcurr_symbol\tcurr_short_name",
+        "%R\t15\tEUR_PLACEHOLDER\tEUR",
+        "%T\tCALENDAR",
+        "%F\tclndr_id\tdefault_flag\tclndr_name\tday_hr_cnt\tweek_hr_cnt",
+        "%R\t6590\tY\t7天工作制\t8\t40",
+        "%T\tPROJECT",
+        "%F\tproj_id\tproject_flag\tproj_short_name\tclndr_id\tplan_start_date",
+        "%R\t4524\tY\tHYDROPOWER-P6\t6590\t2026-10-01 08:00",
+        "%T\tPROJWBS",
+        "%F\twbs_id\tproj_id\tparent_wbs_id\tproj_node_flag\tseq_num\twbs_short_name\twbs_name",
+        "%R\t100\t4524\t\tY\t1\tROOT\t某水电站枢纽总进度计划",
+        "%R\t110\t4524\t100\tN\t10\tWBS1\t洞口场坪及环保水处理工程",
+        "%T\tRSRC",
+        "%F\trsrc_id\trsrc_type\trsrc_name",
+        "%R\t901\tRT_Labor\t综合施工班组",
+        "%T\tTASK",
+        "%F\ttask_id\tproj_id\twbs_id\tclndr_id\ttask_type\tstatus_code\ttask_code\ttask_name\ttarget_drtn_hr_cnt\tremain_drtn_hr_cnt\tphys_complete_pct\ttarget_start_date\ttarget_end_date\tcstr_type\tcstr_date",
+        "%R\t5001\t4524\t110\t6590\tTT_Task\tTK_NotStart\tA7455\t洞口喷播及场坪（含污水处理系统）\t488\t488\t0\t2026-10-01 08:00\t2026-11-30 16:00\t\t",
+        "%R\t5002\t4524\t110\t6590\tTT_Task\tTK_NotStart\tA7460\t污水处理设备安装与联调\t240\t240\t0\t2026-11-21 08:00\t2026-12-20 16:00\t\t",
+        "%R\t5003\t4524\t110\t6590\tTT_FinMile\tTK_NotStart\tA7470\t环保专项调试验收里程碑\t0\t0\t0\t2026-12-20 16:00\t2026-12-20 16:00\t\t",
+        "%T\tTASKPRED",
+        "%F\ttask_pred_id\ttask_id\tpred_task_id\tpred_type\tlag_hr_cnt",
+        "%R\t801\t5002\t5001\tPR_FS\t-80",
+        "%R\t802\t5003\t5002\tPR_FS\t0",
+        "%T\tTASKRSRC",
+        "%F\ttask_id\trsrc_id\ttarget_qty_per_hr\ttarget_qty",
+        "%R\t5001\t901\t18\t8784",
+        "%E",
+    ]
+    .join("\r\n");
+
+    let (encoded, _, _) = GB18030.encode(&xer_text);
+    // Inject raw 0x80 Euro byte into CURRTYPE just like real Primavera P6 exports
+    let raw_bytes = encoded
+        .as_ref()
+        .windows(b"EUR_PLACEHOLDER".len())
+        .position(|w| w == b"EUR_PLACEHOLDER")
+        .map(|pos| {
+            let mut v = Vec::with_capacity(encoded.len());
+            v.extend_from_slice(&encoded[..pos]);
+            v.push(0x80);
+            v.extend_from_slice(&encoded[pos + b"EUR_PLACEHOLDER".len()..]);
+            v
+        })
+        .unwrap();
+    fs::write(&xer_path, &raw_bytes).unwrap();
+
+    let (proj, rep) = import_schedule_file(&xer_path, true).unwrap();
+    assert_eq!(rep["format"].as_str(), Some("primavera-p6-xer"));
+    assert_eq!(rep["encoding"].as_str(), Some("GB18030"));
+    assert_eq!(proj.meta.project_name, "某水电站枢纽总进度计划");
+    assert_eq!(proj.meta.start_date, "2026-10-01");
+    assert_eq!(proj.meta.workweek_days, 7);
+
+    // 1 WBS summary + 3 TASK activities = 4 rows
+    assert_eq!(proj.tasks.len(), 4);
+    assert_eq!(proj.tasks[0].name, "洞口场坪及环保水处理工程");
+    assert_eq!(proj.tasks[1].name, "洞口喷播及场坪（含污水处理系统）");
+    assert_eq!(proj.tasks[1].duration, 61); // 488h / 8h = 61d
+    assert_eq!(proj.tasks[1].workers_per_shift, 18);
+    assert_eq!(proj.tasks[1].note, "作业代码:A7455");
+    assert_eq!(proj.tasks[2].predecessors, "2FS-10"); // -80h / 8h = -10d lead
+    assert!(proj.tasks[3].milestone);
+
+    let sc = compute_schedule(&proj);
+    assert!(sc.warnings.is_empty(), "Unexpected warnings: {:?}", sc.warnings);
+    assert_eq!(sc.tasks[1].start_date, "2026-10-01");
+    assert_eq!(sc.tasks[1].end_date, "2026-11-30");
+    assert_eq!(sc.tasks[2].start_date, "2026-11-21");
+    assert_eq!(sc.tasks[2].end_date, "2026-12-20");
+    assert_eq!(sc.total_calendar_days, 81);
+}
