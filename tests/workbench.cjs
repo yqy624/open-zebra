@@ -195,12 +195,12 @@ const path = require('node:path');
       await p.keyboard.press('Escape');
       assert.equal(await p.locator('dialog[open]').count(),0);
     }
-    for(const type of ['Dxf','Svg','Png','MspXml','PlanMd']){
+    for(const type of ['Dxf','Svg','Png','Xer','MspXml','PlanMd']){
       if(type==='PlanMd') await p.evaluate(()=>document.getElementById('btnExportPlanMd').click());
       const pending=p.waitForEvent('download',{timeout:10000});
       await p.evaluate(type=>document.getElementById(type==='PlanMd'?'btnDownloadPlanMd':'btnExport'+type).click(),type);
       const bytes=require('node:fs').readFileSync(await (await pending).path());
-      assert.match(bytes.toString('utf8',0,4096),{Dxf:/SECTION/,Svg:/<svg/,Png:/PNG/,MspXml:/<Project/,PlanMd:/3\.1-1/}[type]);
+      assert.match(bytes.toString('utf8',0,4096),{Dxf:/SECTION/,Svg:/<svg/,Png:/PNG/,Xer:/^ERMHDR\t22\.12/,MspXml:/<Project/,PlanMd:/3\.1-1/}[type]);
     }
     // Verify Primavera P6 (.xer) drag/upload with raw GB18030 Chinese bytes + 0x80 Euro byte in CURRTYPE
     const gbLines = [
@@ -237,6 +237,18 @@ const path = require('node:path');
     assert.equal(await days(), '81 日历天');
     assert.equal(await p.locator('#gridTbody tr').count(), 3);
     assert.equal(await p.locator('[data-col=name]').nth(1).inputValue(), '洞口喷播及场坪（含污水处理系统）');
+    assert.equal(await p.locator('.in-dur').nth(1).inputValue(), '61');
+    assert.equal(await p.locator('[data-col=pred]').nth(2).inputValue(), '2FS-10');
+    // Export Primavera P6 (.xer) from workbench and re-import it to verify 100% browser round-trip
+    const xerDl = p.waitForEvent('download', { timeout: 10000 });
+    await p.evaluate(() => document.getElementById('btnExportXer').click());
+    const exportedXerBuf = require('node:fs').readFileSync(await (await xerDl).path());
+    assert.match(exportedXerBuf.toString('utf8'), /ERMHDR\t22\.12[\s\S]*%T\tPROJWBS[\s\S]*%T\tTASK[\s\S]*A7455[\s\S]*%T\tTASKPRED/);
+    await load([{ name: '临时清空', duration: 1 }]);
+    assert.equal(await days(), '1 日历天');
+    await p.setInputFiles('#fileImportInput', { name: 'roundtrip_out.xer', mimeType: 'application/octet-stream', buffer: exportedXerBuf });
+    await p.waitForFunction(() => document.querySelector('#projectName')?.textContent === 'P6总控进度测试');
+    assert.equal(await days(), '81 日历天');
     assert.equal(await p.locator('.in-dur').nth(1).inputValue(), '61');
     assert.equal(await p.locator('[data-col=pred]').nth(2).inputValue(), '2FS-10');
     assert.deepEqual(errors,[]);

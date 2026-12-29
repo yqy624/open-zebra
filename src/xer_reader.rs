@@ -12,12 +12,13 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Result};
 use encoding_rs::GB18030;
 use serde_json::{json, Value};
 
+use crate::cpm::{ComputedSchedule, ComputedTask};
 use crate::models::{PredecessorLink, ProjectMeta, ScheduleProject, ScheduleTask};
 use crate::templates_lib::auto_link_bare_tasks;
 use crate::util::fmt_g;
@@ -862,4 +863,423 @@ pub fn import_primavera_xer_bytes(
         },
         report,
     ))
+}
+
+fn sanitize_xer_field(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            '\t' | '\r' | '\n' => ' ',
+            other => other,
+        })
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
+fn extract_existing_task_code(note: &str) -> Option<String> {
+    for part in note.split(['|', ';', '；']) {
+        let trimmed = part.trim();
+        if let Some(code) = trimmed
+            .strip_prefix("作业代码:")
+            .or_else(|| trimmed.strip_prefix("作业代码："))
+        {
+            let clean = sanitize_xer_field(code);
+            if !clean.is_empty() {
+                return Some(clean);
+            }
+        }
+    }
+    None
+}
+
+fn first_leaf_under(
+    seq: usize,
+    by_seq: &HashMap<usize, &ComputedTask>,
+    pick_last: bool,
+) -> Option<usize> {
+    let t = by_seq.get(&seq)?;
+    if !t.is_summary {
+        return Some(t.seq);
+    }
+    if t.children_seqs.is_empty() {
+        return None;
+    }
+    if pick_last {
+        for &ch in t.children_seqs.iter().rev() {
+            if let Some(leaf) = first_leaf_under(ch, by_seq, true) {
+                return Some(leaf);
+            }
+        }
+    } else {
+        for &ch in &t.children_seqs {
+            if let Some(leaf) = first_leaf_under(ch, by_seq, false) {
+                return Some(leaf);
+            }
+        }
+    }
+    None
+}
+
+/// Build an authentic Primavera P6 (`ERMHDR 22.12`) `.xer` exchange file string
+/// containing `CURRTYPE`, `FINTMPL`, `OBS`, `PROJECT`, `CALENDAR`, `PROJWBS`,
+/// `RSRC`, `TASK`, `TASKPRED`, `TASKRSRC`, and `%E`.
+pub fn build_primavera_xer_string(sched: &ComputedSchedule) -> String {
+    let proj_id = 1000usize;
+    let clndr_id = 6590usize;
+    let root_wbs_id = 2000usize;
+    let labor_rsrc_id = 9001usize;
+    let day_hr = 8i32;
+    let workweek = sched.meta.workweek_days.clamp(5, 7);
+    let week_hr = workweek * day_hr;
+    let cal_name = match workweek {
+        5 => "5天工作制",
+        6 => "6天工作制",
+        _ => "7天工作制",
+    };
+    let proj_title = {
+        let s = sanitize_xer_field(&sched.meta.project_name);
+        if s.is_empty() {
+            "工程施工进度计划".to_string()
+        } else {
+            s
+        }
+    };
+    let short_code: String = {
+        let ascii: String = sanitize_xer_field(&sched.meta.drawing_no)
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+            .take(18)
+            .collect();
+        if ascii.is_empty() {
+            "OPENZEBRA-P6".to_string()
+        } else {
+            ascii
+        }
+    };
+
+    // Build P6 clndr_data S-expression (1=Sunday .. 7=Saturday)
+    let mut dow_entries = String::new();
+    for d in 1..=7 {
+        let is_work = match workweek {
+            5 => (2..=6).contains(&d),
+            6 => (2..=7).contains(&d),
+            _ => true,
+        };
+        if is_work {
+            dow_entries.push_str(&format!("(0||{}()((0||0(s|08:00|f|16:00)())))", d));
+        } else {
+            dow_entries.push_str(&format!("(0||{}()())", d));
+        }
+    }
+    let clndr_data = format!(
+        "(0||CalendarData()((0||DaysOfWeek()({}))(0||Exceptions()())))",
+        dow_entries
+    );
+
+    let mut lines: Vec<String> = Vec::with_capacity(sched.tasks.len() * 3 + 40);
+    lines.push(format!(
+        "ERMHDR\t22.12\t{}\tProject\tADMIN\tAdministrator\tdbxDatabaseNoName\tProject Management\tCNY",
+        sched.start_date
+    ));
+
+    // 1. CURRTYPE
+    lines.extend([
+        "%T\tCURRTYPE".to_string(),
+        "%F\tcurr_id\tdecimal_digit_cnt\tcurr_symbol\tdecimal_symbol\tdigit_group_symbol\tpos_curr_fmt_type\tneg_curr_fmt_type\tcurr_type\tcurr_short_name\tgroup_digit_cnt\tbase_exch_rate".to_string(),
+        "%R\t1\t2\t￥\t.\t,\t#1.1\t(#1.1)\tChinese Yuan\tCNY\t3\t1".to_string(),
+    ]);
+
+    // 2. FINTMPL
+    lines.extend([
+        "%T\tFINTMPL".to_string(),
+        "%F\tfintmpl_id\tfintmpl_name\tdefault_flag".to_string(),
+        "%R\t1\tDefault\tY".to_string(),
+    ]);
+
+    // 3. OBS
+    lines.extend([
+        "%T\tOBS".to_string(),
+        "%F\tobs_id\tparent_obs_id\tseq_num\tobs_name".to_string(),
+        "%R\t1\t\t1\tEnterprise".to_string(),
+    ]);
+
+    // 4. PROJECT
+    lines.extend([
+        "%T\tPROJECT".to_string(),
+        "%F\tproj_id\tfy_start_month_num\trsrc_self_add_flag\tallow_complete_flag\trsrc_multi_assign_flag\tcheckout_flag\tproject_flag\texport_flag\tstep_complete_flag\tcost_qty_recalc_flag\tbatch_sum_flag\tname_sep_char\tdef_complete_pct_type\tproj_short_name\tclndr_id\ttask_code_base\ttask_code_step\tpriority_num\twbs_max_sum_level\tstrgy_priority_num\tcritical_drtn_hr_cnt\tdef_cost_per_qty\tplan_start_date\tfintmpl_id".to_string(),
+        format!(
+            "%R\t{}\t1\tY\tY\tY\tN\tY\tY\tN\tN\tY\t.\tCP_Drtn\t{}\t{}\t1000\t10\t10\t2\t500\t0\t0.0000\t{} 08:00\t1",
+            proj_id, short_code, clndr_id, sched.start_date
+        ),
+    ]);
+
+    // 5. CALENDAR
+    lines.extend([
+        "%T\tCALENDAR".to_string(),
+        "%F\tclndr_id\tdefault_flag\tclndr_name\tproj_id\tclndr_type\tday_hr_cnt\tweek_hr_cnt\tmonth_hr_cnt\tyear_hr_cnt\trsrc_private\tclndr_data".to_string(),
+        format!(
+            "%R\t{}\tY\t{}\t{}\tCA_Project\t{}\t{}\t240\t2920\tN\t{}",
+            clndr_id, cal_name, proj_id, day_hr, week_hr, clndr_data
+        ),
+    ]);
+
+    // 6. PROJWBS (Root + every summary task)
+    lines.extend([
+        "%T\tPROJWBS".to_string(),
+        "%F\twbs_id\tproj_id\tobs_id\tseq_num\test_wt\tproj_node_flag\tsum_data_flag\tstatus_code\twbs_short_name\twbs_name\tparent_wbs_id".to_string(),
+        format!(
+            "%R\t{}\t{}\t1\t1\t1\tY\tN\tWS_Open\t{}\t{}\t",
+            root_wbs_id, proj_id, short_code, proj_title
+        ),
+    ]);
+
+    let by_seq: HashMap<usize, &ComputedTask> = sched.tasks.iter().map(|t| (t.seq, t)).collect();
+    for t in &sched.tasks {
+        if t.is_summary {
+            let wid = root_wbs_id + t.seq;
+            let parent_wid = if t.parent_seq > 0
+                && by_seq.get(&t.parent_seq).is_some_and(|p| p.is_summary)
+            {
+                root_wbs_id + t.parent_seq
+            } else {
+                root_wbs_id
+            };
+            let short = if t.wbs.trim().is_empty() {
+                format!("W{}", t.seq)
+            } else {
+                sanitize_xer_field(&t.wbs)
+            };
+            let wname = {
+                let s = sanitize_xer_field(&t.name);
+                if s.is_empty() {
+                    format!("分部 {}", t.seq)
+                } else {
+                    s
+                }
+            };
+            lines.push(format!(
+                "%R\t{}\t{}\t1\t{}\t1\tN\tN\tWS_Open\t{}\t{}\t{}",
+                wid,
+                proj_id,
+                t.seq * 10,
+                short,
+                wname,
+                parent_wid
+            ));
+        }
+    }
+
+    // 7. RSRC (if labor is present)
+    let has_labor = sched
+        .tasks
+        .iter()
+        .any(|t| !t.is_summary && t.workers_per_shift > 0);
+    if has_labor {
+        lines.extend([
+            "%T\tRSRC".to_string(),
+            "%F\trsrc_id\trsrc_short_name\trsrc_name\trsrc_type\tclndr_id\tcurr_id\tactive_flag\tauto_compute_act_flag\tdef_qty_per_hr".to_string(),
+            format!(
+                "%R\t{}\tCREW\t综合施工班组\tRT_Labor\t{}\t1\tY\tY\t1",
+                labor_rsrc_id, clndr_id
+            ),
+        ]);
+    }
+
+    // 8. TASK
+    lines.extend([
+        "%T\tTASK".to_string(),
+        "%F\ttask_id\tproj_id\twbs_id\tclndr_id\tphys_complete_pct\tcomplete_pct_type\ttask_type\tduration_type\tstatus_code\ttask_code\ttask_name\ttotal_float_hr_cnt\tfree_float_hr_cnt\tremain_drtn_hr_cnt\ttarget_drtn_hr_cnt\ttarget_start_date\ttarget_end_date\tearly_start_date\tearly_end_date\tact_start_date\tact_end_date\tcstr_type\tcstr_date".to_string(),
+    ]);
+
+    let mut used_codes: HashSet<String> = HashSet::new();
+    let mut next_code_num = 1000usize;
+    for t in &sched.tasks {
+        if t.is_summary {
+            continue;
+        }
+        let tid = 10000 + t.seq;
+        let wid = if t.parent_seq > 0 && by_seq.get(&t.parent_seq).is_some_and(|p| p.is_summary) {
+            root_wbs_id + t.parent_seq
+        } else {
+            root_wbs_id
+        };
+        let is_mile = t.milestone || t.duration <= 0;
+        let ttype = if is_mile { "TT_FinMile" } else { "TT_Task" };
+        let pct = t.progress_pct.clamp(0.0, 100.0);
+        let status = if pct >= 100.0 {
+            "TK_Complete"
+        } else if pct > 0.0 {
+            "TK_Active"
+        } else {
+            "TK_NotStart"
+        };
+        let target_hr = if is_mile { 0 } else { t.duration.max(1) * day_hr };
+        let remain_hr = if pct >= 100.0 {
+            0
+        } else {
+            ((target_hr as f64) * (1.0 - pct / 100.0)).round() as i32
+        };
+
+        let mut tcode = extract_existing_task_code(&t.note).unwrap_or_default();
+        if tcode.is_empty() || used_codes.contains(&tcode) {
+            loop {
+                let cand = format!("A{}", next_code_num);
+                next_code_num += 10;
+                if !used_codes.contains(&cand) {
+                    tcode = cand;
+                    break;
+                }
+            }
+        }
+        used_codes.insert(tcode.clone());
+
+        let tname = {
+            let s = sanitize_xer_field(&t.name);
+            if s.is_empty() {
+                format!("工序 {}", t.seq)
+            } else {
+                s
+            }
+        };
+        let tf_hr = t.tf * day_hr;
+        let ff_hr = t.ff * day_hr;
+        let s_dt = format!("{} 08:00", t.start_date);
+        let e_dt = format!("{} 16:00", t.end_date);
+        let act_s = if pct > 0.0 { s_dt.as_str() } else { "" };
+        let act_e = if pct >= 100.0 { e_dt.as_str() } else { "" };
+        let (cstr_type, cstr_dt) = if t.links.is_empty() && t.start_date > sched.start_date {
+            ("CS_MSOA", s_dt.clone())
+        } else {
+            ("", String::new())
+        };
+
+        lines.push(format!(
+            "%R\t{}\t{}\t{}\t{}\t{}\tCP_Drtn\t{}\tDT_FixedDUR2\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            tid,
+            proj_id,
+            wid,
+            clndr_id,
+            fmt_g(pct),
+            ttype,
+            status,
+            tcode,
+            tname,
+            tf_hr,
+            ff_hr,
+            remain_hr,
+            target_hr,
+            s_dt,
+            e_dt,
+            s_dt,
+            e_dt,
+            act_s,
+            act_e,
+            cstr_type,
+            cstr_dt
+        ));
+    }
+
+    // 9. TASKPRED (resolve summary targets down to concrete leaf tasks)
+    lines.extend([
+        "%T\tTASKPRED".to_string(),
+        "%F\ttask_pred_id\ttask_id\tpred_task_id\tproj_id\tpred_proj_id\tpred_type\tlag_hr_cnt"
+            .to_string(),
+    ]);
+    let mut pred_id = 1usize;
+    let mut seen_edges: HashSet<(usize, usize, String, i32)> = HashSet::new();
+    for t in &sched.tasks {
+        if t.is_summary {
+            continue;
+        }
+        // Collect direct links, or inherited ancestor summary links if leaf has none
+        let mut eff_links: Vec<&PredecessorLink> = t.links.iter().collect();
+        if eff_links.is_empty() {
+            let mut cur_p = t.parent_seq;
+            while cur_p > 0 {
+                if let Some(pt) = by_seq.get(&cur_p) {
+                    if !pt.links.is_empty() {
+                        let first_leaf = first_leaf_under(pt.seq, &by_seq, false);
+                        if first_leaf == Some(t.seq) {
+                            eff_links.extend(pt.links.iter());
+                        }
+                        break;
+                    }
+                    cur_p = pt.parent_seq;
+                } else {
+                    break;
+                }
+            }
+        }
+
+        for lk in eff_links {
+            let pick_last = matches!(lk.rel.as_str(), "FS" | "FF");
+            let Some(pred_leaf_seq) = first_leaf_under(lk.target_seq, &by_seq, pick_last) else {
+                continue;
+            };
+            if pred_leaf_seq == t.seq {
+                continue;
+            }
+            let p_type = match lk.rel.as_str() {
+                "SS" => "PR_SS",
+                "FF" => "PR_FF",
+                "SF" => "PR_SF",
+                _ => "PR_FS",
+            };
+            let lag_hr = lk.lag * day_hr;
+            let edge_key = (t.seq, pred_leaf_seq, p_type.to_string(), lag_hr);
+            if !seen_edges.insert(edge_key) {
+                continue;
+            }
+            lines.push(format!(
+                "%R\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+                pred_id,
+                10000 + t.seq,
+                10000 + pred_leaf_seq,
+                proj_id,
+                proj_id,
+                p_type,
+                lag_hr
+            ));
+            pred_id += 1;
+        }
+    }
+
+    // 10. TASKRSRC
+    if has_labor {
+        lines.extend([
+            "%T\tTASKRSRC".to_string(),
+            "%F\ttaskrsrc_id\ttask_id\tproj_id\trsrc_id\trsrc_type\ttarget_qty_per_hr\ttarget_qty"
+                .to_string(),
+        ]);
+        let mut tr_id = 1usize;
+        for t in &sched.tasks {
+            if !t.is_summary && t.workers_per_shift > 0 {
+                let hrs = t.duration.max(1) * day_hr;
+                let tot_qty = t.workers_per_shift * hrs;
+                lines.push(format!(
+                    "%R\t{}\t{}\t{}\t{}\tRT_Labor\t{}\t{}",
+                    tr_id,
+                    10000 + t.seq,
+                    proj_id,
+                    labor_rsrc_id,
+                    t.workers_per_shift,
+                    tot_qty
+                ));
+                tr_id += 1;
+            }
+        }
+    }
+
+    lines.push("%E".to_string());
+    lines.push(String::new());
+    lines.join("\r\n")
+}
+
+pub fn export_primavera_xer(sched: &ComputedSchedule, out_path: &Path) -> Result<PathBuf> {
+    if let Some(parent) = out_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let content = build_primavera_xer_string(sched);
+    fs::write(out_path, content.as_bytes())?;
+    Ok(out_path.to_path_buf())
 }

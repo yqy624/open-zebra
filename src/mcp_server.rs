@@ -16,6 +16,7 @@ use crate::plan_bridge::{build_resource_bus_payload, generate_construction_plan_
 use crate::render_svg::{export_svg_to_png, render_schedule_svg};
 use crate::templates_lib::generate_from_engineering_template;
 use crate::util::slice_chars;
+use crate::xer_reader::export_primavera_xer;
 
 pub fn export_all_deliverables(
     project: &ScheduleProject,
@@ -86,6 +87,10 @@ pub fn export_all_deliverables(
         &sched,
         &out.join(format!("{}_MSProject互通.xml", safe_stem)),
     )?;
+    let p6_xer_path = export_primavera_xer(
+        &sched,
+        &out.join(format!("{}_PrimaveraP6互通.xer", safe_stem)),
+    )?;
 
     let ch3_md_path = out.join(format!("{}_施工方案第3章表3.1-1.md", safe_stem));
     fs::write(
@@ -109,6 +114,10 @@ pub fn export_all_deliverables(
     files.insert(
         "msproject_xml".into(),
         json!(msp_xml_path.to_string_lossy()),
+    );
+    files.insert(
+        "primavera_p6_xer".into(),
+        json!(p6_xer_path.to_string_lossy()),
     );
     files.insert(
         "plan_ch3_markdown".into(),

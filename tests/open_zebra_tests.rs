@@ -819,4 +819,22 @@ fn test_native_primavera_p6_xer_gb18030_and_euro_byte_reader() {
     assert_eq!(sc.tasks[2].start_date, "2026-11-21");
     assert_eq!(sc.tasks[2].end_date, "2026-12-20");
     assert_eq!(sc.total_calendar_days, 81);
+
+    // Export back to Primavera P6 (.xer) and verify 100% lossless round-trip re-import
+    let out_xer = open_zebra::xer_reader::export_primavera_xer(&sc, &td.path().join("roundtrip.xer")).unwrap();
+    let (re_proj, re_rep) = import_schedule_file(&out_xer, true).unwrap();
+    assert_eq!(re_rep["format"].as_str(), Some("primavera-p6-xer"));
+    assert_eq!(re_proj.meta.project_name, "某水电站枢纽总进度计划");
+    assert_eq!(re_proj.tasks.len(), 4);
+    assert_eq!(re_proj.tasks[0].name, "洞口场坪及环保水处理工程");
+    assert_eq!(re_proj.tasks[1].name, "洞口喷播及场坪（含污水处理系统）");
+    assert_eq!(re_proj.tasks[1].duration, 61);
+    assert_eq!(re_proj.tasks[1].workers_per_shift, 18);
+    assert_eq!(re_proj.tasks[1].note, "作业代码:A7455");
+    assert_eq!(re_proj.tasks[2].predecessors, "2FS-10");
+    assert!(re_proj.tasks[3].milestone);
+    let re_sc = compute_schedule(&re_proj);
+    assert_eq!(re_sc.total_calendar_days, 81);
+    assert_eq!(re_sc.tasks[1].start_date, "2026-10-01");
+    assert_eq!(re_sc.tasks[2].end_date, "2026-12-20");
 }

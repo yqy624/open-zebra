@@ -727,7 +727,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
             <button class="btn" id="btnExportDxf"><svg class="icon" aria-hidden="true"><use href="#oz-DraftingCompass"/></svg> AutoCAD 图纸 <small>DXF</small></button>
             <button class="btn" id="btnExportPng"><svg class="icon" aria-hidden="true"><use href="#oz-Image"/></svg> 高清图 · 300 DPI <small>PNG</small></button>
             <button class="btn" id="btnExportSvg"><svg class="icon" aria-hidden="true"><use href="#oz-PenTool"/></svg> 矢量图 <small>SVG</small></button>
-            <button class="btn" id="btnExportMspXml"><svg class="icon" aria-hidden="true"><use href="#oz-FileSpreadsheet"/></svg> Microsoft Project <small>XML</small></button>
+            <button class="btn" id="btnExportXer"><svg class="icon" aria-hidden="true"><use href="#oz-Network"/></svg> Primavera P6 进度 <small>XER</small></button>
+            <button class="btn" id="btnExportMspXml"><svg class="icon" aria-hidden="true"><use href="#oz-FileSpreadsheet"/></svg> MS Project / 斑马 <small>XML</small></button>
             <button class="btn" id="btnExportPlanMd"><svg class="icon" aria-hidden="true"><use href="#oz-FileText"/></svg> 施工方案表 3.1-1 <small>MD</small></button>
           </div>
         </details>
@@ -2600,6 +2601,152 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       }
       lines.push('  </Tasks></Project>');
       return lines.join('\n');
+    }
+
+    function buildPrimaveraXer(sc) {
+      const clean = s => String(s || '').replace(/[\t\r\n]+/g, ' ').trim();
+      const projId = 1000, clndrId = 6590, rootWbsId = 2000, rsrcId = 9001, dayHr = 8;
+      const workweek = Math.min(7, Math.max(5, Number(project.meta.workweek_days) || 7));
+      const weekHr = workweek * dayHr;
+      const calName = workweek === 5 ? '5天工作制' : (workweek === 6 ? '6天工作制' : '7天工作制');
+      const projTitle = clean(project.meta.project_name) || '工程施工进度计划';
+      const shortCode = clean(project.meta.drawing_no).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 18) || 'OPENZEBRA-P6';
+
+      let dow = '';
+      for (let d = 1; d <= 7; d++) {
+        const isWork = workweek === 5 ? (d >= 2 && d <= 6) : (workweek === 6 ? (d >= 2 && d <= 7) : true);
+        dow += isWork ? `(0||${d}()((0||0(s|08:00|f|16:00)())))` : `(0||${d}()())`;
+      }
+      const clndrData = `(0||CalendarData()((0||DaysOfWeek()(${dow}))(0||Exceptions()())))`;
+
+      const lines = [
+        `ERMHDR\t22.12\t${sc.start_date}\tProject\tADMIN\tAdministrator\tdbxDatabaseNoName\tProject Management\tCNY`,
+        '%T\tCURRTYPE',
+        '%F\tcurr_id\tdecimal_digit_cnt\tcurr_symbol\tdecimal_symbol\tdigit_group_symbol\tpos_curr_fmt_type\tneg_curr_fmt_type\tcurr_type\tcurr_short_name\tgroup_digit_cnt\tbase_exch_rate',
+        '%R\t1\t2\t￥\t.\t,\t#1.1\t(#1.1)\tChinese Yuan\tCNY\t3\t1',
+        '%T\tFINTMPL',
+        '%F\tfintmpl_id\tfintmpl_name\tdefault_flag',
+        '%R\t1\tDefault\tY',
+        '%T\tOBS',
+        '%F\tobs_id\tparent_obs_id\tseq_num\tobs_name',
+        '%R\t1\t\t1\tEnterprise',
+        '%T\tPROJECT',
+        '%F\tproj_id\tfy_start_month_num\trsrc_self_add_flag\tallow_complete_flag\trsrc_multi_assign_flag\tcheckout_flag\tproject_flag\texport_flag\tstep_complete_flag\tcost_qty_recalc_flag\tbatch_sum_flag\tname_sep_char\tdef_complete_pct_type\tproj_short_name\tclndr_id\ttask_code_base\ttask_code_step\tpriority_num\twbs_max_sum_level\tstrgy_priority_num\tcritical_drtn_hr_cnt\tdef_cost_per_qty\tplan_start_date\tfintmpl_id',
+        `%R\t${projId}\t1\tY\tY\tY\tN\tY\tY\tN\tN\tY\t.\tCP_Drtn\t${shortCode}\t${clndrId}\t1000\t10\t10\t2\t500\t0\t0.0000\t${sc.start_date} 08:00\t1`,
+        '%T\tCALENDAR',
+        '%F\tclndr_id\tdefault_flag\tclndr_name\tproj_id\tclndr_type\tday_hr_cnt\tweek_hr_cnt\tmonth_hr_cnt\tyear_hr_cnt\trsrc_private\tclndr_data',
+        `%R\t${clndrId}\tY\t${calName}\t${projId}\tCA_Project\t${dayHr}\t${weekHr}\t240\t2920\tN\t${clndrData}`,
+        '%T\tPROJWBS',
+        '%F\twbs_id\tproj_id\tobs_id\tseq_num\test_wt\tproj_node_flag\tsum_data_flag\tstatus_code\twbs_short_name\twbs_name\tparent_wbs_id',
+        `%R\t${rootWbsId}\t${projId}\t1\t1\t1\tY\tN\tWS_Open\t${shortCode}\t${projTitle}\t`
+      ];
+
+      // Build parent summary lookup from WBS outline levels
+      const parentSummarySeq = new Map();
+      const stack = [];
+      for (const t of sc.tasks) {
+        while (stack.length && stack[stack.length - 1].level >= t.level) stack.pop();
+        if (stack.length) parentSummarySeq.set(t.seq, stack[stack.length - 1].seq);
+        if (t.is_summary) stack.push(t);
+      }
+
+      for (const t of sc.tasks) {
+        if (!t.is_summary) continue;
+        const wid = rootWbsId + t.seq;
+        const pSeq = parentSummarySeq.get(t.seq);
+        const pWid = pSeq ? (rootWbsId + pSeq) : rootWbsId;
+        const short = clean(t.wbs) || `W${t.seq}`;
+        const wname = clean(t.name) || `分部 ${t.seq}`;
+        lines.push(`%R\t${wid}\t${projId}\t1\t${t.seq * 10}\t1\tN\tN\tWS_Open\t${short}\t${wname}\t${pWid}`);
+      }
+
+      const hasLabor = sc.tasks.some(t => !t.is_summary && t.workers_per_shift > 0);
+      if (hasLabor) {
+        lines.push(
+          '%T\tRSRC',
+          '%F\trsrc_id\trsrc_short_name\trsrc_name\trsrc_type\tclndr_id\tcurr_id\tactive_flag\tauto_compute_act_flag\tdef_qty_per_hr',
+          `%R\t${rsrcId}\tCREW\t综合施工班组\tRT_Labor\t${clndrId}\t1\tY\tY\t1`
+        );
+      }
+
+      lines.push(
+        '%T\tTASK',
+        '%F\ttask_id\tproj_id\twbs_id\tclndr_id\tphys_complete_pct\tcomplete_pct_type\ttask_type\tduration_type\tstatus_code\ttask_code\ttask_name\ttotal_float_hr_cnt\tfree_float_hr_cnt\tremain_drtn_hr_cnt\ttarget_drtn_hr_cnt\ttarget_start_date\ttarget_end_date\tearly_start_date\tearly_end_date\tact_start_date\tact_end_date\tcstr_type\tcstr_date'
+      );
+
+      const usedCodes = new Set();
+      let nextNum = 1000;
+      for (let i = 0; i < sc.tasks.length; i++) {
+        const t = sc.tasks[i];
+        if (t.is_summary) continue;
+        const rawT = project.tasks[i] || {};
+        const tid = 10000 + t.seq;
+        const pSeq = parentSummarySeq.get(t.seq);
+        const wid = pSeq ? (rootWbsId + pSeq) : rootWbsId;
+        const isMile = t.milestone || t.duration <= 0;
+        const ttype = isMile ? 'TT_FinMile' : 'TT_Task';
+        const pct = Math.min(100, Math.max(0, Number(t.progress_pct) || 0));
+        const status = pct >= 100 ? 'TK_Complete' : (pct > 0 ? 'TK_Active' : 'TK_NotStart');
+        const targetHr = isMile ? 0 : Math.max(1, t.duration) * dayHr;
+        const remainHr = pct >= 100 ? 0 : Math.round(targetHr * (1 - pct / 100));
+
+        let tcode = '';
+        const mCode = String(t.note || '').match(/作业代码[:：]\s*([^\s|;；]+)/);
+        if (mCode) tcode = clean(mCode[1]);
+        if (!tcode || usedCodes.has(tcode)) {
+          while (true) {
+            const cand = `A${nextNum}`;
+            nextNum += 10;
+            if (!usedCodes.has(cand)) { tcode = cand; break; }
+          }
+        }
+        usedCodes.add(tcode);
+
+        const sDt = `${t.start_date} 08:00`, eDt = `${t.end_date} 16:00`;
+        const actS = rawT.actual_start ? `${rawT.actual_start} 08:00` : (pct > 0 ? sDt : '');
+        const actE = rawT.actual_end ? `${rawT.actual_end} 16:00` : (pct >= 100 ? eDt : '');
+        const hasOpenStart = !(t.leaf_links && t.leaf_links.length) && t.start_date > sc.start_date;
+        const cstrType = hasOpenStart ? 'CS_MSOA' : '';
+        const cstrDt = hasOpenStart ? sDt : '';
+
+        lines.push(`%R\t${tid}\t${projId}\t${wid}\t${clndrId}\t${Number(pct.toFixed(2))}\tCP_Drtn\t${ttype}\tDT_FixedDUR2\t${status}\t${tcode}\t${clean(t.name) || ('工序 ' + t.seq)}\t${(t.tf || 0) * dayHr}\t${(t.ff || 0) * dayHr}\t${remainHr}\t${targetHr}\t${sDt}\t${eDt}\t${sDt}\t${eDt}\t${actS}\t${actE}\t${cstrType}\t${cstrDt}`);
+      }
+
+      lines.push(
+        '%T\tTASKPRED',
+        '%F\ttask_pred_id\ttask_id\tpred_task_id\tproj_id\tpred_proj_id\tpred_type\tlag_hr_cnt'
+      );
+      let predId = 1;
+      const seenPreds = new Set();
+      for (const t of sc.tasks) {
+        if (t.is_summary) continue;
+        for (const lk of (t.leaf_links || [])) {
+          if (!lk.target_seq || lk.target_seq === t.seq) continue;
+          const pType = lk.rel === 'SS' ? 'PR_SS' : (lk.rel === 'FF' ? 'PR_FF' : (lk.rel === 'SF' ? 'PR_SF' : 'PR_FS'));
+          const lagHr = (lk.lag || 0) * dayHr;
+          const eKey = `${t.seq}:${lk.target_seq}:${pType}:${lagHr}`;
+          if (seenPreds.has(eKey)) continue;
+          seenPreds.add(eKey);
+          lines.push(`%R\t${predId++}\t${10000 + t.seq}\t${10000 + lk.target_seq}\t${projId}\t${projId}\t${pType}\t${lagHr}`);
+        }
+      }
+
+      if (hasLabor) {
+        lines.push(
+          '%T\tTASKRSRC',
+          '%F\ttaskrsrc_id\ttask_id\tproj_id\trsrc_id\trsrc_type\ttarget_qty_per_hr\ttarget_qty'
+        );
+        let trId = 1;
+        for (const t of sc.tasks) {
+          if (!t.is_summary && t.workers_per_shift > 0) {
+            const hrs = Math.max(1, t.duration) * dayHr;
+            lines.push(`%R\t${trId++}\t${10000 + t.seq}\t${projId}\t${rsrcId}\tRT_Labor\t${t.workers_per_shift}\t${t.workers_per_shift * hrs}`);
+          }
+        }
+      }
+
+      lines.push('%E', '');
+      return lines.join('\r\n');
     }
 
     function buildPlanChapter3Md(sc) {
@@ -4841,6 +4988,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     });
     $('btnDownloadPlanMd').addEventListener('click', () => {
       downloadBlob(new Blob([$('txtPlanMd').value], { type: 'text/markdown;charset=utf-8' }), `${safeStem()}_第3章施工进度计划表3.1-1.md`);
+    });
+
+    $('btnExportXer').addEventListener('click', () => {
+      downloadBlob(new Blob([buildPrimaveraXer(sched)], { type: 'application/octet-stream' }), `${safeStem()}_PrimaveraP6互通.xer`);
+      toast('已导出 Primavera P6 (.xer)，可直接导入 Oracle Primavera P6 总控库！');
     });
 
     $('btnExportMspXml').addEventListener('click', () => {
