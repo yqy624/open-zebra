@@ -9,7 +9,9 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::models::{HolidayRange, PredecessorLink, ProjectMeta, ScheduleProject, ScheduleTask};
+use crate::models::{
+    HolidayRange, PredecessorLink, ProjectMeta, ScheduleProject, ScheduleTask, TaskResourceItem,
+};
 use crate::util::{fmt_g, parse_date, py_round};
 
 fn pred_token_re() -> &'static Regex {
@@ -237,6 +239,230 @@ impl EngineeringCalendar {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct IntensityMonthBucket {
+    pub month: String,
+    pub label: String,
+    pub start_offset: i32,
+    pub end_offset: i32,
+    pub work_days: i32,
+    pub peak_workers: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct IntensityDimensionSeries {
+    pub category: String,
+    pub label: String,
+    pub unit: String,
+    pub total_qty: f64,
+    pub monthly_values: Vec<f64>,
+    pub peak_month: String,
+    pub peak_value: f64,
+    pub avg_monthly: f64,
+    pub active_months: usize,
+    pub default_unit_monthly_cap: f64,
+    pub recommended_units: usize,
+    pub equipment_sizing_hint: String,
+}
+
+pub fn canonical_intensity_meta(category: &str, fallback_unit: &str) -> (String, String, f64, &'static str) {
+    match category {
+        "concrete" => (
+            "混凝土浇筑强度".to_string(),
+            "m³".to_string(),
+            6000.0,
+            "HZS60/90拌合站或主力泵送机组",
+        ),
+        "earthwork" => (
+            "土石方开挖填筑强度".to_string(),
+            "m³".to_string(),
+            18000.0,
+            "主力挖装/钻爆出渣作业机组",
+        ),
+        "rebar_steel" => (
+            "钢筋及钢构制安强度".to_string(),
+            "t".to_string(),
+            300.0,
+            "数控钢筋加工线/钢构吊装机组",
+        ),
+        "cement_grout" => (
+            "水泥及灌浆主材强度".to_string(),
+            "t".to_string(),
+            1200.0,
+            "100t散装水泥储罐及自动制浆站",
+        ),
+        "waterproof_surface" => (
+            "防排水及专项面层强度".to_string(),
+            "m²".to_string(),
+            6000.0,
+            "防排水焊接/面层摊铺作业台班",
+        ),
+        "masonry" => (
+            "砌体工程施工强度".to_string(),
+            "m³".to_string(),
+            900.0,
+            "二次结构专业砌筑班组",
+        ),
+        "linear_advance" => (
+            "线性掘进/管线施工进尺".to_string(),
+            "m".to_string(),
+            150.0,
+            "掌子面/流水段掘进作业面",
+        ),
+        other => (
+            if other.is_empty() || other == "custom" {
+                format!(
+                    "专项工程量强度({})",
+                    if fallback_unit.is_empty() {
+                        "项"
+                    } else {
+                        fallback_unit
+                    }
+                )
+            } else {
+                other.to_string()
+            },
+            if fallback_unit.is_empty() {
+                "项".to_string()
+            } else {
+                fallback_unit.to_string()
+            },
+            1000.0,
+            "专项主控机械/作业台班",
+        ),
+    }
+}
+
+pub fn normalize_resource_unit(raw_unit: &str) -> String {
+    let u = raw_unit.trim();
+    match u.to_lowercase().as_str() {
+        "m3" | "m³" | "方" | "立方" | "立方米" | "立米" => "m³".to_string(),
+        "m2" | "m²" | "㎡" | "平方" | "平方米" | "平米" => "m²".to_string(),
+        "t" | "吨" | "ton" | "tons" => "t".to_string(),
+        "kg" | "千克" | "公斤" => "kg".to_string(),
+        "m" | "米" | "延米" => "m".to_string(),
+        _ => u.to_string(),
+    }
+}
+
+pub fn classify_engineering_category(task_name: &str, item_name: &str, norm_unit: &str) -> String {
+    let combined = format!("{} {}", task_name, item_name);
+    if (combined.contains("水泥") || combined.contains("灌浆") || combined.contains("注浆"))
+        && (norm_unit == "t" || norm_unit.is_empty())
+    {
+        return "cement_grout".to_string();
+    }
+    if (norm_unit == "t"
+        || combined.contains("钢筋")
+        || combined.contains("钢构")
+        || combined.contains("钢柱")
+        || combined.contains("钢梁")
+        || combined.contains("钢拱架")
+        || combined.contains("檩条"))
+        && (norm_unit == "t" || norm_unit == "kg" || norm_unit.is_empty())
+    {
+        return "rebar_steel".to_string();
+    }
+    if norm_unit == "m³" {
+        if combined.contains("砌筑") || combined.contains("加气块") || combined.contains("砌体") {
+            return "masonry".to_string();
+        }
+        if combined.contains("混凝土")
+            || combined.contains("砼")
+            || combined.contains("浇筑")
+            || combined.contains("二衬")
+            || combined.contains("衬砌")
+            || combined.contains("湿喷")
+            || combined.contains("喷射")
+            || combined.contains("喷锚")
+            || combined.contains("垫层")
+            || combined.contains("底板")
+            || combined.contains("支撑")
+            || combined.contains("冠梁")
+            || combined.contains("灌注桩")
+            || combined.contains("套拱")
+            || combined.contains("仰拱")
+            || combined.contains("框架")
+            || combined.contains("剪力墙")
+        {
+            return "concrete".to_string();
+        }
+        return "earthwork".to_string();
+    }
+    if norm_unit == "m²" {
+        return "waterproof_surface".to_string();
+    }
+    if norm_unit == "m" {
+        return "linear_advance".to_string();
+    }
+    "custom".to_string()
+}
+
+pub fn resolve_task_resources(t: &ScheduleTask) -> Vec<TaskResourceItem> {
+    if !t.resources.is_empty() {
+        let mut out = Vec::with_capacity(t.resources.len());
+        for r in &t.resources {
+            if r.quantity <= 0.0 {
+                continue;
+            }
+            let mut u = normalize_resource_unit(&r.unit);
+            let mut q = r.quantity;
+            if u == "kg" {
+                q /= 1000.0;
+                u = "t".to_string();
+            }
+            let cat = if r.category.trim().is_empty() || r.category == "auto" {
+                classify_engineering_category(&t.name, &r.name, &u)
+            } else {
+                r.category.trim().to_string()
+            };
+            let (_, canon_u, _, _) = canonical_intensity_meta(&cat, &u);
+            let final_u = if u.is_empty() { canon_u } else { u };
+            out.push(TaskResourceItem {
+                category: cat,
+                name: r.name.clone(),
+                unit: final_u,
+                quantity: q,
+            });
+        }
+        return out;
+    }
+
+    // Fallback: Zero-friction auto-classification from task.numeric_qty / task.quantity + unit
+    static RE_QTY_PARSE: OnceLock<Regex> = OnceLock::new();
+    let re = RE_QTY_PARSE.get_or_init(|| {
+        Regex::new(r"^([+-]?\d+(?:\.\d+)?)\s*(m³|m3|立方米|立方|立米|方|m²|m2|㎡|平方米|平方|平米|t|吨|ton|kg|千克|公斤|延米|m|米)$").unwrap()
+    });
+
+    let (mut q_val, raw_u) = if t.numeric_qty > 0.0 && !t.unit.trim().is_empty() {
+        (t.numeric_qty, t.unit.trim().to_string())
+    } else if let Some(caps) = re.captures(t.quantity.trim()) {
+        let n = caps[1].parse::<f64>().unwrap_or(0.0);
+        (n, caps[2].to_string())
+    } else {
+        return Vec::new();
+    };
+
+    if q_val <= 0.0 {
+        return Vec::new();
+    }
+    let mut norm_u = normalize_resource_unit(&raw_u);
+    if norm_u == "kg" {
+        q_val /= 1000.0;
+        norm_u = "t".to_string();
+    }
+    if !matches!(norm_u.as_str(), "m³" | "m²" | "t" | "m") {
+        return Vec::new();
+    }
+    let cat = classify_engineering_category(&t.name, "", &norm_u);
+    vec![TaskResourceItem {
+        category: cat,
+        name: t.name.clone(),
+        unit: norm_u,
+        quantity: q_val,
+    }]
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SpotlightEntry {
     pub upstream: Vec<usize>,
@@ -276,6 +502,7 @@ pub struct ComputedTask {
     pub equipment: String,
     pub progress_pct: f64,
     pub note: String,
+    pub resources: Vec<TaskResourceItem>,
     pub parent_seq: usize,
     pub children_seqs: Vec<usize>,
 }
@@ -333,6 +560,7 @@ impl ComputedTask {
             "equipment": self.equipment,
             "progress_pct": self.progress_pct,
             "note": self.note,
+            "resources": self.resources,
             "parent_seq": self.parent_seq,
             "children_seqs": self.children_seqs,
         })
@@ -349,6 +577,7 @@ pub struct ComputedSchedule {
     pub end_date: String,
     pub critical_leaf_seqs: Vec<usize>,
     pub critical_path_names: Vec<String>,
+    pub critical_path_count: usize,
     pub daily_single_shift_workers: Vec<i32>,
     pub daily_registered_workers: Vec<i32>,
     pub peak_single_shift_workers: i32,
@@ -356,6 +585,8 @@ pub struct ComputedSchedule {
     pub avg_single_shift_workers: f64,
     pub peak_worker_day_offset: usize,
     pub peak_worker_date: String,
+    pub intensity_months: Vec<IntensityMonthBucket>,
+    pub intensity_series: Vec<IntensityDimensionSeries>,
     pub warnings: Vec<String>,
     pub compression_advice: Vec<String>,
     pub spotlight_graph: BTreeMap<usize, SpotlightEntry>,
@@ -379,6 +610,7 @@ impl ComputedSchedule {
             "end_date": self.end_date,
             "critical_leaf_seqs": self.critical_leaf_seqs,
             "critical_path_names": self.critical_path_names,
+            "critical_path_count": self.critical_path_count,
             "labor": {
                 "daily_single_shift": self.daily_single_shift_workers,
                 "daily_registered": self.daily_registered_workers,
@@ -387,6 +619,10 @@ impl ComputedSchedule {
                 "avg_single_shift": avg_rounded,
                 "peak_day_offset": self.peak_worker_day_offset,
                 "peak_date": self.peak_worker_date,
+            },
+            "intensity": {
+                "months": self.intensity_months,
+                "series": self.intensity_series,
             },
             "warnings": self.warnings,
             "compression_advice": self.compression_advice,
@@ -493,6 +729,7 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
             end_date: s_str.clone(),
             critical_leaf_seqs: Vec::new(),
             critical_path_names: Vec::new(),
+            critical_path_count: 0,
             daily_single_shift_workers: Vec::new(),
             daily_registered_workers: Vec::new(),
             peak_single_shift_workers: 0,
@@ -500,6 +737,8 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
             avg_single_shift_workers: 0.0,
             peak_worker_day_offset: 0,
             peak_worker_date: s_str,
+            intensity_months: Vec::new(),
+            intensity_series: Vec::new(),
             warnings,
             compression_advice: Vec::new(),
             spotlight_graph: BTreeMap::new(),
@@ -824,6 +1063,12 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
             String::new()
         };
 
+        let resolved_resources = if summary {
+            Vec::new()
+        } else {
+            resolve_task_resources(t)
+        };
+
         computed_tasks.push(ComputedTask {
             seq: s,
             wbs: wbs_codes[idx].clone(),
@@ -858,6 +1103,7 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
             },
             progress_pct: t.progress_pct,
             note: t.note.clone(),
+            resources: resolved_resources,
             parent_seq: parent_of[&s],
             children_seqs: children_of[&s].clone(),
         });
@@ -910,6 +1156,212 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
         .iter()
         .map(|s| task_by_seq[s].name.clone())
         .collect();
+
+    // Count distinct parallel critical paths across the critical tight-link DAG
+    let critical_path_count = if crit_leaves.is_empty() {
+        0
+    } else if cycle_detected {
+        1
+    } else {
+        let crit_set: HashSet<usize> = crit_leaves.iter().copied().collect();
+        let mut crit_preds: HashMap<usize, Vec<usize>> =
+            crit_leaves.iter().map(|&s| (s, Vec::new())).collect();
+        let mut crit_out_deg: HashMap<usize, usize> =
+            crit_leaves.iter().map(|&s| (s, 0usize)).collect();
+        for &s in &crit_leaves {
+            let dur_s = eff_dur[&s];
+            for lk in &leaf_links[&s] {
+                let p = lk.target_seq;
+                if !crit_set.contains(&p) {
+                    continue;
+                }
+                let cand = match lk.rel.as_str() {
+                    "FS" => ef[&p] + lk.lag,
+                    "SS" => es[&p] + lk.lag,
+                    "FF" => ef[&p] + lk.lag - dur_s,
+                    "SF" => es[&p] + lk.lag - dur_s,
+                    _ => ef[&p] + lk.lag,
+                };
+                if cand == es[&s] {
+                    if let Some(pv) = crit_preds.get_mut(&s) {
+                        if !pv.contains(&p) {
+                            pv.push(p);
+                            *crit_out_deg.entry(p).or_insert(0) += 1;
+                        }
+                    }
+                }
+            }
+        }
+        let mut ordered_crit = crit_leaves.clone();
+        ordered_crit.sort_by_key(|&s| (es[&s], ef[&s], eff_dur[&s] > 0, s));
+        let mut path_ways: HashMap<usize, usize> = HashMap::new();
+        for &s in &ordered_crit {
+            let preds = &crit_preds[&s];
+            let ways = if preds.is_empty() {
+                1usize
+            } else {
+                preds
+                    .iter()
+                    .map(|p| path_ways.get(p).copied().unwrap_or(1))
+                    .fold(0usize, |acc, x| acc.saturating_add(x))
+                    .clamp(1, 99)
+            };
+            path_ways.insert(s, ways);
+        }
+        let sink_sum: usize = ordered_crit
+            .iter()
+            .filter(|&&s| crit_out_deg.get(&s).copied().unwrap_or(0) == 0 && ef[&s] >= project_horizon)
+            .map(|s| path_ways.get(s).copied().unwrap_or(1))
+            .fold(0usize, |acc, x| acc.saturating_add(x));
+        sink_sum.clamp(1, 99)
+    };
+
+    // Build exact co-axial calendar month buckets and prorate attached/classified quantities
+    let mut intensity_months: Vec<IntensityMonthBucket> = Vec::new();
+    let mut day_to_month_idx: Vec<usize> = Vec::with_capacity(horizon);
+    for (d_idx, &day_w) in daily_single.iter().enumerate() {
+        let dt = cal.work_offset_to_date(d_idx as i32);
+        let ym = format!("{:04}-{:02}", dt.year(), dt.month());
+        let need_new = intensity_months
+            .last()
+            .map(|b| b.month != ym)
+            .unwrap_or(true);
+        if need_new {
+            let lbl = format!("{}年{}月", dt.year(), dt.month());
+            intensity_months.push(IntensityMonthBucket {
+                month: ym,
+                label: lbl,
+                start_offset: d_idx as i32,
+                end_offset: (d_idx + 1) as i32,
+                work_days: 1,
+                peak_workers: day_w,
+            });
+        } else if let Some(last_b) = intensity_months.last_mut() {
+            last_b.end_offset = (d_idx + 1) as i32;
+            last_b.work_days += 1;
+            last_b.peak_workers = last_b.peak_workers.max(day_w);
+        }
+        day_to_month_idx.push(intensity_months.len() - 1);
+    }
+
+    let num_months = intensity_months.len();
+    let mut dim_accum: HashMap<(String, String), Vec<f64>> = HashMap::new();
+    if num_months > 0 {
+        for ct in &computed_tasks {
+            if ct.is_summary || ct.resources.is_empty() {
+                continue;
+            }
+            let d_start = (ct.es.max(0) as usize).min(horizon.saturating_sub(1));
+            let d_end = if ct.duration > 0 {
+                (ct.ef.max(0) as usize).min(horizon).max(d_start + 1)
+            } else {
+                (d_start + 1).min(horizon)
+            };
+            let span_days = (d_end - d_start).max(1) as f64;
+            for res in &ct.resources {
+                if res.quantity <= 0.0 {
+                    continue;
+                }
+                let key = (res.category.clone(), res.unit.clone());
+                let vec_m = dim_accum
+                    .entry(key)
+                    .or_insert_with(|| vec![0.0f64; num_months]);
+                let daily_q = res.quantity / span_days;
+                for day_idx in &day_to_month_idx[d_start..d_end] {
+                    vec_m[*day_idx] += daily_q;
+                }
+            }
+        }
+    }
+
+    let cat_rank = |c: &str| -> usize {
+        match c {
+            "concrete" => 1,
+            "earthwork" => 2,
+            "rebar_steel" => 3,
+            "cement_grout" => 4,
+            "waterproof_surface" => 5,
+            "masonry" => 6,
+            "linear_advance" => 7,
+            _ => 8,
+        }
+    };
+    let mut dim_keys: Vec<(String, String)> = dim_accum.keys().cloned().collect();
+    dim_keys.sort_by(|a, b| {
+        cat_rank(&a.0)
+            .cmp(&cat_rank(&b.0))
+            .then_with(|| a.0.cmp(&b.0))
+            .then_with(|| a.1.cmp(&b.1))
+    });
+
+    let mut intensity_series: Vec<IntensityDimensionSeries> = Vec::with_capacity(dim_keys.len());
+    for key in dim_keys {
+        let vals = dim_accum.remove(&key).unwrap_or_default();
+        let total_qty: f64 = vals.iter().sum();
+        if total_qty <= 1e-6 {
+            continue;
+        }
+        let mut peak_val = 0.0f64;
+        let mut peak_m_idx = 0usize;
+        let mut active_m = 0usize;
+        for (mi, &mv) in vals.iter().enumerate() {
+            if mv > 1e-6 {
+                active_m += 1;
+            }
+            if mv > peak_val {
+                peak_val = mv;
+                peak_m_idx = mi;
+            }
+        }
+        let peak_month = intensity_months
+            .get(peak_m_idx)
+            .map(|b| b.month.clone())
+            .unwrap_or_default();
+        let avg_monthly = total_qty / (active_m.max(1) as f64);
+        let (label, canon_unit, unit_cap, eq_label) = canonical_intensity_meta(&key.0, &key.1);
+        let rec_units = if unit_cap > 0.0 {
+            ((peak_val * 1.15) / unit_cap).ceil().max(1.0) as usize
+        } else {
+            1
+        };
+        let mut rounded_vals: Vec<f64> = vals.iter().map(|v| (v * 10.0).round() / 10.0).collect();
+        let total_rounded = (total_qty * 10.0).round() / 10.0;
+        let sum_rounded: f64 = rounded_vals.iter().sum();
+        let diff = ((total_rounded - sum_rounded) * 10.0).round() / 10.0;
+        if diff.abs() >= 0.05 && !rounded_vals.is_empty() {
+            rounded_vals[peak_m_idx] =
+                ((rounded_vals[peak_m_idx] + diff) * 10.0).round().max(0.0) / 10.0;
+        }
+        let peak_rounded = rounded_vals
+            .get(peak_m_idx)
+            .copied()
+            .unwrap_or((peak_val * 10.0).round() / 10.0);
+        let avg_rounded = (avg_monthly * 10.0).round() / 10.0;
+        let hint = format!(
+            "高峰月 {} 达 {}{}（不均衡系数1.15），按单套月有效产能 {}{} 校核，建议至少配置 {} 套{}",
+            peak_month,
+            fmt_g(peak_rounded),
+            canon_unit,
+            fmt_g(unit_cap),
+            canon_unit,
+            rec_units,
+            eq_label
+        );
+        intensity_series.push(IntensityDimensionSeries {
+            category: key.0,
+            label,
+            unit: canon_unit,
+            total_qty: total_rounded,
+            monthly_values: rounded_vals,
+            peak_month,
+            peak_value: peak_rounded,
+            avg_monthly: avg_rounded,
+            active_months: active_m.max(1),
+            default_unit_monthly_cap: unit_cap,
+            recommended_units: rec_units,
+            equipment_sizing_hint: hint,
+        });
+    }
 
     let mut spotlight: BTreeMap<usize, SpotlightEntry> = BTreeMap::new();
     for &s in &leaf_seqs {
@@ -1022,6 +1474,7 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
         end_date: proj_end_dt.format("%Y-%m-%d").to_string(),
         critical_leaf_seqs: crit_leaves,
         critical_path_names: crit_names,
+        critical_path_count,
         daily_single_shift_workers: daily_single,
         daily_registered_workers: daily_reg,
         peak_single_shift_workers: peak_single,
@@ -1029,6 +1482,8 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
         avg_single_shift_workers: avg_single,
         peak_worker_day_offset: peak_day_idx,
         peak_worker_date: peak_date_str,
+        intensity_months,
+        intensity_series,
         warnings,
         compression_advice,
         spotlight_graph: spotlight,

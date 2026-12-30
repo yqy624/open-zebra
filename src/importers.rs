@@ -372,6 +372,7 @@ pub fn read_xlsx_rows(path: &Path) -> Result<Vec<Vec<String>>> {
 #[derive(Clone)]
 enum XlsxCell {
     Num(i64),
+    Float(f64),
     Str(String),
 }
 
@@ -387,6 +388,9 @@ fn build_sheet_xml(rows: &[Vec<XlsxCell>]) -> Vec<u8> {
             match cell {
                 XlsxCell::Num(n) => {
                     out.push_str(&format!(r#"<c r="{}"><v>{}</v></c>"#, cell_ref, n));
+                }
+                XlsxCell::Float(f) => {
+                    out.push_str(&format!(r#"<c r="{}"><v>{}</v></c>"#, cell_ref, fmt_g(*f)));
                 }
                 XlsxCell::Str(s) => {
                     out.push_str(&format!(
@@ -525,6 +529,55 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
         ]);
     }
 
+    let mut sheet3_hdr = vec![
+        XlsxCell::Str("施工强度维度".to_string()),
+        XlsxCell::Str("单位".to_string()),
+        XlsxCell::Str("总工程量".to_string()),
+        XlsxCell::Str("高峰月份".to_string()),
+        XlsxCell::Str("高峰月强度".to_string()),
+        XlsxCell::Str("月均强度".to_string()),
+    ];
+    for mb in &sched.intensity_months {
+        sheet3_hdr.push(XlsxCell::Str(mb.month.clone()));
+    }
+    sheet3_hdr.push(XlsxCell::Str("高峰产能与设备配置校核建议".to_string()));
+    let mut sheet3: Vec<Vec<XlsxCell>> = vec![sheet3_hdr];
+
+    for s in &sched.intensity_series {
+        let mut r = vec![
+            XlsxCell::Str(s.label.clone()),
+            XlsxCell::Str(s.unit.clone()),
+            XlsxCell::Float(s.total_qty),
+            XlsxCell::Str(s.peak_month.clone()),
+            XlsxCell::Float(s.peak_value),
+            XlsxCell::Float(s.avg_monthly),
+        ];
+        for &mv in &s.monthly_values {
+            r.push(XlsxCell::Float(mv));
+        }
+        r.push(XlsxCell::Str(s.equipment_sizing_hint.clone()));
+        sheet3.push(r);
+    }
+
+    if !sched.intensity_months.is_empty() {
+        let mut w_row = vec![
+            XlsxCell::Str("当月单班高峰作业人数".to_string()),
+            XlsxCell::Str("人".to_string()),
+            XlsxCell::Num(sched.peak_single_shift_workers as i64),
+            XlsxCell::Str(sched.peak_worker_date.chars().take(7).collect()),
+            XlsxCell::Num(sched.peak_single_shift_workers as i64),
+            XlsxCell::Float((sched.avg_single_shift_workers * 10.0).round() / 10.0),
+        ];
+        for mb in &sched.intensity_months {
+            w_row.push(XlsxCell::Num(mb.peak_workers as i64));
+        }
+        w_row.push(XlsxCell::Str(format!(
+            "两班在册总人数峰值 {} 人",
+            sched.peak_registered_workers
+        )));
+        sheet3.push(w_row);
+    }
+
     let content_types = concat!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
         r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">"#,
@@ -533,6 +586,7 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
         r#"<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>"#,
         r#"<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>"#,
         r#"<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>"#,
+        r#"<Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>"#,
         r#"</Types>"#
     );
     let root_rels = concat!(
@@ -548,6 +602,7 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
             r#"<sheets>"#,
             r#"<sheet name="施工计划工期表" sheetId="1" r:id="rId1"/>"#,
             r#"<sheet name="劳动力动态曲线数据" sheetId="2" r:id="rId2"/>"#,
+            r#"<sheet name="月度施工强度与资源配置表" sheetId="3" r:id="rId3"/>"#,
             r#"</sheets></workbook>"#
         ),
         XLSX_NS
@@ -557,6 +612,7 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
         r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">"#,
         r#"<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>"#,
         r#"<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>"#,
+        r#"<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>"#,
         r#"</Relationships>"#
     );
 
@@ -581,6 +637,9 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
 
     zw.start_file("xl/worksheets/sheet2.xml", opts)?;
     zw.write_all(&build_sheet_xml(&sheet2))?;
+
+    zw.start_file("xl/worksheets/sheet3.xml", opts)?;
+    zw.write_all(&build_sheet_xml(&sheet3))?;
 
     zw.finish()?;
     Ok(out_path.to_path_buf())

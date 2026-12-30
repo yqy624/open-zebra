@@ -74,6 +74,10 @@ pub fn export_all_deliverables(
     let svg_net_str = render_schedule_svg(&sched, Some(&adm), "network", 0);
     fs::write(&svg_net_path, &svg_net_str)?;
 
+    let svg_intensity_path = out.join(format!("{}_施工强度分布图.svg", safe_stem));
+    let svg_intensity_str = render_schedule_svg(&sched, Some(&adm), "intensity", 0);
+    fs::write(&svg_intensity_path, &svg_intensity_str)?;
+
     let dxf_path = export_schedule_dxf(
         &sched,
         &out.join(format!("{}_CAD双图施工附图.dxf", safe_stem)),
@@ -109,6 +113,10 @@ pub fn export_all_deliverables(
     files.insert("svg_primary".into(), json!(svg_path.to_string_lossy()));
     files.insert("svg_gantt".into(), json!(svg_gantt_path.to_string_lossy()));
     files.insert("svg_network".into(), json!(svg_net_path.to_string_lossy()));
+    files.insert(
+        "svg_intensity".into(),
+        json!(svg_intensity_path.to_string_lossy()),
+    );
     files.insert("autocad_dxf".into(), json!(dxf_path.to_string_lossy()));
     files.insert("excel_xlsx".into(), json!(xlsx_path.to_string_lossy()));
     files.insert(

@@ -11,7 +11,7 @@ use regex::Regex;
 use resvg::{tiny_skia, usvg};
 
 use crate::adm::{build_adm_network, AdmActivityArrow, AdmNetwork};
-use crate::cpm::{ComputedSchedule, ComputedTask, EngineeringCalendar};
+use crate::cpm::{ComputedSchedule, ComputedTask, EngineeringCalendar, IntensityDimensionSeries};
 use crate::util::{
     char_count, fmt_g, parse_date, py_round, slice_chars, truncate_ellipsis_minus1, xml_escape,
 };
@@ -353,15 +353,44 @@ pub fn render_schedule_svg(
     let pad_days = ((horizon as f64 * 0.10).ceil() as i32).max(3);
     let disp_horizon = horizon + pad_days;
 
-    let mut include_gantt = matches!(view, "combo" | "gantt");
-    let mut include_network = matches!(view, "combo" | "network");
-    let mut include_labor =
-        view == "labor" || (view == "combo" && sched.peak_single_shift_workers > 0);
-    if view == "labor" {
+    let (base_view, intensity_filter) = view.split_once(':').unwrap_or((view, "all"));
+
+    let mut include_gantt = matches!(base_view, "combo" | "combo_intensity" | "gantt");
+    let mut include_network = matches!(base_view, "combo" | "combo_intensity" | "network");
+    let mut include_labor = base_view == "labor"
+        || (matches!(base_view, "combo" | "combo_intensity")
+            && sched.peak_single_shift_workers > 0);
+    let mut include_intensity = matches!(base_view, "intensity" | "combo_intensity");
+    if base_view == "labor" {
         include_gantt = false;
         include_network = false;
         include_labor = true;
+        include_intensity = false;
+    } else if base_view == "intensity" {
+        include_gantt = false;
+        include_network = false;
+        include_labor = false;
+        include_intensity = true;
     }
+
+    let selected_intensity_series: Vec<&IntensityDimensionSeries> = if include_intensity {
+        let filtered: Vec<&IntensityDimensionSeries> = sched
+            .intensity_series
+            .iter()
+            .filter(|s| {
+                intensity_filter.is_empty()
+                    || intensity_filter == "all"
+                    || s.category == intensity_filter
+            })
+            .collect();
+        if base_view == "combo_intensity" {
+            filtered.into_iter().take(1).collect()
+        } else {
+            filtered.into_iter().take(4).collect()
+        }
+    } else {
+        Vec::new()
+    };
 
     let spot_active = spotlight_seq > 0 && sched.spotlight_graph.contains_key(&spotlight_seq);
     let mut spot_keep: HashSet<usize> = HashSet::new();
@@ -443,7 +472,23 @@ pub fn render_schedule_svg(
     let net_h = net_top_ruler_h + net_body_h + net_bot_ruler_h;
 
     let labor_h = if include_labor { 132.0 } else { 0.0 };
-    let footer_h = if include_gantt && !include_network && !include_labor {
+    let intensity_top_ruler_h = if include_intensity && !include_gantt && !include_network {
+        ruler_h
+    } else {
+        0.0
+    };
+    let intensity_track_h = 128.0;
+    let intensity_tracks_count = if include_intensity {
+        selected_intensity_series.len().max(1)
+    } else {
+        0
+    };
+    let intensity_h = if include_intensity {
+        intensity_top_ruler_h + (intensity_tracks_count as f64) * intensity_track_h
+    } else {
+        0.0
+    };
+    let footer_h = if include_gantt && !include_network && !include_labor && !include_intensity {
         28.0
     } else {
         58.0
@@ -455,6 +500,7 @@ pub fn render_schedule_svg(
         + gantt_h
         + net_h
         + labor_h
+        + intensity_h
         + footer_h;
     let total_h = frame_h + 2.0 * margin;
 
@@ -655,70 +701,104 @@ pub fn render_schedule_svg(
             let bx2 = x_at(t.ef as f64);
             if t.is_summary {
                 let bw = (bx2 - bx1).max(4.0);
-                let sy = ry + 8.0;
+                let sy = ry + 7.6;
                 out.push(format!(
-                    r##"  <rect x="{:.1}" y="{:.1}" width="{:.1}" height="3.2" fill="#000000"/>"##,
+                    r##"  <rect x="{:.1}" y="{:.1}" width="{:.1}" height="3.8" fill="#0f172a"/>"##,
                     bx1, sy, bw
                 ));
                 out.push(format!(
-                    r##"  <polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="#000000"/>"##,
+                    r##"  <polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="#0f172a"/>"##,
                     bx1,
                     sy,
-                    bx1 + 5.0,
+                    bx1 + 5.6,
                     sy,
                     bx1,
-                    sy + 7.2
+                    sy + 8.0
                 ));
                 out.push(format!(
-                    r##"  <polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="#000000"/>"##,
+                    r##"  <polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="#0f172a"/>"##,
                     bx1 + bw,
                     sy,
-                    bx1 + bw - 5.0,
+                    bx1 + bw - 5.6,
                     sy,
                     bx1 + bw,
-                    sy + 7.2
+                    sy + 8.0
                 ));
-                let short_sum = slice_chars(&t.name, 18);
-                let est_lbl_w = (char_count(&short_sum) as f64) * 11.0 + 10.0;
+                let short_sum = format!("{} ({}d)", slice_chars(&t.name, 16), t.calendar_days);
+                let est_lbl_w = (char_count(&short_sum) as f64) * 10.5 + 12.0;
                 let right_room = (chart_x0 + chart_w) - (bx1 + bw);
                 if right_room >= est_lbl_w {
                     out.push(format!(
-                        r##"  <text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">{}</text>"##,
+                        r##"  <text x="{:.1}" y="{:.1}" font-size="10" font-weight="600" fill="#0f172a">{}</text>"##,
                         bx1 + bw + 6.0,
-                        sy + 6.5,
+                        sy + 7.0,
                         xml_escape(&short_sum)
                     ));
                 } else if bx1 - chart_x0 >= est_lbl_w {
                     out.push(format!(
-                        r##"  <text x="{:.1}" y="{:.1}" text-anchor="end" font-size="10" fill="#000000">{}</text>"##,
+                        r##"  <text x="{:.1}" y="{:.1}" text-anchor="end" font-size="10" font-weight="600" fill="#0f172a">{}</text>"##,
                         bx1 - 6.0,
-                        sy + 6.5,
+                        sy + 7.0,
                         xml_escape(&short_sum)
                     ));
                 }
-                bar_coords.insert(t.seq, (bx1, bx1 + bw, sy + 1.6, sy, sy + 7.0));
+                bar_coords.insert(t.seq, (bx1, bx1 + bw, sy + 1.9, sy, sy + 7.5));
             } else if t.milestone {
-                let d_r = 5.2;
-                let m_col = if t.is_critical { "#ff0000" } else { "#000000" };
+                let r_out = 6.6;
+                let r_in = 3.8;
+                let m_col = if t.is_critical { "#dc2626" } else { "#0f172a" };
                 out.push(format!(
-                    r##"  <polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="{}"/>"##,
+                    r##"  <polygon class="gantt-milestone" points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="#ffffff" stroke="{}" stroke-width="1.4"/>"##,
                     bx1,
-                    cy - d_r,
-                    bx1 + d_r,
+                    cy - r_out,
+                    bx1 + r_out,
                     cy,
                     bx1,
-                    cy + d_r,
-                    bx1 - d_r,
+                    cy + r_out,
+                    bx1 - r_out,
                     cy,
                     m_col
                 ));
                 out.push(format!(
-                    r##"  <text x="{:.1}" y="{:.1}" font-size="9.5" fill="#000000">{}</text>"##,
-                    bx1 + 8.0,
-                    cy + 3.5,
-                    fmt_slash_date(&t.start_date)
+                    r##"  <polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="{}"/>"##,
+                    bx1,
+                    cy - r_in,
+                    bx1 + r_in,
+                    cy,
+                    bx1,
+                    cy + r_in,
+                    bx1 - r_in,
+                    cy,
+                    m_col
                 ));
-                bar_coords.insert(t.seq, (bx1, bx1, cy, cy - d_r, cy + d_r));
+                let clean_ms_name = t
+                    .name
+                    .replace("（里程碑）", "")
+                    .replace("(里程碑)", "");
+                let ms_tag = format!(
+                    "◆ {} {}",
+                    fmt_slash_date(&t.start_date),
+                    truncate_ellipsis_minus1(&clean_ms_name, 12)
+                );
+                let est_ms_w = (char_count(&ms_tag) as f64) * 9.2 + 12.0;
+                if (chart_x0 + chart_w) - bx1 >= est_ms_w {
+                    out.push(format!(
+                        r##"  <text x="{:.1}" y="{:.1}" font-size="9.5" font-weight="700" fill="{}">{}</text>"##,
+                        bx1 + 9.5,
+                        cy + 3.5,
+                        m_col,
+                        xml_escape(&ms_tag)
+                    ));
+                } else {
+                    out.push(format!(
+                        r##"  <text x="{:.1}" y="{:.1}" text-anchor="end" font-size="9.5" font-weight="700" fill="{}">{}</text>"##,
+                        bx1 - 9.5,
+                        cy + 3.5,
+                        m_col,
+                        xml_escape(&ms_tag)
+                    ));
+                }
+                bar_coords.insert(t.seq, (bx1, bx1, cy, cy - r_out, cy + r_out));
             } else {
                 let bw = (bx2 - bx1).max(2.5);
                 let bh = 10.5;
@@ -1475,6 +1555,185 @@ pub fn render_schedule_svg(
             frame_x + frame_w,
             cur_y
         ));
+    }
+
+    // SECTION 3B: CO-AXIAL MONTHLY CONSTRUCTION INTENSITY HISTOGRAMS
+    if include_intensity {
+        if intensity_top_ruler_h > 0.0 {
+            draw_2tier_ruler(
+                &mut out,
+                frame_x,
+                chart_x0,
+                chart_w,
+                cur_y,
+                ruler_row_h,
+                px_per_day,
+                &top_spans,
+                &bot_cells,
+                &top_unit,
+                &bot_unit,
+                false,
+                true,
+            );
+            cur_y += intensity_top_ruler_h;
+            out.push(format!(
+                r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="0.9"/>"##,
+                frame_x,
+                cur_y,
+                frame_x + frame_w,
+                cur_y
+            ));
+        }
+
+        if selected_intensity_series.is_empty() || sched.intensity_months.is_empty() {
+            out.push(format!(
+                r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="#f8fafc" stroke="#000000" stroke-width="0.8"/>"##,
+                frame_x, cur_y, frame_w, intensity_track_h
+            ));
+            out.push(format!(
+                r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="12" fill="#334155">当前进度表尚未配置可量化工程量（m³ / t / m²），可在「挂量/强度」中为工序挂载混凝土、土石方或钢筋定额</text>"##,
+                frame_x + frame_w * 0.5,
+                cur_y + intensity_track_h * 0.52
+            ));
+            cur_y += intensity_track_h;
+            out.push(format!(
+                r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="1.0"/>"##,
+                frame_x, cur_y, frame_x + frame_w, cur_y
+            ));
+        } else {
+            for s in &selected_intensity_series {
+                out.push(format!(
+                    r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="24.0" fill="#f8fafc" stroke="#000000" stroke-width="0.8"/>"##,
+                    frame_x, cur_y, frame_w
+                ));
+                let hdr_txt = format!(
+                    "主要工程量月度施工强度图 · {}（总量：{}{} / 高峰月：{} 达 {}{} / {}）",
+                    s.label,
+                    fmt_g(s.total_qty),
+                    s.unit,
+                    s.peak_month,
+                    fmt_g(s.peak_value),
+                    s.unit,
+                    s.equipment_sizing_hint
+                );
+                out.push(format!(
+                    r##"<text x="{:.1}" y="{:.1}" font-size="10.5" font-weight="700" fill="#000000">{}</text>"##,
+                    frame_x + 10.0,
+                    cur_y + 16.2,
+                    xml_escape(&hdr_txt)
+                ));
+
+                let p_top = cur_y + 38.0;
+                let p_bot = cur_y + intensity_track_h - 14.0;
+                let p_h = (p_bot - p_top).max(40.0);
+                let max_v = (s.peak_value * 1.16).max(1.0);
+
+                for frac in [0.0f64, 0.5, 1.0] {
+                    let gy = p_bot - frac * p_h;
+                    let gv = (frac * max_v).round();
+                    out.push(format!(
+                        r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#e2e8f0" stroke-width="0.7" stroke-dasharray="3,3"/>"##,
+                        chart_x0,
+                        gy,
+                        chart_x0 + chart_w,
+                        gy
+                    ));
+                    if chart_x0 - frame_x >= 44.0 {
+                        out.push(format!(
+                            r##"<text x="{:.1}" y="{:.1}" text-anchor="end" font-size="9" fill="#334155">{}{}</text>"##,
+                            chart_x0 - 6.0,
+                            gy + 3.2,
+                            fmt_g(gv),
+                            xml_escape(&s.unit)
+                        ));
+                    }
+                }
+
+                // Dashed monthly average line
+                if s.avg_monthly > 0.0 {
+                    let ay = p_bot - (s.avg_monthly / max_v).min(1.0) * p_h;
+                    out.push(format!(
+                        r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#0284c7" stroke-width="1.0" stroke-dasharray="5,3"/>"##,
+                        chart_x0,
+                        ay,
+                        chart_x0 + chart_w,
+                        ay
+                    ));
+                    out.push(format!(
+                        r##"<text x="{:.1}" y="{:.1}" text-anchor="end" font-size="9" font-weight="600" fill="#0369a1">月均 {}{}</text>"##,
+                        chart_x0 + chart_w - 6.0,
+                        (ay - 3.5).max(p_top + 6.0),
+                        fmt_g(s.avg_monthly),
+                        xml_escape(&s.unit)
+                    ));
+                }
+
+                // Co-axial monthly histogram bars aligned to [mb.start_offset, mb.end_offset]
+                for (m_i, mb) in sched.intensity_months.iter().enumerate() {
+                    let mv = s.monthly_values.get(m_i).copied().unwrap_or(0.0);
+                    let mx1 = x_at(mb.start_offset as f64);
+                    let mx2 = x_at(mb.end_offset as f64);
+                    let mw = (mx2 - mx1).max(4.0);
+                    out.push(format!(
+                        r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#cbd5e1" stroke-width="0.6" stroke-dasharray="2,3"/>"##,
+                        mx1, p_top - 8.0, mx1, p_bot + 10.0
+                    ));
+                    if mw >= 28.0 {
+                        out.push(format!(
+                            r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="8.8" fill="#475569">{}</text>"##,
+                            mx1 + mw * 0.5,
+                            p_bot + 10.5,
+                            xml_escape(&mb.month)
+                        ));
+                    }
+                    if mv <= 0.0 {
+                        continue;
+                    }
+                    let pad_x = (mw * 0.12).clamp(1.5, 8.0);
+                    let bw = (mw - 2.0 * pad_x).max(3.0);
+                    let bx = mx1 + (mw - bw) * 0.5;
+                    let bh = ((mv / max_v).min(1.0) * p_h).max(2.5);
+                    let by = p_bot - bh;
+                    let is_peak = mb.month == s.peak_month && (mv - s.peak_value).abs() <= 0.2;
+                    let (fill_c, stroke_c, txt_c) = if is_peak {
+                        ("#fecaca", "#dc2626", "#b91c1c")
+                    } else {
+                        ("#dbeafe", "#1d4ed8", "#1e3a8a")
+                    };
+                    out.push(format!(
+                        r##"<rect class="intensity-bar" data-month="{}" data-category="{}" x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="{}" stroke="{}" stroke-width="1.1"/>"##,
+                        xml_escape(&mb.month),
+                        xml_escape(&s.category),
+                        bx,
+                        by,
+                        bw,
+                        bh,
+                        fill_c,
+                        stroke_c
+                    ));
+                    let val_txt = if is_peak && mw >= 54.0 {
+                        format!("高峰 {}{}", fmt_g(mv), s.unit)
+                    } else if mw >= 38.0 {
+                        format!("{}{}", fmt_g(mv), s.unit)
+                    } else {
+                        fmt_g(mv)
+                    };
+                    out.push(format!(
+                        r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="9.2" font-weight="700" fill="{}">{}</text>"##,
+                        bx + bw * 0.5,
+                        (by - 3.5).max(cur_y + 34.0),
+                        txt_c,
+                        xml_escape(&val_txt)
+                    ));
+                }
+
+                cur_y += intensity_track_h;
+                out.push(format!(
+                    r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="1.0"/>"##,
+                    frame_x, cur_y, frame_x + frame_w, cur_y
+                ));
+            }
+        }
     }
 
     // SECTION 4: AUTHENTIC ENGINEERING FOOTER

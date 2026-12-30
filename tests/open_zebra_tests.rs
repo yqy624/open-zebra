@@ -993,3 +993,119 @@ fn test_zebra_v25_flagship_features_abcde() {
     assert_eq!(back_proj.tasks[0].duration, 12);
     assert_eq!(back_proj.tasks[1].duration, 10);
 }
+
+#[test]
+fn test_zebra_v26_resource_quantities_monthly_intensity_and_parallel_crit_paths() {
+    use open_zebra::export_dxf::export_schedule_dxf;
+    use open_zebra::models::TaskResourceItem;
+    use open_zebra::xer_reader::export_primavera_xer;
+
+    let td = tempdir().unwrap();
+
+    // 1. Verify default 600m Tunnel Template multi-resource seeding & 100% monthly sum closure
+    let tunnel = generate_from_engineering_template("tunnel", "", "2027-03-01", 600.0, 0, false);
+    let sc_tun = compute_schedule(&tunnel);
+    assert!(!sc_tun.intensity_months.is_empty());
+    assert!(sc_tun.intensity_series.len() >= 4);
+
+    // Check EVA waterproof sheet (10800 m² over 67 days) and Concrete / Earthwork / Rebar conservation
+    let wp = sc_tun
+        .intensity_series
+        .iter()
+        .find(|s| s.category == "waterproof_surface")
+        .expect("Expected waterproof_surface series");
+    // 2850 m² portal slope + 10800 m² EVA sheet = 13650 m²
+    assert!((wp.total_qty - 13650.0).abs() < 0.2);
+    for s in &sc_tun.intensity_series {
+        let sum_m: f64 = s.monthly_values.iter().sum();
+        assert!(
+            (sum_m - s.total_qty).abs() < 0.2,
+            "Monthly sum {} != total_qty {} for {}",
+            sum_m,
+            s.total_qty,
+            s.category
+        );
+        assert!(s.recommended_units >= 1);
+    }
+
+    // 2. Verify standalone intensity SVG, combo_intensity SVG, DXF layer 11_INTENSITY_CHART, XLSX Sheet 3, Ch3 Table 3.2-1, and P6 .xer RT_Mat roundtrip
+    let svg_int = render_schedule_svg(&sc_tun, None, "intensity", 0);
+    assert!(svg_int.contains("class=\"intensity-bar\""));
+    assert!(svg_int.contains("主要工程量月度施工强度图"));
+    let svg_int_conc = render_schedule_svg(&sc_tun, None, "intensity:concrete", 0);
+    assert!(svg_int_conc.contains("混凝土浇筑强度"));
+
+    let dxf_p = export_schedule_dxf(&sc_tun, &td.path().join("intensity.dxf"), "combo").unwrap();
+    let dxf_txt = fs::read_to_string(&dxf_p).unwrap();
+    assert!(dxf_txt.contains("11_INTENSITY_CHART"));
+
+    let xlsx_p = write_xlsx_schedule(&sc_tun, &td.path().join("intensity.xlsx")).unwrap();
+    let zf = File::open(&xlsx_p).unwrap();
+    let mut zarch = zip::ZipArchive::new(zf).unwrap();
+    assert!(zarch.by_name("xl/worksheets/sheet3.xml").is_ok());
+
+    let ch3_md = generate_construction_plan_ch3_markdown(&sc_tun);
+    assert!(ch3_md.contains("表3.1-1 施工计划工期表"));
+    assert!(ch3_md.contains("表3.2-1 主要工程量月度施工强度及高峰产能配置表"));
+    assert!(!ch3_md.contains('`'));
+
+    let xer_p = export_primavera_xer(&sc_tun, &td.path().join("mat_roundtrip.xer")).unwrap();
+    let xer_txt = fs::read_to_string(&xer_p).unwrap();
+    assert!(xer_txt.contains("RT_Mat"));
+    let (re_proj, _) = import_schedule_file(&xer_p, false).unwrap();
+    let re_sc = compute_schedule(&re_proj);
+    assert!(re_sc.intensity_series.len() >= 4);
+
+    // 3. Verify Parallel Critical Path Count == 2 on diamond parallel critical schedule
+    let parallel_proj = ScheduleProject {
+        meta: ProjectMeta {
+            project_name: "并列双关键线路测试".into(),
+            start_date: "2027-03-01".into(),
+            ..ProjectMeta::default()
+        },
+        tasks: vec![
+            ScheduleTask {
+                seq: 1,
+                name: "进场准备".into(),
+                duration: 5,
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 2,
+                name: "左线隧洞掘进".into(),
+                duration: 40,
+                predecessors: "1".into(),
+                resources: vec![TaskResourceItem {
+                    category: "earthwork".into(),
+                    name: "左线石方".into(),
+                    unit: "m³".into(),
+                    quantity: 20000.0,
+                }],
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 3,
+                name: "右线隧洞掘进".into(),
+                duration: 40,
+                predecessors: "1".into(),
+                resources: vec![TaskResourceItem {
+                    category: "earthwork".into(),
+                    name: "右线石方".into(),
+                    unit: "m³".into(),
+                    quantity: 20000.0,
+                }],
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 4,
+                name: "双洞贯通联合验收".into(),
+                duration: 0,
+                milestone: true,
+                predecessors: "2, 3".into(),
+                ..ScheduleTask::default()
+            },
+        ],
+    };
+    let p_sc = compute_schedule(&parallel_proj);
+    assert_eq!(p_sc.critical_path_count, 2);
+}

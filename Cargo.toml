@@ -1,9 +1,9 @@
 [package]
 name = "open-zebra"
-version = "2.5.0"
+version = "2.6.0"
 edition = "2021"
 rust-version = "1.80"
-description = "High-performance pure-Rust construction engineering schedule engine: MS Project (.mpp/.xml), Primavera P6 (.xer) & Excel (.xlsx) -> 1:1 WBS Gantt, JGJ/T 121 Dual-Code Time-Scaled Network (WBS Swimlanes, Frontline Straightening, Logic Doctor, Weekly/Monthly Slicing & Back-Scheduling), Labor Curve, AutoCAD DXF, Native 300-DPI PNG, and AI Agent MCP server."
+description = "High-performance pure-Rust construction engineering schedule engine: MS Project (.mpp/.xml), Primavera P6 (.xer) & Excel (.xlsx) -> 1:1 WBS Gantt, JGJ/T 121 Dual-Code Time-Scaled Network, Co-Axial Monthly Construction Intensity & Batching Plant Sizing, Labor Curve, AutoCAD DXF, Native 300-DPI PNG, and AI Agent MCP server."
 readme = "README.md"
 license = "AGPL-3.0-only"
 authors = ["yqy624"]

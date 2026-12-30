@@ -11,7 +11,7 @@ use chrono::Local;
 use crate::adm::build_adm_network;
 use crate::cpm::{ComputedSchedule, ComputedTask, EngineeringCalendar};
 use crate::render_svg::{build_calendar_tiers, fmt_pred_cell, fmt_slash_date, split_qty_unit};
-use crate::util::{parse_date, py_round, slice_chars};
+use crate::util::{fmt_g, parse_date, py_round, slice_chars};
 
 pub struct DxfBuilder {
     layers: Vec<(&'static str, i32, &'static str)>,
@@ -40,6 +40,7 @@ impl DxfBuilder {
                 ("8_LABOR_CURVE", 7, "CONTINUOUS"),
                 ("9_TEXT_NOTES", 7, "CONTINUOUS"),
                 ("10_FRONTLINE", 1, "DASHED"), // ACI 1 = Red Frontline
+                ("11_INTENSITY_CHART", 3, "CONTINUOUS"), // ACI 3 = Monthly Intensity Histogram
             ],
             entities: Vec::new(),
         }
@@ -294,9 +295,18 @@ pub fn export_schedule_dxf(
     let base_dt = parse_date(&sched.meta.start_date, None);
     let mut cal = EngineeringCalendar::new(base_dt, sched.meta.workweek_days, &sched.meta.holidays);
 
-    let include_gantt = matches!(view, "combo" | "gantt");
-    let include_network = matches!(view, "combo" | "network");
-    let include_labor = view == "labor" || (view == "combo" && sched.peak_single_shift_workers > 0);
+    let (base_view, intensity_filter) = view.split_once(':').unwrap_or((view, "all"));
+    let include_gantt = matches!(base_view, "combo" | "combo_intensity" | "gantt");
+    let include_network = matches!(base_view, "combo" | "combo_intensity" | "network");
+    let include_labor = base_view == "labor"
+        || (matches!(base_view, "combo" | "combo_intensity")
+            && sched.peak_single_shift_workers > 0);
+    let primary_intensity = sched.intensity_series.iter().find(|s| {
+        intensity_filter.is_empty() || intensity_filter == "all" || s.category == intensity_filter
+    });
+    let include_intensity = (matches!(base_view, "intensity" | "combo_intensity" | "combo"))
+        && primary_intensity.is_some()
+        && !sched.intensity_months.is_empty();
 
     let day_u = if horizon <= 45 {
         11.0
@@ -342,9 +352,10 @@ pub fn export_schedule_dxf(
         0.0
     };
     let labor_h = if include_labor { 56.0 } else { 0.0 };
+    let intensity_h = if include_intensity { 58.0 } else { 0.0 };
     let footer_h = 28.0;
 
-    let inner_h = header_h + axis_h + gantt_h + net_h + labor_h + footer_h;
+    let inner_h = header_h + axis_h + gantt_h + net_h + labor_h + intensity_h + footer_h;
     let mut dxf = DxfBuilder::new();
     dxf.rect(margin, margin, inner_w, inner_h, "0_TITLE_BLOCK");
 
@@ -539,12 +550,32 @@ pub fn export_schedule_dxf(
                 dxf.arrow_head(bx1 + bw, cy - 1.6, -PI / 2.0, 2.2, "2_WBS_TABLE");
                 bar_xy.insert(t.seq, (bx1, bx1 + bw, cy + 1.5));
             } else if t.milestone {
-                let r = 2.2;
+                let r = 2.6;
+                let r_in = 1.4;
                 dxf.polyline(
                     &[(bx1, cy + r), (bx1 + r, cy), (bx1, cy - r), (bx1 - r, cy)],
                     "3_CRITICAL_PATH",
                     true,
                     "",
+                );
+                dxf.polyline(
+                    &[
+                        (bx1, cy + r_in),
+                        (bx1 + r_in, cy),
+                        (bx1, cy - r_in),
+                        (bx1 - r_in, cy),
+                    ],
+                    "3_CRITICAL_PATH",
+                    true,
+                    "",
+                );
+                dxf.text(
+                    bx1 + 3.4,
+                    cy - 1.1,
+                    &fmt_slash_date(&t.start_date),
+                    2.3,
+                    "3_CRITICAL_PATH",
+                    false,
                 );
                 bar_xy.insert(t.seq, (bx1, bx1, cy));
             } else {
@@ -940,7 +971,7 @@ pub fn export_schedule_dxf(
     }
 
     if include_labor {
-        let y_lab_bot = margin + footer_h;
+        let y_lab_bot = cur_top - labor_h;
         dxf.text(
             x0 + 5.0,
             cur_top - 7.5,
@@ -975,6 +1006,78 @@ pub fn export_schedule_dxf(
             dxf.polyline(&pts, "8_LABOR_CURVE", false, "");
         }
         dxf.line(x0, y_lab_bot, x0 + inner_w, y_lab_bot, "0_TITLE_BLOCK", "");
+        cur_top = y_lab_bot;
+    }
+
+    if include_intensity {
+        if let Some(s) = primary_intensity {
+            let y_int_bot = cur_top - intensity_h;
+            dxf.text(
+                x0 + 5.0,
+                cur_top - 7.5,
+                &format!(
+                    "月度施工强度图 · {} (总量:{}{} 高峰:{} {}{})",
+                    s.label,
+                    fmt_g(s.total_qty),
+                    s.unit,
+                    s.peak_month,
+                    fmt_g(s.peak_value),
+                    s.unit
+                ),
+                2.9,
+                "11_INTENSITY_CHART",
+                false,
+            );
+            let p_bot = y_int_bot + 7.5;
+            let p_h = (cur_top - 13.0 - p_bot).max(18.0);
+            let max_v = (s.peak_value * 1.15).max(1.0);
+            dxf.line(
+                chart_x0,
+                p_bot,
+                x_at(horizon as f64),
+                p_bot,
+                "1_TIME_AXIS",
+                "",
+            );
+            for (m_i, mb) in sched.intensity_months.iter().enumerate() {
+                let mv = s.monthly_values.get(m_i).copied().unwrap_or(0.0);
+                let mx1 = x_at(mb.start_offset as f64);
+                let mx2 = x_at(mb.end_offset as f64);
+                let mw = (mx2 - mx1).max(2.0);
+                if mw >= 12.0 {
+                    dxf.text(
+                        mx1 + mw * 0.5,
+                        y_int_bot + 2.2,
+                        &mb.month,
+                        2.1,
+                        "2_WBS_TABLE",
+                        true,
+                    );
+                }
+                if mv <= 0.0 {
+                    continue;
+                }
+                let pad_x = (mw * 0.12).clamp(0.8, 3.5);
+                let bw = (mw - 2.0 * pad_x).max(1.5);
+                let bx = mx1 + (mw - bw) * 0.5;
+                let bh = ((mv / max_v).min(1.0) * p_h).max(1.2);
+                let bar_lay = if mb.month == s.peak_month {
+                    "3_CRITICAL_PATH"
+                } else {
+                    "11_INTENSITY_CHART"
+                };
+                dxf.rect(bx, p_bot, bw, bh, bar_lay);
+                dxf.text(
+                    bx + bw * 0.5,
+                    p_bot + bh + 1.4,
+                    &format!("{}{}", fmt_g(mv), s.unit),
+                    2.2,
+                    bar_lay,
+                    true,
+                );
+            }
+            dxf.line(x0, y_int_bot, x0 + inner_w, y_int_bot, "0_TITLE_BLOCK", "");
+        }
     }
 
     let leg_w = 72.0;

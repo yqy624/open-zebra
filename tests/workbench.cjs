@@ -189,7 +189,7 @@ const path = require('node:path');
     await p.click('#fitWidth');
     assert.ok(await p.locator('#svgViewport').evaluate(v=>v.scrollWidth<=v.clientWidth+1));
     await p.click('[data-view=combo]');
-    for(const id of ['projectOpen','controlOpen','frontlineOpen','periodOpen','auditOpen','btnPrintPdf','btnOpenAiTpl','btnPasteExcel','btnExportPlanMd']){
+    for(const id of ['projectOpen','controlOpen','frontlineOpen','periodOpen','intensityOpen','auditOpen','btnPrintPdf','btnOpenAiTpl','btnPasteExcel','btnExportPlanMd']){
       await p.evaluate(id=>document.getElementById(id).click(),id);
       assert.ok(await p.isVisible('dialog[open]'));
       await p.keyboard.press('Escape');
@@ -330,6 +330,63 @@ const path = require('node:path');
     assert.match(await p.textContent('#kpiDateSpan'), /2027-02-24.*2027-03-15/);
     await p.click('#undo');
     assert.match(await p.textContent('#kpiDateSpan'), /2027-03-01.*2027-03-20/);
+
+    // === Verify v2.6.0 Monthly Construction Intensity, Multi-Resource Attachment, Batching Plant Sizing & Upper Grid Logic Arrows ===
+    await load([
+      { name: '进场交桩', duration: 5 },
+      { name: '左洞开挖', duration: 50, quantity: '25000m³', predecessors: '1' },
+      { name: '右洞开挖', duration: 50, quantity: '25000m³', predecessors: '1' },
+      { name: '二衬台车浇筑', duration: 67, quantity: '10800m²', predecessors: '2SS+20, 3SS+20' },
+      { name: '双线贯通里程碑', duration: 0, milestone: true, predecessors: '2, 3, 4' }
+    ]);
+    // Upper split-timeline SVG dependency arrows should render immediately
+    await p.waitForFunction(() => document.querySelectorAll('#gridLinksSvg .grid-dep-arrow').length >= 4);
+    await p.click('#toggleGridLinks');
+    assert.equal(await p.locator('#gridLinksSvg .grid-dep-arrow').count(), 0);
+    await p.click('#toggleGridLinks');
+    assert.ok(await p.locator('#gridLinksSvg .grid-dep-arrow').count() >= 4);
+
+    // Parallel critical paths detection: test a diamond 2-branch critical graph
+    await load([
+      { name: '开工准备', duration: 5 },
+      { name: '左线掘进', duration: 35, quantity: '18000m³', predecessors: '1' },
+      { name: '右线掘进', duration: 35, quantity: '18000m³', predecessors: '1' },
+      { name: 'EVA防水板铺挂', duration: 67, quantity: '10800m²', predecessors: '1' },
+      { name: '完工收口', duration: 0, milestone: true, predecessors: '2, 3' }
+    ]);
+    // Open #intensityOpen modal, attach multi-resource concrete + rebar to task 4, verify monthly breakdown & equipment sizing
+    assert.match(await p.textContent('#intensityBadge'), /2维/);
+    await p.click('#intensityOpen');
+    assert.ok(await p.isVisible('#intensityDialog[open]'));
+    await p.selectOption('#intTaskSelect', '4');
+    await p.selectOption('#intAddCat', 'concrete');
+    await p.fill('#intAddName', '二衬C30模筑混凝土');
+    await p.fill('#intAddQty', '7200');
+    await p.click('#btnIntAddRes');
+    assert.match(await p.textContent('#intensityBadge'), /3维/);
+    assert.equal(await p.locator('#intMonthTbody tr').count(), 3);
+    assert.equal(await p.locator('#intEquipTbody tr').count(), 3);
+
+    // Switch directly to standalone Co-Axial Construction Intensity Chart view & verify histogram bars + 375px zero-overflow
+    await p.click('#btnSwitchIntensityView');
+    assert.equal(await p.locator('dialog[open]').count(), 0);
+    assert.equal(await p.getAttribute('[data-view=intensity]', 'aria-pressed'), 'true');
+    assert.ok(await p.locator('#svgViewport .intensity-bar').count() >= 4);
+    await p.selectOption('#intensityDimSelect', 'concrete');
+    assert.ok(await p.locator('#svgViewport .intensity-bar[data-category=concrete]').count() >= 2);
+    assert.equal(await p.locator('#svgViewport .intensity-bar[data-category=earthwork]').count(), 0);
+    await p.selectOption('#intensityDimSelect', 'all');
+
+    // Toggle Co-Axial Intensity inside Combo view (`同轴附加强度图`)
+    await p.click('[data-view=combo]');
+    assert.equal(await p.locator('#svgViewport .intensity-bar').count(), 0);
+    await p.click('#toggleComboIntensity');
+    assert.ok(await p.locator('#svgViewport .intensity-bar').count() >= 2);
+
+    // Mobile 375px check with new toolbar controls
+    await p.setViewportSize({ width: 375, height: 812 });
+    assert.ok(await p.locator('.table-wrapper').evaluate(el => el.scrollWidth <= el.clientWidth));
+    await p.setViewportSize({ width: 1500, height: 900 });
 
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }

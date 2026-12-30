@@ -38,6 +38,15 @@ impl PredecessorLink {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct TaskResourceItem {
+    #[serde(default)]
+    pub category: String,
+    pub name: String,
+    pub unit: String,
+    pub quantity: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ScheduleTask {
     pub seq: usize,
     pub name: String,
@@ -57,6 +66,8 @@ pub struct ScheduleTask {
     pub progress_pct: f64,
     pub milestone: bool,
     pub note: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub resources: Vec<TaskResourceItem>,
 }
 
 impl Default for ScheduleTask {
@@ -80,6 +91,7 @@ impl Default for ScheduleTask {
             progress_pct: 0.0,
             milestone: false,
             note: String::new(),
+            resources: Vec::new(),
         }
     }
 }
@@ -174,6 +186,30 @@ impl ScheduleTask {
             raw_name
         };
 
+        let mut resources = Vec::new();
+        if let Some(Value::Array(arr)) = get("resources") {
+            for item in arr {
+                if let Some(rm) = item.as_object() {
+                    let q = val_f64(rm.get("quantity").or_else(|| rm.get("qty"))).unwrap_or(0.0);
+                    if q > 0.0 {
+                        let rname = val_str(rm.get("name"));
+                        let runit = val_str(rm.get("unit"));
+                        let rcat = val_str(rm.get("category"));
+                        resources.push(TaskResourceItem {
+                            category: rcat,
+                            name: if rname.is_empty() {
+                                "工程量".to_string()
+                            } else {
+                                rname
+                            },
+                            unit: runit,
+                            quantity: q,
+                        });
+                    }
+                }
+            }
+        }
+
         Self {
             seq,
             name,
@@ -193,6 +229,7 @@ impl ScheduleTask {
             progress_pct: pct,
             milestone: ms,
             note: val_str(get("note")),
+            resources,
         }
     }
 }

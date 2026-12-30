@@ -5,12 +5,18 @@ use std::collections::BTreeSet;
 use serde_json::{json, Value};
 
 use crate::cpm::ComputedSchedule;
+use crate::util::fmt_g;
 
 pub fn generate_construction_plan_ch3_markdown(sched: &ComputedSchedule) -> String {
     let crit_str = if sched.critical_path_names.is_empty() {
         "主体控制线路".to_string()
     } else {
         sched.critical_path_names.join(" → ")
+    };
+    let parallel_crit_clause = if sched.critical_path_count > 1 {
+        format!("（存在并列关键控制线路共{}条）", sched.critical_path_count)
+    } else {
+        String::new()
     };
     let has_two_shift = sched.tasks.iter().any(|t| !t.is_summary && t.shifts >= 2);
     let shift_clause = if sched.peak_single_shift_workers > 0 {
@@ -38,12 +44,13 @@ pub fn generate_construction_plan_ch3_markdown(sched: &ComputedSchedule) -> Stri
         "## 3.1 施工进度计划".to_string(),
         String::new(),
         format!(
-            "本工程《{}》计划开工日期为{}，计划完工日期为{}，计划总日历工期为{}d（有效施工作业天数为{}d）。经关键路径法（CPM）与双代号时标网络图拓扑核算，本工程关键控制线路为：{}。{}各分部分项工序排期与逻辑搭接详见表3.1-1及附图《施工进度计划横道图及双代号时标网络图》。",
+            "本工程《{}》计划开工日期为{}，计划完工日期为{}，计划总日历工期为{}d（有效施工作业天数为{}d）。经关键路径法（CPM）与双代号时标网络图拓扑核算，本工程关键控制线路{}为：{}。{}各分部分项工序排期与逻辑搭接详见表3.1-1及附图《施工进度计划横道图及双代号时标网络图》。",
             sched.meta.project_name,
             sched.start_date,
             sched.end_date,
             sched.total_calendar_days,
             sched.total_work_days,
+            parallel_crit_clause,
             crit_str,
             shift_clause
         ),
@@ -114,6 +121,71 @@ pub fn generate_construction_plan_ch3_markdown(sched: &ComputedSchedule) -> Stri
     lines.push(String::new());
     lines.push("注：表中各工序持续时间已按现场投入并联机械台班真实循环工效核算闭合，关键线路工序实行日巡查与前锋线周纠偏动态管控。".to_string());
     lines.push(String::new());
+
+    if !sched.intensity_series.is_empty() && !sched.intensity_months.is_empty() {
+        lines.push("## 3.2 主要工程量月度施工强度与高峰机械产能校核".to_string());
+        lines.push(String::new());
+        let peak_summaries: Vec<String> = sched
+            .intensity_series
+            .iter()
+            .take(4)
+            .map(|s| {
+                format!(
+                    "{}总量为{}{}，高峰月出现在{}（月高峰强度{}{}，{}）",
+                    s.label,
+                    fmt_g(s.total_qty),
+                    s.unit,
+                    s.peak_month,
+                    fmt_g(s.peak_value),
+                    s.unit,
+                    s.equipment_sizing_hint
+                )
+            })
+            .collect();
+        lines.push(format!(
+            "依据各分项工序有效作业日历按月精准分摊叠加，本工程{}。各维度月度施工强度分解与拌合站/主力机械配置校核详见表3.2-1及附图《主要工程量月度施工强度分布图》。",
+            peak_summaries.join("；")
+        ));
+        lines.push(String::new());
+        lines.push("**表3.2-1 主要工程量月度施工强度及高峰产能配置表**".to_string());
+        lines.push(String::new());
+
+        let mut hdr = vec![
+            "强度维度".to_string(),
+            "单位".to_string(),
+            "总工程量".to_string(),
+            "高峰月".to_string(),
+            "高峰强度".to_string(),
+        ];
+        for m in &sched.intensity_months {
+            hdr.push(m.month.clone());
+        }
+        hdr.push("高峰产能与设备配置校核".to_string());
+        let sep: Vec<String> = (0..hdr.len()).map(|_| "---".to_string()).collect();
+        lines.push(format!("| {} |", hdr.join(" | ")));
+        lines.push(format!("| {} |", sep.join(" | ")));
+
+        for s in &sched.intensity_series {
+            let mut row = vec![
+                s.label.replace('|', "｜").replace('`', ""),
+                s.unit.replace('|', "｜").replace('`', ""),
+                fmt_g(s.total_qty),
+                s.peak_month.clone(),
+                fmt_g(s.peak_value),
+            ];
+            for &mv in &s.monthly_values {
+                row.push(if mv <= 0.0 {
+                    "0".to_string()
+                } else {
+                    fmt_g(mv)
+                });
+            }
+            row.push(s.equipment_sizing_hint.replace('|', "｜").replace('`', ""));
+            lines.push(format!("| {} |", row.join(" | ")));
+        }
+        lines.push(String::new());
+    }
+
     lines.join("\n")
 }
 
@@ -134,10 +206,15 @@ pub fn build_resource_bus_payload(sched: &ComputedSchedule) -> Value {
         "total_work_days": sched.total_work_days,
         "total_calendar_days": sched.total_calendar_days,
         "critical_path": sched.critical_path_names,
+        "critical_path_count": sched.critical_path_count,
         "peak_single_shift_workers": sched.peak_single_shift_workers,
         "peak_two_shift_registered_workers": sched.peak_registered_workers,
         "average_single_shift_workers": avg_rounded,
         "peak_worker_date": sched.peak_worker_date,
         "primary_equipment_tags": equip_list,
+        "monthly_intensity": {
+            "months": sched.intensity_months,
+            "series": sched.intensity_series,
+        },
     })
 }

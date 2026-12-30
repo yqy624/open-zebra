@@ -18,8 +18,13 @@ use anyhow::{bail, Result};
 use encoding_rs::GB18030;
 use serde_json::{json, Value};
 
-use crate::cpm::{ComputedSchedule, ComputedTask};
-use crate::models::{PredecessorLink, ProjectMeta, ScheduleProject, ScheduleTask};
+use crate::cpm::{
+    canonical_intensity_meta, classify_engineering_category, normalize_resource_unit,
+    ComputedSchedule, ComputedTask,
+};
+use crate::models::{
+    PredecessorLink, ProjectMeta, ScheduleProject, ScheduleTask, TaskResourceItem,
+};
 use crate::templates_lib::auto_link_bare_tasks;
 use crate::util::fmt_g;
 
@@ -160,6 +165,7 @@ struct XerTaskResourceAgg {
     labor_workers: f64,
     nonlabor_qty: f64,
     nonlabor_name: String,
+    mat_items: Vec<(String, f64)>,
 }
 
 enum EmittedRow<'a> {
@@ -475,9 +481,12 @@ pub fn import_primavera_xer_bytes(
             if q_hr > 0.0 {
                 agg.labor_workers += q_hr;
             }
-        } else if q_tot > 0.0 && agg.nonlabor_qty <= 0.0 {
-            agg.nonlabor_qty = q_tot;
-            agg.nonlabor_name = rname.to_string();
+        } else if q_tot > 0.0 {
+            if agg.nonlabor_qty <= 0.0 {
+                agg.nonlabor_qty = q_tot;
+                agg.nonlabor_name = rname.to_string();
+            }
+            agg.mat_items.push((rname.to_string(), q_tot));
         }
     }
 
@@ -803,6 +812,46 @@ pub fn import_primavera_xer_bytes(
                     _ => (String::new(), 0.0),
                 };
 
+                let mut parsed_resources: Vec<TaskResourceItem> = Vec::new();
+                if let Some(r) = r_agg {
+                    for (raw_rname, rq) in &r.mat_items {
+                        if *rq <= 0.0 {
+                            continue;
+                        }
+                        let (clean_nm, raw_u) = if let Some((n_part, u_part)) =
+                            raw_rname.rsplit_once('(').or_else(|| raw_rname.rsplit_once('（'))
+                        {
+                            let u_clean = u_part.trim_end_matches([')', '）']).trim();
+                            (n_part.trim().to_string(), normalize_resource_unit(u_clean))
+                        } else {
+                            (raw_rname.trim().to_string(), String::new())
+                        };
+                        let cat = classify_engineering_category(&row.task_name, &clean_nm, &raw_u);
+                        let (_, canon_u, _, _) = canonical_intensity_meta(&cat, &raw_u);
+                        let final_u = if raw_u.is_empty() { canon_u } else { raw_u };
+                        parsed_resources.push(TaskResourceItem {
+                            category: cat,
+                            name: if clean_nm.is_empty() {
+                                row.task_name.clone()
+                            } else {
+                                clean_nm
+                            },
+                            unit: final_u,
+                            quantity: *rq,
+                        });
+                    }
+                }
+                let (quantity, numeric_qty, unit) = if let Some(first_r) = parsed_resources.first()
+                {
+                    (
+                        format!("{}{}", fmt_g(first_r.quantity), first_r.unit),
+                        first_r.quantity,
+                        first_r.unit.clone(),
+                    )
+                } else {
+                    (quantity, numeric_qty, String::new())
+                };
+
                 let note = if row.task_code.is_empty() {
                     String::new()
                 } else {
@@ -817,7 +866,7 @@ pub fn import_primavera_xer_bytes(
                     duration,
                     quantity,
                     numeric_qty,
-                    unit: String::new(),
+                    unit,
                     productivity: 0.0,
                     auto_duration: false,
                     predecessors: pred_str,
@@ -828,6 +877,7 @@ pub fn import_primavera_xer_bytes(
                     progress_pct,
                     milestone: is_mile,
                     note,
+                    resources: parsed_resources,
                 });
             }
         }
@@ -1069,20 +1119,58 @@ pub fn build_primavera_xer_string(sched: &ComputedSchedule) -> String {
         }
     }
 
-    // 7. RSRC (if labor is present)
+    // 7. RSRC (labor + material engineering quantities)
     let has_labor = sched
         .tasks
         .iter()
         .any(|t| !t.is_summary && t.workers_per_shift > 0);
-    if has_labor {
+    let mut mat_catalog: Vec<(String, String)> = Vec::new();
+    let mut mat_id_map: HashMap<(String, String), usize> = HashMap::new();
+    for t in &sched.tasks {
+        if t.is_summary {
+            continue;
+        }
+        for r in &t.resources {
+            if r.quantity <= 0.0 {
+                continue;
+            }
+            let key = (
+                sanitize_xer_field(&r.name),
+                sanitize_xer_field(&r.unit),
+            );
+            if !mat_id_map.contains_key(&key) {
+                let rid = 9101 + mat_catalog.len();
+                mat_id_map.insert(key.clone(), rid);
+                mat_catalog.push(key);
+            }
+        }
+    }
+    if has_labor || !mat_catalog.is_empty() {
         lines.extend([
             "%T\tRSRC".to_string(),
             "%F\trsrc_id\trsrc_short_name\trsrc_name\trsrc_type\tclndr_id\tcurr_id\tactive_flag\tauto_compute_act_flag\tdef_qty_per_hr".to_string(),
-            format!(
+        ]);
+        if has_labor {
+            lines.push(format!(
                 "%R\t{}\tCREW\t综合施工班组\tRT_Labor\t{}\t1\tY\tY\t1",
                 labor_rsrc_id, clndr_id
-            ),
-        ]);
+            ));
+        }
+        for (idx, (m_name, m_unit)) in mat_catalog.iter().enumerate() {
+            let rid = 9101 + idx;
+            let disp = if m_unit.is_empty() {
+                m_name.clone()
+            } else {
+                format!("{}({})", m_name, m_unit)
+            };
+            lines.push(format!(
+                "%R\t{}\tMAT{}\t{}\tRT_Mat\t{}\t1\tY\tY\t1",
+                rid,
+                idx + 1,
+                disp,
+                clndr_id
+            ));
+        }
     }
 
     // 8. TASK
@@ -1245,7 +1333,7 @@ pub fn build_primavera_xer_string(sched: &ComputedSchedule) -> String {
     }
 
     // 10. TASKRSRC
-    if has_labor {
+    if has_labor || !mat_catalog.is_empty() {
         lines.extend([
             "%T\tTASKRSRC".to_string(),
             "%F\ttaskrsrc_id\ttask_id\tproj_id\trsrc_id\trsrc_type\ttarget_qty_per_hr\ttarget_qty"
@@ -1253,9 +1341,12 @@ pub fn build_primavera_xer_string(sched: &ComputedSchedule) -> String {
         ]);
         let mut tr_id = 1usize;
         for t in &sched.tasks {
-            if !t.is_summary && t.workers_per_shift > 0 {
-                let hrs = t.duration.max(1) * day_hr;
-                let tot_qty = t.workers_per_shift * hrs;
+            if t.is_summary {
+                continue;
+            }
+            let hrs = (t.duration.max(1) * day_hr) as f64;
+            if t.workers_per_shift > 0 {
+                let tot_qty = t.workers_per_shift * (t.duration.max(1) * day_hr);
                 lines.push(format!(
                     "%R\t{}\t{}\t{}\t{}\tRT_Labor\t{}\t{}",
                     tr_id,
@@ -1266,6 +1357,28 @@ pub fn build_primavera_xer_string(sched: &ComputedSchedule) -> String {
                     tot_qty
                 ));
                 tr_id += 1;
+            }
+            for r in &t.resources {
+                if r.quantity <= 0.0 {
+                    continue;
+                }
+                let key = (
+                    sanitize_xer_field(&r.name),
+                    sanitize_xer_field(&r.unit),
+                );
+                if let Some(&rid) = mat_id_map.get(&key) {
+                    let q_hr = ((r.quantity / hrs.max(1.0)) * 1000.0).round() / 1000.0;
+                    lines.push(format!(
+                        "%R\t{}\t{}\t{}\t{}\tRT_Mat\t{}\t{}",
+                        tr_id,
+                        10000 + t.seq,
+                        proj_id,
+                        rid,
+                        fmt_g(q_hr),
+                        fmt_g(r.quantity)
+                    ));
+                    tr_id += 1;
+                }
             }
         }
     }
