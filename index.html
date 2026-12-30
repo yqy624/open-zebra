@@ -20,7 +20,15 @@
     .badge-pill.warn {background:light-dark(#fef3c7,#482f11);color:light-dark(#b45309,#fcd34d)}
     #frontlineDialog, #auditDialog {width:min(840px,94vw);max-height:92dvh;overflow:auto}
     #periodDialog {width:min(980px,95vw);max-height:92dvh;overflow:auto}
-    #intensityDialog {width:min(1060px,96vw);max-height:92dvh;overflow:auto}
+    #intensityDialog, #boqDialog, #subnetDialog, #dlgPlanMd {width:min(1080px,96vw);max-height:92dvh;overflow:auto}
+    .nl-command-bar {display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;border-radius:11px;border:1px solid var(--border);background:var(--panel);box-shadow:var(--shadow)}
+    .nl-input-wrap {display:flex;flex:1 1 320px;align-items:center;gap:8px;min-width:0}
+    .nl-input-wrap input {flex:1;min-width:0;min-height:35px;padding:5px 10px;border:1px solid var(--border-strong);border-radius:7px;background:var(--panel-muted);font-size:13px}
+    .nl-chips {display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+    .nl-chip {padding:3px 8px;border-radius:99px;border:1px solid var(--border-strong);background:var(--panel-muted);font-size:12px;color:var(--text-muted)}
+    .nl-chip:hover {color:var(--text);background:var(--border)}
+    .nl-diff-banner {width:100%;font-size:12.5px;padding:6px 10px;border-radius:7px;background:light-dark(#ecfdf5,#12352a);color:light-dark(#065f46,#6ee7b7);border:1px solid light-dark(#a7f3d0,#1f5c48);font-weight:600}
+    .mix-strip {padding:8px 11px;border-radius:8px;background:light-dark(#fffbeb,#3b2a10);border:1px solid light-dark(#fde68a,#785216);font-size:12.5px;margin:6px 0}
     .intensity-card {padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--panel-muted);margin:8px 0}
     .res-chip {display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:6px;border:1px solid var(--border-strong);background:var(--panel);font-size:12px;margin:2px 4px 2px 0}
     .res-chip button {color:var(--crit);font-weight:700;padding:0 3px}
@@ -667,6 +675,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     <symbol id="oz-CalendarCheck" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></symbol>
     <symbol id="oz-ShieldCheck" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
     <symbol id="oz-BarChart3" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
+    <symbol id="oz-TrendingUp" viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></symbol>
+    <symbol id="oz-Bot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></symbol>
   </svg>
   <dialog id="control" aria-label="施工日历与进度">
     <form id="controlForm">
@@ -737,9 +747,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           <summary class="btn"><svg class="icon" aria-hidden="true"><use href="#oz-Upload"/></svg> 导入 <svg class="icon" aria-hidden="true"><use href="#oz-ChevronDown"/></svg></summary>
           <div class="flyout">
             <button class="btn" id="chooseFile"><svg class="icon" aria-hidden="true"><use href="#oz-FolderOpen"/></svg> 打开本地文件</button>
-            <input id="fileImportInput" type="file" accept=".mpp,.xer,.xlsx,.csv,.tsv,.xml,.json" hidden>
+            <input id="fileImportInput" type="file" accept=".mpp,.xer,.gzp,.zpet,.xlsx,.csv,.tsv,.xml,.json" hidden>
             <button class="btn" id="btnPasteExcel"><svg class="icon" aria-hidden="true"><use href="#oz-ClipboardPaste"/></svg> 粘贴 Excel 表格</button>
-            <p>可直接拖入 Project (.mpp/.xml)、P6 (.xer)、Excel、CSV、TSV 或 JSON 文件。</p>
+            <button class="btn" id="btnOpenBoqMenu"><svg class="icon" aria-hidden="true"><use href="#oz-BarChart3"/></svg> 导入工程量清单挂量 <small>BoQ</small></button>
+            <p>可直接拖入 Project (.mpp/.xml)、P6 (.xer)、斑马开放包 (.gzp)、Excel、CSV 或 JSON。</p>
             <label><input type="checkbox" id="chkAutoLink" checked> 自动推导空白前置关系</label>
           </div>
         </details>
@@ -747,13 +758,14 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           <summary class="btn btn-primary"><svg class="icon" aria-hidden="true"><use href="#oz-Download"/></svg> 导出 <svg class="icon" aria-hidden="true"><use href="#oz-ChevronDown"/></svg></summary>
           <div class="flyout">
             <button class="btn" id="btnSaveJson"><svg class="icon" aria-hidden="true"><use href="#oz-Save"/></svg> 保存项目 <small>JSON</small></button>
+            <button class="btn" id="btnExportGzp"><svg class="icon" aria-hidden="true"><use href="#oz-Layers"/></svg> 斑马开放项目包 <small>GZP</small></button>
             <button class="btn" id="exportPdf"><svg class="icon" aria-hidden="true"><use href="#oz-Printer"/></svg> 打印与图纸设置 <small>PDF</small></button>
             <button class="btn" id="btnExportDxf"><svg class="icon" aria-hidden="true"><use href="#oz-DraftingCompass"/></svg> AutoCAD 图纸 <small>DXF</small></button>
             <button class="btn" id="btnExportPng"><svg class="icon" aria-hidden="true"><use href="#oz-Image"/></svg> 高清图 · 300 DPI <small>PNG</small></button>
             <button class="btn" id="btnExportSvg"><svg class="icon" aria-hidden="true"><use href="#oz-PenTool"/></svg> 矢量图 <small>SVG</small></button>
             <button class="btn" id="btnExportXer"><svg class="icon" aria-hidden="true"><use href="#oz-Network"/></svg> Primavera P6 进度 <small>XER</small></button>
             <button class="btn" id="btnExportMspXml"><svg class="icon" aria-hidden="true"><use href="#oz-FileSpreadsheet"/></svg> MS Project / 斑马 <small>XML</small></button>
-            <button class="btn" id="btnExportPlanMd"><svg class="icon" aria-hidden="true"><use href="#oz-FileText"/></svg> 施工方案表 3.1-1 <small>MD</small></button>
+            <button class="btn" id="btnExportPlanMd"><svg class="icon" aria-hidden="true"><use href="#oz-FileText"/></svg> 方案第3/4章全套表 <small>MD</small></button>
           </div>
         </details>
         <button class="btn flat icon-btn" id="btnThemeToggle" title="切换明暗主题" aria-label="切换明暗主题"><svg class="icon" aria-hidden="true"><use href="#oz-Moon"/></svg></button>
@@ -821,7 +833,9 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         <button type="button" class="btn" id="controlOpen" title="施工日历与进度"><svg class="icon" aria-hidden="true"><use href="#oz-CalendarDays"/></svg> 施工日历</button>
         <button type="button" class="btn" id="frontlineOpen" title="双代号网络图前锋线检查与一键拉直动态纠偏"><svg class="icon" aria-hidden="true"><use href="#oz-Activity"/></svg> 前锋线纠偏</button>
         <button type="button" class="btn" id="periodOpen" title="从总进度计划一键截取周计划、月计划及现场派工单"><svg class="icon" aria-hidden="true"><use href="#oz-CalendarCheck"/></svg> 周/月计划</button>
-        <button type="button" class="btn" id="intensityOpen" title="工序挂载混凝土/土石方/钢筋工程量定额、月度施工强度分解与拌合站/设备高峰产能校核"><svg class="icon" aria-hidden="true"><use href="#oz-BarChart3"/></svg> 挂量/强度 <span id="intensityBadge" class="badge-pill">0维</span></button>
+        <button type="button" class="btn" id="subnetOpen" title="从 P6/Project 总控大计划按 WBS 分部一键抽取专项施工方案子计划、工序拆细与节点红线卡控"><svg class="icon" aria-hidden="true"><use href="#oz-GitFork"/></svg> 抽专项子网</button>
+        <button type="button" class="btn" id="boqOpen" title="导入 Excel/CSV《工程量清单》自动语义匹配并批量挂载工程量"><svg class="icon" aria-hidden="true"><use href="#oz-FileSpreadsheet"/></svg> 清单挂量</button>
+        <button type="button" class="btn" id="intensityOpen" title="工序挂载混凝土/土石方/钢筋工程量定额、月度施工强度分解、一键削峰填谷与拌合站/砂石骨料校核"><svg class="icon" aria-hidden="true"><use href="#oz-BarChart3"/></svg> 挂量/强度 <span id="intensityBadge" class="badge-pill">0维</span></button>
         <button type="button" class="btn" id="auditOpen" title="国标 JGJ/T 121 网络图断头/悬空/冗余逻辑体检与一键收口"><svg class="icon" aria-hidden="true"><use href="#oz-ShieldCheck"/></svg> 逻辑体检 <span id="auditBadge" class="badge-pill">闭合</span></button>
         <button type="button" class="btn" id="btnPrintPdf" title="图纸设置 / PDF"><svg class="icon" aria-hidden="true"><use href="#oz-Printer"/></svg> 图纸设置</button>
       </div>
@@ -862,6 +876,22 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       </div>
     </section>
     <div id="warnContainer" class="warn-box no-print" hidden></div>
+
+    <section class="nl-command-bar no-print" aria-label="@数字员工 自然语言改图指令栏">
+      <div class="nl-input-wrap">
+        <svg class="icon" aria-hidden="true" style="color:var(--blue);"><use href="#oz-Bot"/></svg>
+        <input id="nlCommandInput" type="text" aria-label="自然语言改期指令输入" placeholder="@数字员工 输入工程改图指令：如「国庆停工7天；把二衬工期压缩一半；混凝土红线设为2000并削峰填谷」">
+        <button type="button" class="btn btn-sm btn-primary" id="btnNlApply">执行改图</button>
+        <button type="button" class="btn btn-sm" id="btnRestoreMaster" hidden title="退回抽取子网前的完整总控母计划">返回总控母表</button>
+      </div>
+      <div class="nl-chips" role="group" aria-label="常用工程指令快捷填入">
+        <button type="button" class="nl-chip" data-nl="国庆停工7天">国庆停工7天</button>
+        <button type="button" class="nl-chip" data-nl="把二衬工期压缩一半">二衬工期减半</button>
+        <button type="button" class="nl-chip" data-nl="混凝土产能红线设为2200；一键削峰填谷">设红线并削峰填谷</button>
+        <button type="button" class="nl-chip" data-nl="把所有开挖工期延长5天">开挖延长5天</button>
+      </div>
+      <div id="nlDiffBanner" class="nl-diff-banner" role="status" hidden></div>
+    </section>
 
     <section class="card no-print" id="editor" aria-label="工序计划">
       <div class="card-head">
@@ -927,11 +957,13 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       <div class="card-head no-print">
         <h2 class="card-title">图纸预览</h2>
         <div class="segments" role="group" aria-label="图表视图模式">
-          <button data-view="combo" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#oz-Layers"/></svg> 三图同轴</button>
-          <button data-view="gantt" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#oz-ChartGantt"/></svg> 横道图</button>
-          <button data-view="network" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#oz-Network"/></svg> 双代号时标网络图</button>
-          <button data-view="labor" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#oz-ChartNoAxesCombined"/></svg> 劳动力曲线</button>
-          <button data-view="intensity" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#oz-BarChart3"/></svg> 施工强度图</button>
+          <button type="button" data-view="combo" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#oz-Layers"/></svg> 三图同轴</button>
+          <button type="button" data-view="gantt" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#oz-ChartGantt"/></svg> 横道图</button>
+          <button type="button" data-view="network" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#oz-Network"/></svg> 双代号时标网络图</button>
+          <button type="button" data-view="labor" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#oz-ChartNoAxesCombined"/></svg> 劳动力曲线</button>
+          <button type="button" data-view="intensity" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#oz-BarChart3"/></svg> 施工强度图</button>
+          <button type="button" data-view="spacetime" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#oz-TrendingUp"/></svg> 时空斜率图</button>
+          <button type="button" data-view="banana" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#oz-Activity"/></svg> S曲线/香蕉图</button>
         </div>
       </div>
       <div class="no-print edit-tools">
@@ -1007,13 +1039,18 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     </form>
   </dialog>
 
-  <!-- Native Modal 3: Construction Plan Chapter 3 Table 3.1-1 Output -->
+  <!-- Native Modal 3: Construction Plan Chapters 3 & 4 Full Standard Tables -->
   <dialog id="dlgPlanMd" closedby="any" aria-labelledby="dlgPlanTitle">
-    <h1 id="dlgPlanTitle" style="margin:0 0 10px;font-size:18px;">施工计划工期表与关键线路综述</h1>
+    <h1 id="dlgPlanTitle" style="margin:0 0 8px;font-size:18px;">专项施工方案 第3章进度计划 &amp; 第4章资源配置全套闭合表</h1>
     <p style="margin:0 0 8px;color:var(--text-muted);font-size:12.5px;">
-      表 3.1-1 包含工期、关键线路与用工峰值，可复制或下载为 Markdown。
+      第3章（表3.1-1工期表、表3.2-1月度强度表）与第4章（表4.1-1按工种分月劳动力、表4.2-1机械进退场、表4.3-1主材及砂石骨料供应、表4.4-1测量试验仪器）100% 自动联动闭合，杜绝改工期后前后章节日期打架。
     </p>
-    <textarea id="txtPlanMd" rows="14" readonly style="width:100%;font-family:monospace;margin-bottom:12px;"></textarea>
+    <div class="edit-tools" role="group" aria-label="施工方案导出章节切换">
+      <button type="button" class="btn btn-sm btn-toggle" id="btnPlanModeCh34" aria-pressed="true">第3+4章 完整联动合册（6张表）</button>
+      <button type="button" class="btn btn-sm btn-toggle" id="btnPlanModeCh3" aria-pressed="false">仅第3章 施工进度与强度表</button>
+      <button type="button" class="btn btn-sm btn-toggle" id="btnPlanModeCh4" aria-pressed="false">仅第4章 资源配置四张标准表</button>
+    </div>
+    <textarea id="txtPlanMd" rows="15" readonly style="width:100%;font-family:monospace;margin-bottom:12px;"></textarea>
     <div style="display:flex;justify-content:flex-end;gap:8px;">
       <button type="button" class="btn" id="btnCopyPlanMd">复制全文</button>
       <button type="button" class="btn btn-primary" id="btnDownloadPlanMd">下载 .md 文件</button>
@@ -1134,18 +1171,34 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     </div>
 
     <div id="intensityKpiSummary" class="dlg-summary"></div>
+    <div id="concreteMixSummary" class="mix-strip" hidden></div>
 
-    <div tabindex="0" role="region" aria-label="主要工程量月度施工强度分解表" class="dlg-table-wrap" style="max-height:26vh;">
+    <div class="edit-tools" style="justify-content:space-between;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+        <label for="levelTargetCat" style="font-size:12.5px;font-weight:600;">资源平滑目标：</label>
+        <select id="levelTargetCat" aria-label="一键削峰填谷目标类别">
+          <option value="auto">自动优选（优先混凝土强度）</option>
+          <option value="concrete">混凝土浇筑强度 (m³)</option>
+          <option value="earthwork">土石方开挖强度 (m³)</option>
+          <option value="rebar_steel">钢筋钢构制安强度 (t)</option>
+          <option value="workers">单班高峰作业人数 (人)</option>
+        </select>
+        <button type="button" class="btn btn-sm btn-primary" id="btnLevelIntensity" title="在绝不推迟总工期、不动关键线路的前提下，利用非关键工序总时差(TF>0)自动平移削峰">⚡ 一键削峰填谷（零延误平滑）</button>
+      </div>
+      <button type="button" class="btn btn-sm" id="btnIntOpenBoq">从 Excel 工程量清单批量智能挂量…</button>
+    </div>
+
+    <div tabindex="0" role="region" aria-label="主要工程量月度施工强度分解表" class="dlg-table-wrap" style="max-height:24vh;">
       <table class="dlg-table">
         <thead id="intMonthThead"></thead>
         <tbody id="intMonthTbody"></tbody>
       </table>
     </div>
 
-    <div tabindex="0" role="region" aria-label="拌合站与主力施工机械高峰产能配置校核表" class="dlg-table-wrap" style="max-height:23vh;">
+    <div tabindex="0" role="region" aria-label="拌合站与主力施工机械高峰产能配置校核表" class="dlg-table-wrap" style="max-height:22vh;">
       <table class="dlg-table">
         <thead>
-          <tr><th>主控施工强度维度</th><th>高峰月份</th><th>高峰月强度</th><th>不均衡系数 K</th><th>单套设备/拌合站月有效产能</th><th>建议最低配置</th><th>施组方案配置校核结论</th></tr>
+          <tr><th>主控施工强度维度</th><th>高峰月份</th><th>高峰月强度</th><th>月产能红线 (超标报警)</th><th>单套设备/拌合站月有效产能</th><th>建议最低配置</th><th>施组方案配置校核结论</th></tr>
         </thead>
         <tbody id="intEquipTbody"></tbody>
       </table>
@@ -1155,6 +1208,69 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       <button type="button" class="btn" id="btnCopyIntensityMd">复制月度强度与设备校核表 Markdown</button>
       <button type="button" class="btn" id="btnExportIntensitySvg">导出施工强度图 SVG</button>
       <button type="button" class="btn btn-primary" id="btnSwitchIntensityView">在主画布查看同轴施工强度图</button>
+      <form method="dialog" style="margin:0;"><button value="close" class="btn">关闭</button></form>
+    </div>
+  </dialog>
+
+  <!-- Native Modal 8: Module A - Bill of Quantities (BoQ) Smart Matcher & Batch Attacher -->
+  <dialog id="boqDialog" closedby="any" aria-labelledby="boqTitle">
+    <h1 id="boqTitle" style="margin:0 0 6px;font-size:18px;">Excel / 广联达《工程量清单 (BoQ)》一键智能匹配挂量</h1>
+    <p style="margin:0 0 10px;color:var(--text-muted);font-size:12.5px;">
+      上传多工作表 Excel (<code>.xlsx</code>) / <code>.csv</code> 清单文件，或直接从计价软件复制粘贴清单行，引擎将按专业工艺词根、单位量纲与桩号区间自动把混凝土、土石方、钢筋、防排水工程量批量匹配挂载到进度工序上（支持手动微调与 Ctrl+Z 撤销）。
+    </p>
+    <div class="edit-tools">
+      <button type="button" class="btn btn-sm btn-primary" id="btnChooseBoqFile">选择清单文件 (.xlsx / .csv)</button>
+      <input id="boqFileInput" type="file" accept=".xlsx,.csv,.tsv,.txt,.json" hidden>
+      <button type="button" class="btn btn-sm" id="btnBoqDemo">填入示例工程量清单</button>
+      <button type="button" class="btn btn-sm" id="btnParseBoqText">解析下方粘贴清单</button>
+      <label style="margin-left:auto;font-size:12.5px;display:inline-flex;align-items:center;gap:5px;">
+        <input type="checkbox" id="chkBoqReplace"> 清空原有挂量后覆盖挂载
+      </label>
+    </div>
+    <textarea id="txtBoqPaste" rows="4" style="width:100%;font-family:monospace;font-size:12px;" placeholder="清单编码	项目名称	项目特征	计量单位	工程量&#10;040301001	主洞石方洞挖	光面爆破 III类围岩	m³	36500&#10;040302003	二次衬砌模筑C30混凝土	12m液压衬砌台车	m³	9200&#10;040302005	二衬HRB400E钢筋制安	综合绑扎焊接	t	480"></textarea>
+    <div id="boqMatchSummary" class="dlg-summary">请上传清单文件、粘贴表格或点击「填入示例工程量清单」预览匹配结果。</div>
+    <div tabindex="0" role="region" aria-label="工程量清单与进度工序智能匹配预览表" class="dlg-table-wrap" style="max-height:30vh;">
+      <table class="dlg-table">
+        <thead>
+          <tr><th>行号</th><th>清单编码</th><th>清单项目名称与特征</th><th>识别维度</th><th>数量 / 单位</th><th>匹配目标工序（可下拉改绑）</th><th>置信度与依据</th></tr>
+        </thead>
+        <tbody id="boqMatchTbody"></tbody>
+      </table>
+    </div>
+    <div class="edit-tools" style="justify-content:flex-end;margin-bottom:0;">
+      <form method="dialog" style="margin:0;"><button value="close" class="btn">关闭</button></form>
+      <button type="button" class="btn btn-primary" id="btnApplyBoqMatches" disabled>一键批量挂入进度工序</button>
+    </div>
+  </dialog>
+
+  <!-- Native Modal 9: Module C - Master Schedule <-> Special Plan Sub-Schedule Slicer & Task Refiner -->
+  <dialog id="subnetDialog" closedby="any" aria-labelledby="subnetTitle">
+    <h1 id="subnetTitle" style="margin:0 0 6px;font-size:18px;">总控大计划 ⇄ 专项施工方案“一键抽子网 · 工序拆细 · 节点红线卡控”</h1>
+    <p style="margin:0 0 10px;color:var(--text-muted);font-size:12.5px;">
+      导入几百道工序的 Primavera P6 (<code>.xer</code>) 或 Project (<code>.mpp</code>) 全场总控大表后，可勾选任意一级/二级 WBS 分部一键抽取为独立的《专项施工方案子进度计划》，自动继承总控开工/完工里程碑红线，并支持把粗颗粒总控工序一键拆细为 3 道专项施工步序。
+    </p>
+    <div class="edit-tools">
+      <label style="font-size:13px;display:inline-flex;align-items:center;gap:6px;font-weight:600;">
+        <input type="checkbox" id="chkLockMasterMs" checked> 锁定总控开工/完工里程碑死线红线（超期自动亮红灯预警）
+      </label>
+    </div>
+    <div id="subnetSummary" class="dlg-summary"></div>
+    <div tabindex="0" role="region" aria-label="总控计划可抽取WBS分部列表" class="dlg-table-wrap" style="max-height:36vh;">
+      <table class="dlg-table">
+        <thead>
+          <tr><th>序号</th><th>WBS</th><th>分部工程名称</th><th>含作业工序</th><th>总控规定起止节点</th><th>受控工期</th><th>关键工序数</th><th>操作</th></tr>
+        </thead>
+        <tbody id="subnetTbody"></tbody>
+      </table>
+    </div>
+    <div class="intensity-card">
+      <div class="edit-tools" style="margin:0;">
+        <strong style="font-size:13px;">专项方案粗工序一键拆细：</strong>
+        <select id="subnetRefineSelect" aria-label="选择需要拆细施工步序的作业工序" style="flex:1;min-width:220px;"></select>
+        <button type="button" class="btn btn-sm btn-primary" id="btnRefineTaskSteps">拆细为 3 道专项施工步序</button>
+      </div>
+    </div>
+    <div class="edit-tools" style="justify-content:flex-end;margin-bottom:0;">
       <form method="dialog" style="margin:0;"><button value="close" class="btn">关闭</button></form>
     </div>
   </dialog>
@@ -1935,6 +2051,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       }
 
       const customCaps = proj.meta.unit_caps || {};
+      const customRedlines = proj.meta.capacity_redlines || {};
       const intensitySeries = [];
       const sortedKeys = [...dimAccum.keys()].sort((ka, kb) => {
         const [ca, ua] = ka.split('__'), [cb, ub] = kb.split('__');
@@ -1962,9 +2079,33 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         const avgRounded = Math.round((totalQty / Math.max(1, activeM)) * 10) / 10;
         const metaInfo = canonicalIntensityMetaJs(cat, u);
         const unitCap = Number(customCaps[cat]) > 0 ? Number(customCaps[cat]) : metaInfo.defaultCap;
+        const redlineCap = Number(customRedlines[cat]) > 0 ? Number(customRedlines[cat]) : 0;
+        const overRedlineMonths = [];
+        if (redlineCap > 0) {
+          roundedVals.forEach((mv, mi) => {
+            if (mv > redlineCap + 0.05 && intensityMonths[mi]) overRedlineMonths.push(intensityMonths[mi].month);
+          });
+          if (overRedlineMonths.length) {
+            warnings.push(`产能红线超限预警：${metaInfo.label} 在 ${overRedlineMonths.join('、')} 等 ${overRedlineMonths.length} 个月（峰值 ${fmtNumG(peakRounded)}${metaInfo.unit}）超出月产能红线 ${fmtNumG(redlineCap)}${metaInfo.unit}，建议点击「一键削峰填谷」或增配${metaInfo.eqName}`);
+          }
+        }
         const recUnits = unitCap > 0 ? Math.max(1, Math.ceil((peakRounded * 1.15) / unitCap)) : 1;
         const peakMonth = intensityMonths[peakIdx]?.month || '';
-        const hint = `高峰月 ${peakMonth} 达 ${fmtNumG(peakRounded)}${metaInfo.unit}（不均衡系数1.15），按单套月有效产能 ${fmtNumG(unitCap)}${metaInfo.unit} 校核，建议至少配置 ${recUnits} 套${metaInfo.eqName}`;
+        const concreteMix = cat === 'concrete' ? {
+          cement_total_t: Math.round(totalRounded * 0.34 * 10) / 10,
+          flyash_total_t: Math.round(totalRounded * 0.08 * 10) / 10,
+          sand_total_t: Math.round(totalRounded * 0.76 * 10) / 10,
+          gravel_total_t: Math.round(totalRounded * 1.12 * 10) / 10,
+          raw_quarry_total_t: Math.round(totalRounded * 1.88 * 1.18 * 10) / 10,
+          cement_peak_t: Math.round(peakRounded * 0.34 * 10) / 10,
+          flyash_peak_t: Math.round(peakRounded * 0.08 * 10) / 10,
+          sand_peak_t: Math.round(peakRounded * 0.76 * 10) / 10,
+          gravel_peak_t: Math.round(peakRounded * 1.12 * 10) / 10,
+          raw_quarry_peak_t: Math.round(peakRounded * 1.88 * 1.18 * 10) / 10
+        } : null;
+        const hint = concreteMix
+          ? `高峰月 ${peakMonth} 达 ${fmtNumG(peakRounded)}${metaInfo.unit}（不均衡系数1.15），建议配置 ≥${recUnits} 套${metaInfo.eqName}；高峰月需水泥 ${fmtNumG(concreteMix.cement_peak_t)}t、机制砂 ${fmtNumG(concreteMix.sand_peak_t)}t、碎石 ${fmtNumG(concreteMix.gravel_peak_t)}t（毛料 ${fmtNumG(concreteMix.raw_quarry_peak_t)}t）`
+          : `高峰月 ${peakMonth} 达 ${fmtNumG(peakRounded)}${metaInfo.unit}（不均衡系数1.15），按单套月有效产能 ${fmtNumG(unitCap)}${metaInfo.unit} 校核，建议至少配置 ${recUnits} 套${metaInfo.eqName}`;
         intensitySeries.push({
           category: cat,
           label: metaInfo.label,
@@ -1977,10 +2118,151 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           avg_monthly: avgRounded,
           active_months: Math.max(1, activeM),
           unit_cap: unitCap,
+          redline_cap: redlineCap,
+          over_redline_months: overRedlineMonths,
+          concrete_mix: concreteMix,
           recommended_units: recUnits,
           equipment_sizing_hint: hint
         });
       }
+
+      const endDateStr = fmtDateUTC(baseMs + Math.max(0, horizon - 1) * MS_DAY);
+      const mbAnchor = proj.meta.master_baseline;
+      if (mbAnchor && mbAnchor.master_end_date && endDateStr > mbAnchor.master_end_date) {
+        const overD = Math.round((parseDateUTC(endDateStr) - parseDateUTC(mbAnchor.master_end_date)) / MS_DAY);
+        warnings.push(`总控里程碑红线预警：本专项子计划「${mbAnchor.branch_name || ''}」当前完工日 ${endDateStr} 滞后于总控计划《${mbAnchor.master_project_name || ''}》规定节点 ${mbAnchor.master_end_date} 共 ${overD} 天！`);
+      }
+
+      // Build Banana Curve (Earliest ES vs Latest LS Cumulative Completion %)
+      const dailyEsW = new Array(horizon).fill(0), dailyLsW = new Array(horizon).fill(0);
+      let totWorkWeight = 0, earnedWeight = 0, anyProg = false;
+      for (const ct of tasksOut) {
+        if (ct.is_summary || ct.duration <= 0) continue;
+        const w = ct.duration * Math.max(1, ct.workers_per_shift || 1);
+        totWorkWeight += w;
+        if (ct.progress_pct > 0) {
+          anyProg = true;
+          earnedWeight += w * (Math.min(100, Math.max(0, ct.progress_pct)) / 100);
+        }
+        const e0 = Math.max(0, Math.min(horizon, ct.es)), e1 = Math.max(e0, Math.min(horizon, ct.ef));
+        if (e1 > e0) {
+          const dw = w / (e1 - e0);
+          for (let d = e0; d < e1; d++) dailyEsW[d] += dw;
+        }
+        const l0 = Math.max(0, Math.min(horizon, ct.ls)), l1 = Math.max(l0, Math.min(horizon, ct.lf));
+        if (l1 > l0) {
+          const dw = w / (l1 - l0);
+          for (let d = l0; d < l1; d++) dailyLsW[d] += dw;
+        }
+      }
+      const wDenom = Math.max(1e-6, totWorkWeight);
+      const dailyEsPct = [0], dailyLsPct = [0];
+      let cEs = 0, cLs = 0;
+      for (let d = 0; d < horizon; d++) {
+        cEs += dailyEsW[d]; cLs += dailyLsW[d];
+        const pe = Math.min(100, Math.max(0, Math.round((cEs / wDenom) * 1000) / 10));
+        const pl = Math.min(pe, Math.max(0, Math.round((cLs / wDenom) * 1000) / 10));
+        dailyEsPct.push(pe); dailyLsPct.push(pl);
+      }
+      dailyEsPct[dailyEsPct.length - 1] = 100;
+      dailyLsPct[dailyLsPct.length - 1] = 100;
+      const bananaMonthly = intensityMonths.map(mb => {
+        const idx = Math.min(horizon, Math.max(0, mb.end_offset));
+        return { month: mb.month, end_offset: mb.end_offset, es_pct: dailyEsPct[idx], ls_pct: dailyLsPct[idx] };
+      });
+      let actOff = null, actPct = null, envState = '';
+      if (proj.meta.status_date || anyProg) {
+        actOff = proj.meta.status_date
+          ? Math.min(horizon, Math.max(0, Math.round((parseDateUTC(proj.meta.status_date, baseMs) - baseMs) / MS_DAY)))
+          : Math.floor(horizon / 2);
+        actPct = Math.min(100, Math.max(0, Math.round((earnedWeight / wDenom) * 1000) / 10));
+        envState = actPct > dailyEsPct[actOff] + 0.5 ? '超前于最早S曲线' : (actPct + 0.5 < dailyLsPct[actOff] ? '滞后于最晚S曲线预警' : '包络安全区内');
+      }
+      const bananaCurve = { daily_es_pct: dailyEsPct, daily_ls_pct: dailyLsPct, monthly_points: bananaMonthly, actual_day_offset: actOff, actual_pct: actPct, envelope_status: envState };
+
+      // Build Linear Engineering Time-Location Slope Model (`spacetime`)
+      const parseStationRangeJs = txt => {
+        const m = String(txt || '').match(/[A-Z]{0,3}\s*(\d+)\s*\+\s*(\d+(?:\.\d+)?)\s*(?:[~～\-—至到]+)\s*[A-Z]{0,3}\s*(\d+)\s*\+\s*(\d+(?:\.\d+)?)/i);
+        if (!m) return null;
+        const s1 = (+m[1]) * 1000 + (+m[2]), s2 = (+m[3]) * 1000 + (+m[4]);
+        return s1 <= s2 ? [s1, s2] : [s2, s1];
+      };
+      let maxLenM = 0;
+      tasksOut.forEach((ct, idx) => {
+        if (ct.is_summary) return;
+        const rt = proj.tasks[idx] || {};
+        if (Number(rt.station_end_m) > 0) maxLenM = Math.max(maxLenM, Number(rt.station_end_m));
+        const sr = parseStationRangeJs(`${ct.name} ${ct.note}`);
+        if (sr) maxLenM = Math.max(maxLenM, sr[1]);
+        const [uS, qS] = splitQtyUnitJs(ct.quantity);
+        if (normalizeResUnitJs(uS) === 'm' && Number(qS) >= 50) maxLenM = Math.max(maxLenM, Number(qS));
+        for (const r of (ct.resources || [])) if (r.unit === 'm' && r.quantity >= 50) maxLenM = Math.max(maxLenM, r.quantity);
+      });
+      if (maxLenM < 50) maxLenM = 600;
+      maxLenM = Math.round(maxLenM * 10) / 10;
+
+      const classifyStageJs = nm => {
+        if (/边仰坡|洞口|截水沟|交桩/.test(nm)) return ['洞口准备', '#64748b', 0, true];
+        if (/管棚|导向墙|超前/.test(nm)) return ['超前支护', '#0284c7', 1, true];
+        if (/开挖|钻爆|掘进|清表|路基/.test(nm)) return ['掌子面开挖/路基', '#dc2626', 2, false];
+        if (/初支|初期支护|喷锚|围护|排桩|管网|雨水|污水/.test(nm)) return ['初期支护/管线', '#2563eb', 3, false];
+        if (/仰拱|底板|水稳|基层/.test(nm)) return ['仰拱/基层', '#0d9488', 4, false];
+        if (/防水|防排水|EVA/.test(nm)) return ['防排水铺挂', '#7c3aed', 5, false];
+        if (/二衬|二次衬砌|衬砌|主体|沥青|面层/.test(nm)) return ['二衬台车/面层', '#ea580c', 6, false];
+        if (/灌浆|沟槽|路面|附属|标线/.test(nm)) return ['回填灌浆/附属', '#16a34a', 7, false];
+        return ['专项推进', '#475569', 8, false];
+      };
+      const stActivities = [], stageReps = [];
+      tasksOut.forEach((ct, idx) => {
+        if (ct.is_summary || ct.milestone || ct.duration <= 0) return;
+        const rt = proj.tasks[idx] || {};
+        const [kind, color, rk, isPortal] = classifyStageJs(ct.name);
+        let s0 = 0, s1 = maxLenM;
+        const sr = parseStationRangeJs(`${ct.name} ${ct.note}`);
+        if (Number.isFinite(Number(rt.station_start_m)) && Number(rt.station_end_m) > 0) {
+          s0 = Math.max(0, Number(rt.station_start_m)); s1 = Math.max(s0, Number(rt.station_end_m));
+        } else if (sr) {
+          [s0, s1] = sr;
+        } else if (isPortal) {
+          const [uS, qS] = splitQtyUnitJs(ct.quantity);
+          s1 = (normalizeResUnitJs(uS) === 'm' && Number(qS) > 5 && Number(qS) <= maxLenM * 0.4) ? Number(qS) : Math.min(50, Math.max(25, maxLenM * 0.08));
+        } else if (/一段|1段|首段|前半/.test(ct.name)) {
+          s0 = 0; s1 = maxLenM * 0.5;
+        } else if (/二段|2段|次段|后半/.test(ct.name)) {
+          s0 = maxLenM * 0.5; s1 = maxLenM;
+        }
+        const spanSpan = Math.max(1, ct.ef - ct.es);
+        const adv = Math.round((Math.abs(s1 - s0) / spanSpan) * 100) / 100;
+        const actObj = {
+          seq: ct.seq, wbs: ct.wbs, name: ct.name, stage_kind: kind, color_hex: color,
+          es: ct.es, ef: ct.ef, start_date: ct.start_date, end_date: ct.end_date,
+          station_start_m: Math.round(s0 * 10) / 10, station_end_m: Math.round(s1 * 10) / 10,
+          daily_advance_m: adv, is_critical: ct.is_critical
+        };
+        if (!isPortal && (s1 - s0) >= maxLenM * 0.35 && rk >= 2 && rk <= 7) stageReps.push([rk, actObj]);
+        stActivities.push(actObj);
+      });
+      stageReps.sort((a, b) => (a[0] - b[0]) || (a[1].es - b[1].es) || (a[1].seq - b[1].seq));
+      const stChecks = [];
+      for (let i = 0; i + 1 < stageReps.length; i++) {
+        const [rk1, f] = stageReps[i], [rk2, b] = stageReps[i + 1];
+        if (rk1 === rk2 && Math.abs(f.station_start_m - b.station_start_m) > 1) continue;
+        const ov0 = Math.max(f.es, b.es), ov1 = Math.min(f.ef, b.ef);
+        if (ov1 <= ov0) continue;
+        const posAt = (ln, d) => ln.station_start_m + (ln.station_end_m - ln.station_start_m) * Math.min(1, Math.max(0, (d - ln.es) / Math.max(1, ln.ef - ln.es)));
+        let minGap = Infinity, minDay = ov0;
+        for (const d of [ov0, Math.floor((ov0 + ov1) / 2), ov1]) {
+          const g = posAt(f, d) - posAt(b, d);
+          if (g < minGap) { minGap = g; minDay = d; }
+        }
+        const gR = Math.round(minGap * 10) / 10, thresh = (rk1 === 2 && rk2 >= 4) ? 25 : 12;
+        const isCol = gR < -0.5, isTight = !isCol && gR < thresh;
+        const note = isCol
+          ? `空间交叉追尾预警：「${b.name}」在第 ${minDay} 日超越前序「${f.name}」达 ${fmtNumG(Math.abs(gR))}m！`
+          : (isTight ? `步距偏紧提醒：「${f.name}」与「${b.name}」最小步距 ${fmtNumG(gR)}m（建议≥${thresh}m）` : `安全流水步距 ≥ ${fmtNumG(gR)}m（受控）`);
+        stChecks.push({ front_seq: f.seq, front_name: f.name, back_seq: b.seq, back_name: b.name, min_gap_m: gR, min_gap_day: minDay, safe_threshold_m: thresh, is_collision: isCol, is_tight_warning: isTight, note });
+      }
+      const spacetime = { total_length_m: maxLenM, station_prefix: 'K', activities: stActivities, step_checks: stChecks };
 
       return {
         overload,
@@ -1988,7 +2270,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         calendar,
         horizon,
         start_date: fmtDateUTC(baseMs),
-        end_date: fmtDateUTC(baseMs + Math.max(0, horizon - 1) * MS_DAY),
+        end_date: endDateStr,
         tasks: tasksOut,
         critLeaves,
         criticalPathCount,
@@ -2001,6 +2283,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         peakDate: fmtDateUTC(baseMs + peakDay * MS_DAY),
         intensityMonths,
         intensitySeries,
+        bananaCurve,
+        spacetime,
         warnings,
         spotlight
       };
@@ -2526,6 +2810,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       const incNet = effView === 'combo' || effView === 'network';
       const incLabor = effView === 'labor' || (effView === 'combo' && sc.peakSingle > 0);
       const incIntensity = effView === 'intensity' || (effView === 'combo' && comboIntensityMode);
+      const incBanana = effView === 'banana';
+      const incSpacetime = effView === 'spacetime';
 
       const allSeries = sc.intensitySeries || [];
       const filteredSeries = allSeries.filter(s => !intensityDimFilter || intensityDimFilter === 'all' || s.category === intensityDimFilter);
@@ -2548,7 +2834,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         ['前置任务', 62, 'middle']
       ];
       const ganttTableW = colsDef.reduce((s, c) => s + c[1], 0); // 656
-      const leftW = incGantt ? ganttTableW : 32;
+      const leftW = incGantt ? ganttTableW : (incSpacetime ? 98 : (incBanana ? 54 : 32));
       const chartW = Math.max(560, dispHorizon * pxDay);
       const margin = 18;
       const frameX = margin, frameY = margin;
@@ -2569,9 +2855,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       const intTrackH = 128;
       const intTracksCount = incIntensity ? Math.max(1, activeIntensitySeries.length) : 0;
       const intensityH = incIntensity ? (intTopRulerH + intTracksCount * intTrackH) : 0;
+      const bananaH = incBanana ? (rulerH + 286) : 0;
+      const spacetimeH = incSpacetime ? (48 + 420 + 36) : 0;
       const footH = (incGantt && !incNet && !incLabor && !incIntensity) ? 28 : 58;
 
-      const frameH = titleH + (incGantt ? rulerH : 0) + ganttH + netH + laborH + intensityH + footH;
+      const frameH = titleH + (incGantt ? rulerH : 0) + ganttH + netH + laborH + intensityH + bananaH + spacetimeH + footH;
       const totalH = frameH + 2 * margin;
       const xAt = d => chartX0 + d * pxDay;
 
@@ -3015,7 +3303,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
               `<text x="${frameX + 10}" y="${curY + 16.2}" font-size="10.5" font-weight="700" fill="#000000">${escHtml(`主要工程量月度施工强度图 · ${s.label}（总量：${fmtNumG(s.total_qty)}${s.unit} / 高峰月：${s.peak_month} 达 ${fmtNumG(s.peak_value)}${s.unit} / ${s.equipment_sizing_hint}）`)}</text>`
             );
             const pTop = curY + 38, pBot = curY + intTrackH - 14, pH = Math.max(40, pBot - pTop);
-            const maxV = Math.max(1, s.peak_value * 1.16);
+            const maxV = Math.max(1, Math.max(s.peak_value, s.redline_cap || 0) * 1.16);
             for (const frac of [0, 0.5, 1]) {
               const gy = pBot - frac * pH;
               out.push(`<line x1="${chartX0}" y1="${gy}" x2="${chartX0 + chartW}" y2="${gy}" stroke="#e2e8f0" stroke-width="0.7" stroke-dasharray="3,3"/>`);
@@ -3028,6 +3316,14 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
               out.push(
                 `<line x1="${chartX0}" y1="${ay}" x2="${chartX0 + chartW}" y2="${ay}" stroke="#0284c7" stroke-width="1.0" stroke-dasharray="5,3"/>`,
                 `<text x="${chartX0 + chartW - 6}" y="${Math.max(pTop + 6, ay - 3.5)}" text-anchor="end" font-size="9" font-weight="600" fill="#0369a1">月均 ${fmtNumG(s.avg_monthly)}${escHtml(s.unit)}</text>`
+              );
+            }
+            if (s.redline_cap > 0) {
+              const ry = pBot - Math.min(1, s.redline_cap / maxV) * pH;
+              const rlNote = (s.over_redline_months && s.over_redline_months.length) ? `超红线${s.over_redline_months.length}个月!` : '产能受控';
+              out.push(
+                `<line class="intensity-redline" x1="${chartX0}" y1="${ry}" x2="${chartX0 + chartW}" y2="${ry}" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="7,3"/>`,
+                `<text x="${chartX0 + chartW - 6}" y="${Math.max(pTop + 6, ry - 4)}" text-anchor="end" font-size="9.2" font-weight="700" fill="#dc2626">产能红线 ${fmtNumG(s.redline_cap)}${escHtml(s.unit)}/月 (${escHtml(rlNote)})</text>`
               );
             }
             mBuckets.forEach((mb, mi) => {
@@ -3043,13 +3339,14 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
               const bx = mx1 + (mw - bw) * 0.5;
               const bh = Math.max(2.5, Math.min(1, mv / maxV) * pH);
               const by = pBot - bh;
+              const isOverRl = s.redline_cap > 0 && mv > s.redline_cap + 0.05;
               const isPeak = mb.month === s.peak_month && Math.abs(mv - s.peak_value) <= 0.2;
-              const fillC = isPeak ? '#fecaca' : '#dbeafe';
-              const strokeC = isPeak ? '#dc2626' : '#1d4ed8';
-              const txtC = isPeak ? '#b91c1c' : '#1e3a8a';
-              const valTxt = (isPeak && mw >= 54) ? `高峰 ${fmtNumG(mv)}${s.unit}` : (mw >= 38 ? `${fmtNumG(mv)}${s.unit}` : fmtNumG(mv));
+              const fillC = isOverRl ? '#fee2e2' : (isPeak ? '#fecaca' : '#dbeafe');
+              const strokeC = (isOverRl || isPeak) ? '#dc2626' : '#1d4ed8';
+              const txtC = isOverRl ? '#991b1b' : (isPeak ? '#b91c1c' : '#1e3a8a');
+              const valTxt = (isOverRl && mw >= 54) ? `超限 ${fmtNumG(mv)}${s.unit}` : ((isPeak && mw >= 54) ? `高峰 ${fmtNumG(mv)}${s.unit}` : (mw >= 38 ? `${fmtNumG(mv)}${s.unit}` : fmtNumG(mv)));
               out.push(
-                `<rect class="intensity-bar" data-month="${escHtml(mb.month)}" data-category="${escHtml(s.category)}" x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${fillC}" stroke="${strokeC}" stroke-width="1.1"><title>${escHtml(`${mb.label} · ${s.label}: ${fmtNumG(mv)}${s.unit}`)}</title></rect>`,
+                `<rect class="intensity-bar" data-month="${escHtml(mb.month)}" data-category="${escHtml(s.category)}" data-over-redline="${isOverRl ? '1' : '0'}" x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${fillC}" stroke="${strokeC}" stroke-width="${isOverRl ? '1.6' : '1.1'}"><title>${escHtml(`${mb.label} · ${s.label}: ${fmtNumG(mv)}${s.unit}`)}</title></rect>`,
                 `<text x="${(bx + bw * 0.5).toFixed(1)}" y="${Math.max(curY + 34, by - 3.5).toFixed(1)}" text-anchor="middle" font-size="9.2" font-weight="700" fill="${txtC}">${escHtml(valTxt)}</text>`
               );
             });
@@ -3057,6 +3354,149 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
             out.push(`<line x1="${frameX}" y1="${curY}" x2="${frameX + frameW}" y2="${curY}" stroke="#000000" stroke-width="1.0"/>`);
           }
         }
+      }
+
+      // 3C. CUMULATIVE S-CURVE & EARLIEST/LATEST BANANA ENVELOPE (`banana`)
+      if (incBanana) {
+        draw2TierRuler(curY, false, true);
+        curY += rulerH;
+        out.push(`<line x1="${frameX}" y1="${curY}" x2="${frameX + frameW}" y2="${curY}" stroke="#000000" stroke-width="0.9"/>`);
+        const bTrackH = 286;
+        const bc = sc.bananaCurve || { daily_es_pct: [0, 100], daily_ls_pct: [0, 100], monthly_points: [], envelope_status: '' };
+        const stTxt = bc.envelope_status ? ` ｜ 当前实际完成 ${bc.actual_pct}%（${bc.envelope_status}）` : ' ｜ 红实线 ES 最早曲线与橙虚线 LS 最晚曲线围成进度受控香蕉安全区';
+        out.push(
+          `<rect x="${frameX}" y="${curY}" width="${frameW}" height="26" fill="#f8fafc" stroke="#000000" stroke-width="0.8"/>`,
+          `<text x="${frameX + 12}" y="${curY + 17.2}" font-size="11" font-weight="700" fill="#000000">${escHtml(`工程累计完成百分比 S 曲线与最早/最晚香蕉包络图（Banana Curve）${stTxt}`)}</text>`
+        );
+        const pTop = curY + 42, pBot = curY + bTrackH - 22, pH = Math.max(120, pBot - pTop);
+        for (const pct of [0, 20, 40, 60, 80, 100]) {
+          const gy = pBot - (pct / 100) * pH;
+          out.push(
+            `<line x1="${chartX0}" y1="${gy}" x2="${chartX0 + chartW}" y2="${gy}" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="3,3"/>`,
+            `<text x="${chartX0 - 8}" y="${gy + 3.2}" text-anchor="end" font-size="9.5" fill="#334155">${pct}%</text>`
+          );
+        }
+        const esP = bc.daily_es_pct || [], lsP = bc.daily_ls_pct || [];
+        if (esP.length >= 2 && esP.length === lsP.length) {
+          const polyPts = [];
+          const esPath = esP.map((pe, di) => {
+            const px = xAt(di).toFixed(1), py = (pBot - (pe / 100) * pH).toFixed(1);
+            polyPts.push(`${px},${py}`);
+            return `${di === 0 ? 'M' : 'L'} ${px} ${py}`;
+          });
+          const lsPath = lsP.map((pl, di) => {
+            const px = xAt(di).toFixed(1), py = (pBot - (pl / 100) * pH).toFixed(1);
+            return `${di === 0 ? 'M' : 'L'} ${px} ${py}`;
+          });
+          for (let di = lsP.length - 1; di >= 0; di--) {
+            polyPts.push(`${xAt(di).toFixed(1)},${(pBot - (lsP[di] / 100) * pH).toFixed(1)}`);
+          }
+          out.push(
+            `<polygon class="banana-envelope" points="${polyPts.join(' ')}" fill="#fef3c7" fill-opacity="0.62"/>`,
+            `<path class="banana-es" d="${esPath.join(' ')}" fill="none" stroke="#dc2626" stroke-width="2.2"/>`,
+            `<path class="banana-ls" d="${lsPath.join(' ')}" fill="none" stroke="#d97706" stroke-width="2.0" stroke-dasharray="6,3.5"/>`
+          );
+          for (const mp of (bc.monthly_points || [])) {
+            const mx = xAt(mp.end_offset), ey = pBot - (mp.es_pct / 100) * pH, ly = pBot - (mp.ls_pct / 100) * pH;
+            out.push(
+              `<line x1="${mx}" y1="${pTop - 6}" x2="${mx}" y2="${pBot + 12}" stroke="#cbd5e1" stroke-width="0.6" stroke-dasharray="2,3"/>`,
+              `<circle cx="${mx}" cy="${ey}" r="2.6" fill="#dc2626"/>`,
+              `<circle cx="${mx}" cy="${ly}" r="2.4" fill="#d97706"/>`,
+              `<text x="${mx}" y="${Math.max(pTop + 6, ey - 5)}" text-anchor="middle" font-size="8.6" font-weight="700" fill="#b91c1c">${Math.round(mp.es_pct)}%</text>`
+            );
+            if (Math.abs(ey - ly) >= 11) {
+              out.push(`<text x="${mx}" y="${Math.min(pBot - 2, ly + 11)}" text-anchor="middle" font-size="8.4" fill="#b45309">${Math.round(mp.ls_pct)}%</text>`);
+            }
+          }
+          if (bc.actual_day_offset !== null && bc.actual_pct !== null) {
+            const ax = xAt(bc.actual_day_offset), ay = pBot - (bc.actual_pct / 100) * pH;
+            out.push(
+              `<circle class="banana-actual" cx="${ax}" cy="${ay}" r="4.5" fill="#16a34a" stroke="#ffffff" stroke-width="1.4"/>`,
+              `<text x="${ax + 7}" y="${Math.min(pBot - 4, Math.max(pTop + 10, ay + 3.5))}" font-size="9.5" font-weight="700" fill="#15803d">${escHtml(`实际 ${bc.actual_pct}% (${bc.envelope_status})`)}</text>`
+            );
+          }
+        }
+        curY += bTrackH;
+        out.push(`<line x1="${frameX}" y1="${curY}" x2="${frameX + frameW}" y2="${curY}" stroke="#000000" stroke-width="1.0"/>`);
+      }
+
+      // 3D. LINEAR ENGINEERING TIME-LOCATION SLOPE CHART (`spacetime` · 铁路/隧洞/道路形象进度时空斜率图)
+      if (incSpacetime) {
+        const st = sc.spacetime || { total_length_m: 600, station_prefix: 'K', activities: [], step_checks: [] };
+        const maxM = Math.max(100, st.total_length_m || 600);
+        const stHdrH = 48, bodyH = 420, stepBarH = 36;
+        const fmtSt = mv => {
+          const ti = Math.round(mv), km = Math.floor(ti / 1000), rem = String(Math.abs(ti % 1000)).padStart(3, '0');
+          return `${st.station_prefix || 'K'}${km}+${rem}`;
+        };
+        const padL = 24, padR = 34, plotW = Math.max(400, chartW - padL - padR);
+        const xSt = mv => chartX0 + padL + (Math.min(maxM, Math.max(0, mv)) / maxM) * plotW;
+        const yTopP = curY + stHdrH + 16, yBotP = curY + stHdrH + bodyH - 16, plotH = Math.max(260, yBotP - yTopP);
+        const yTm = dv => yTopP + (Math.min(horizon, Math.max(0, dv)) / Math.max(1, horizon)) * plotH;
+
+        out.push(
+          `<rect x="${frameX}" y="${curY}" width="${frameW}" height="${stHdrH}" fill="#f8fafc" stroke="#000000" stroke-width="0.8"/>`,
+          `<line x1="${chartX0}" y1="${curY}" x2="${chartX0}" y2="${curY + stHdrH + bodyH}" stroke="#000000" stroke-width="0.9"/>`,
+          `<text x="${frameX + leftW * 0.5}" y="${curY + 29}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">时间 \\ 桩号</text>`,
+          `<rect x="${xSt(0)}" y="${curY + 8}" width="${plotW}" height="14" rx="3" fill="#e2e8f0" stroke="#475569" stroke-width="0.9"/>`,
+          `<text x="${xSt(maxM * 0.5)}" y="${curY + 18.5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1e293b">${escHtml(`线性工程纵断面里程标尺（${fmtSt(0)} ～ ${fmtSt(maxM)} · 全长 ${fmtNumG(maxM)}m · 推进方向 ➔）`)}</text>`
+        );
+        const rawStep = maxM / 6;
+        const tickStep = rawStep <= 50 ? 50 : (rawStep <= 100 ? 100 : (rawStep <= 200 ? 200 : (rawStep <= 500 ? 500 : 1000)));
+        for (let mc = 0; mc <= maxM + 0.1;) {
+          const sx = xSt(mc);
+          out.push(
+            `<line x1="${sx}" y1="${curY + stHdrH}" x2="${sx}" y2="${curY + stHdrH + bodyH}" stroke="#cbd5e1" stroke-width="0.8" stroke-dasharray="3,3"/>`,
+            `<text x="${sx}" y="${curY + 41}" text-anchor="middle" font-size="9.6" font-weight="700" fill="#0f172a">${escHtml(fmtSt(mc))}</text>`
+          );
+          if (Math.abs(mc - maxM) < 0.5) break;
+          mc = Math.min(maxM, mc + tickStep);
+        }
+        for (const mb of (sc.intensityMonths || [])) {
+          const yy = yTm(mb.start_offset);
+          out.push(
+            `<line x1="${frameX}" y1="${yy}" x2="${frameX + frameW}" y2="${yy}" stroke="#e2e8f0" stroke-width="0.8"/>`,
+            `<text x="${frameX + leftW * 0.5}" y="${yy + 13}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155">${escHtml(mb.month)}</text>`
+          );
+        }
+        st.activities.forEach((act, idx) => {
+          const x1 = xSt(act.station_start_m), y1 = yTm(act.es), x2 = xSt(act.station_end_m), y2 = yTm(act.ef);
+          const tPos = 0.28 + (idx % 5) * 0.11;
+          const lx = Math.min(frameX + frameW - 75, Math.max(chartX0 + 70, x1 + (x2 - x1) * tPos));
+          const ly = Math.min(yBotP - 4, Math.max(yTopP + 10, y1 + (y2 - y1) * tPos - 5));
+          out.push(
+            `<g class="spacetime-line svg-task-hit" data-seq="${act.seq}" opacity="${opOf(act.seq)}">`,
+            `<title>${escHtml(`[${act.seq}] ${act.name}｜${fmtSt(act.station_start_m)}~${fmtSt(act.station_end_m)}｜${act.start_date}~${act.end_date}｜日进尺 ${fmtNumG(act.daily_advance_m)}m/d`)}</title>`,
+            `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${act.color_hex}" stroke-width="${act.is_critical ? '2.5' : '1.9'}"/>`,
+            `<circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="2.8" fill="${act.color_hex}"/>`,
+            `<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="2.8" fill="${act.color_hex}"/>`,
+            `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="9.2" font-weight="700" fill="${act.color_hex}" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">${escHtml(`[${act.seq}] ${act.name.slice(0, 11)} (${fmtNumG(act.daily_advance_m)}m/d)`)}</text>`,
+            `</g>`
+          );
+        });
+        const actBySeq = Object.fromEntries(st.activities.map(a => [a.seq, a]));
+        for (const chk of (st.step_checks || [])) {
+          const fa = actBySeq[chk.front_seq], ba = actBySeq[chk.back_seq];
+          if (!fa || !ba) continue;
+          const posAt = (a, d) => a.station_start_m + (a.station_end_m - a.station_start_m) * Math.min(1, Math.max(0, (d - a.es) / Math.max(1, a.ef - a.es)));
+          const fx = xSt(posAt(fa, chk.min_gap_day)), bx = xSt(posAt(ba, chk.min_gap_day)), cyS = yTm(chk.min_gap_day);
+          const cHex = chk.is_collision ? '#dc2626' : (chk.is_tight_warning ? '#d97706' : '#0f766e');
+          const bTxt = chk.is_collision ? `追尾越界 ${fmtNumG(Math.abs(chk.min_gap_m))}m!` : `↔步距 ${fmtNumG(chk.min_gap_m)}m`;
+          out.push(
+            `<line class="spacetime-step" x1="${bx.toFixed(1)}" y1="${cyS.toFixed(1)}" x2="${fx.toFixed(1)}" y2="${cyS.toFixed(1)}" stroke="${cHex}" stroke-width="1.3" stroke-dasharray="3,2"/>`,
+            `<text x="${((fx + bx) * 0.5).toFixed(1)}" y="${(cyS - 3.5).toFixed(1)}" text-anchor="middle" font-size="8.6" font-weight="700" fill="${cHex}" stroke="#ffffff" stroke-width="2.2" paint-order="stroke">${escHtml(bTxt)}</text>`
+          );
+        }
+        curY += stHdrH + bodyH;
+        const stepNote = (st.step_checks && st.step_checks.length)
+          ? `时空步距安全校核：${st.step_checks.slice(0, 3).map(c => c.note).join(' ｜ ')}`
+          : '时空步距校核：各工序按序推进，无空间追尾冲突。';
+        out.push(
+          `<rect x="${frameX}" y="${curY}" width="${frameW}" height="${stepBarH}" fill="#f8fafc" stroke="#000000" stroke-width="0.8"/>`,
+          `<text x="${frameX + 12}" y="${curY + 22}" font-size="10" font-weight="600" fill="#0f172a">${escHtml(stepNote)}</text>`
+        );
+        curY += stepBarH;
+        out.push(`<line x1="${frameX}" y1="${curY}" x2="${frameX + frameW}" y2="${curY}" stroke="#000000" stroke-width="1.0"/>`);
       }
 
       // 4. AUTHENTIC ENGINEERING FOOTER
@@ -3347,8 +3787,13 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       if (intH > 0 && primaryInt) {
         const yIntBot = curBotTop - intH;
         text(m + 5, curBotTop - 7.5, `月度施工强度图 · ${primaryInt.label} (总量:${fmtNumG(primaryInt.total_qty)}${primaryInt.unit} 高峰:${primaryInt.peak_month} ${fmtNumG(primaryInt.peak_value)}${primaryInt.unit})`, 2.9, '11_INTENSITY_CHART');
-        const pBot = yIntBot + 7.5, pH = Math.max(18, curBotTop - 13 - pBot), maxV = Math.max(1, primaryInt.peak_value * 1.15);
+        const pBot = yIntBot + 7.5, pH = Math.max(18, curBotTop - 13 - pBot), maxV = Math.max(1, Math.max(primaryInt.peak_value, primaryInt.redline_cap || 0) * 1.15);
         line(cx0, pBot, xAt(sc.horizon), pBot, '1_TIME_AXIS');
+        if (primaryInt.redline_cap > 0) {
+          const ry = pBot + Math.min(1, primaryInt.redline_cap / maxV) * pH;
+          line(cx0, ry, xAt(sc.horizon), ry, '3_CRITICAL_PATH', 'DASHED');
+          text(xAt(sc.horizon) - 18, ry + 1.2, `红线 ${fmtNumG(primaryInt.redline_cap)}${primaryInt.unit}`, 2.2, '3_CRITICAL_PATH', true);
+        }
         sc.intensityMonths.forEach((mb, mi) => {
           const mv = primaryInt.monthly_values[mi] || 0;
           const mx1 = xAt(mb.start_offset), mx2 = xAt(mb.end_offset), mw = Math.max(2, mx2 - mx1);
@@ -3357,7 +3802,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           const padX = Math.max(0.8, Math.min(3.5, mw * 0.12));
           const bw = Math.max(1.5, mw - 2 * padX), bx = mx1 + (mw - bw) * 0.5;
           const bh = Math.max(1.2, Math.min(1, mv / maxV) * pH);
-          const bLay = mb.month === primaryInt.peak_month ? '3_CRITICAL_PATH' : '11_INTENSITY_CHART';
+          const bLay = ((primaryInt.redline_cap > 0 && mv > primaryInt.redline_cap + 0.05) || mb.month === primaryInt.peak_month) ? '3_CRITICAL_PATH' : '11_INTENSITY_CHART';
           rect(bx, pBot, bw, bh, bLay);
           text(bx + bw * 0.5, pBot + bh + 1.4, `${fmtNumG(mv)}${primaryInt.unit}`, 2.2, bLay, true);
         });
@@ -3372,7 +3817,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         ['2_WBS_TABLE', 7, 'CONTINUOUS'], ['3_CRITICAL_PATH', 1, 'CONTINUOUS'], ['4_GANTT_BLUE', 5, 'CONTINUOUS'],
         ['5_ADM_NORMAL_WORK', 7, 'CONTINUOUS'], ['6_DUMMY_WORK', 7, 'DASHED'], ['7_EVENT_NODES', 7, 'CONTINUOUS'],
         ['8_LABOR_CURVE', 7, 'CONTINUOUS'], ['9_TEXT_NOTES', 7, 'CONTINUOUS'], ['10_FRONTLINE', 1, 'DASHED'],
-        ['11_INTENSITY_CHART', 3, 'CONTINUOUS']
+        ['11_INTENSITY_CHART', 3, 'CONTINUOUS'], ['12_SCURVE_BANANA', 2, 'CONTINUOUS'], ['13_SPACETIME_SLOPE', 6, 'CONTINUOUS']
       ];
       return [
         '0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n9\n$DWGCODEPAGE\n3\nUTF-8\n0\nENDSEC',
@@ -5975,8 +6420,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       const ext = file.name.toLowerCase().split('.').pop();
       const stem = file.name.replace(/\.[^.]+$/, '');
       try {
-        if (ext === 'mpp') {
+        if (false) {
+        } else if (ext === 'mpp') {
           importMsProjectMppBuffer(await file.arrayBuffer(), stem);
+        } else if (ext === 'gzp' || ext === 'zpet') {
+          await importGzpBuffer(await file.arrayBuffer(), stem);
         } else if (ext === 'xer') {
           importPrimaveraXerBuffer(await file.arrayBuffer(), stem);
         } else if (ext === 'xlsx') {
@@ -6136,16 +6584,33 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     });
     window.addEventListener('afterprint', () => $('printPages').replaceChildren());
 
+    let activePlanMdMode = 'ch34';
+    function refreshPlanMdDialogText() {
+      $('btnPlanModeCh34').setAttribute('aria-pressed', String(activePlanMdMode === 'ch34'));
+      $('btnPlanModeCh3').setAttribute('aria-pressed', String(activePlanMdMode === 'ch3'));
+      $('btnPlanModeCh4').setAttribute('aria-pressed', String(activePlanMdMode === 'ch4'));
+      if (activePlanMdMode === 'ch3') {
+        $('txtPlanMd').value = buildPlanChapter3Md(sched);
+      } else if (activePlanMdMode === 'ch4') {
+        $('txtPlanMd').value = buildPlanChapter4Md(sched);
+      } else {
+        $('txtPlanMd').value = `# 第3章 施工进度计划\n\n${buildPlanChapter3Md(sched)}\n\n${buildPlanChapter4Md(sched)}`;
+      }
+    }
+    $('btnPlanModeCh34').onclick = () => { activePlanMdMode = 'ch34'; refreshPlanMdDialogText(); };
+    $('btnPlanModeCh3').onclick = () => { activePlanMdMode = 'ch3'; refreshPlanMdDialogText(); };
+    $('btnPlanModeCh4').onclick = () => { activePlanMdMode = 'ch4'; refreshPlanMdDialogText(); };
     $('btnExportPlanMd').addEventListener('click', () => {
-      $('txtPlanMd').value = buildPlanChapter3Md(sched);
+      refreshPlanMdDialogText();
       $('dlgPlanMd').showModal();
     });
     $('btnCopyPlanMd').addEventListener('click', async () => {
       await navigator.clipboard.writeText($('txtPlanMd').value);
-      toast('已复制《表3.1-1》与进度综述，可直接粘贴进施工方案！');
+      toast('已复制施工方案进度与资源配置闭合表 Markdown！');
     });
     $('btnDownloadPlanMd').addEventListener('click', () => {
-      downloadBlob(new Blob([$('txtPlanMd').value], { type: 'text/markdown;charset=utf-8' }), `${safeStem()}_第3章施工进度计划表3.1-1.md`);
+      const suffix = activePlanMdMode === 'ch3' ? '第3章施工进度计划表3.1-1' : (activePlanMdMode === 'ch4' ? '第4章资源配置计划四表' : '第3及4章进度资源闭合合册');
+      downloadBlob(new Blob([$('txtPlanMd').value], { type: 'text/markdown;charset=utf-8' }), `${safeStem()}_${suffix}.md`);
     });
 
     $('btnExportXer').addEventListener('click', () => {
@@ -6782,10 +7247,22 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       const months = sched.intensityMonths || [];
       const series = sched.intensitySeries || [];
       const sumEl = $('intensityKpiSummary');
+      const mixEl = $('concreteMixSummary');
       if (!series.length) {
-        sumEl.textContent = '当前尚未识别到混凝土(m³)、土石方(m³)、钢筋(t)或面层(m²)工程量，请在上方选择任意工序挂载主材定额。';
+        sumEl.textContent = '当前尚未识别到混凝土(m³)、土石方(m³)、钢筋(t)或面层(m²)工程量，请在上方选择任意工序挂载主材定额，或点击「从 Excel 工程量清单批量智能挂量」。';
+        mixEl.hidden = true;
       } else {
-        sumEl.textContent = `全周期跨越 ${months.length} 个日历月（${months[0]?.month || ''} ～ ${months[months.length - 1]?.month || ''}）｜已纳入 ${series.length} 大主控工程量维度｜各月分摊之和 100% 闭合等于工序总工程量。`;
+        const overTotal = series.reduce((a, s) => a + ((s.over_redline_months || []).length), 0);
+        const rlBadge = overTotal > 0 ? `｜⚠ 存在 ${overTotal} 个月超出月产能红线，可点击「一键削峰填谷」平滑！` : '｜各月产能均在可控范围';
+        sumEl.textContent = `全周期跨越 ${months.length} 个日历月（${months[0]?.month || ''} ～ ${months[months.length - 1]?.month || ''}）｜已纳入 ${series.length} 大主控工程量维度｜各月分摊之和 100% 闭合等于工序总工程量${rlBadge}。`;
+        const conc = series.find(s => s.category === 'concrete' && s.concrete_mix);
+        if (conc && conc.concrete_mix) {
+          const mx = conc.concrete_mix;
+          mixEl.hidden = false;
+          mixEl.textContent = `砂石骨料与胶凝材料派生平衡（按混凝土总量 ${fmtNumG(conc.total_qty)}m³ · 高峰月 ${conc.peak_month} 达 ${fmtNumG(conc.peak_value)}m³ 折算）：全周期需散装水泥 ${fmtNumG(mx.cement_total_t)}t（高峰月 ${fmtNumG(mx.cement_peak_t)}t）、粉煤灰 ${fmtNumG(mx.flyash_total_t)}t、机制砂 ${fmtNumG(mx.sand_total_t)}t（高峰月 ${fmtNumG(mx.sand_peak_t)}t）、级配碎石 ${fmtNumG(mx.gravel_total_t)}t（高峰月 ${fmtNumG(mx.gravel_peak_t)}t，毛料加工月峰值 ${fmtNumG(mx.raw_quarry_peak_t)}t）。`;
+        } else {
+          mixEl.hidden = true;
+        }
       }
 
       const thead = $('intMonthThead');
@@ -6821,7 +7298,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
             const mv = s.monthly_values[mi] || 0;
             const td = tr.insertCell();
             td.textContent = mv <= 0 ? '0' : fmtNumG(mv);
-            if (mv > 0 && mb.month === s.peak_month && Math.abs(mv - s.peak_value) <= 0.2) td.className = 'peak-cell';
+            const isOver = s.redline_cap > 0 && mv > s.redline_cap + 0.05;
+            if (isOver || (mv > 0 && mb.month === s.peak_month && Math.abs(mv - s.peak_value) <= 0.2)) td.className = 'peak-cell';
           });
         }
       }
@@ -6841,7 +7319,27 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           const tdPk = tr.insertCell();
           tdPk.textContent = `${fmtNumG(s.peak_value)} ${s.unit}/月`;
           tdPk.style.fontWeight = '700';
-          tr.insertCell().textContent = '1.15';
+
+          const tdRl = tr.insertCell();
+          const inpRl = document.createElement('input');
+          inpRl.type = 'number';
+          inpRl.min = '0';
+          inpRl.step = 'any';
+          inpRl.placeholder = '不限';
+          inpRl.value = s.redline_cap > 0 ? String(s.redline_cap) : '';
+          inpRl.style.width = '88px';
+          inpRl.setAttribute('aria-label', `${s.label} 月产能红线`);
+          inpRl.onchange = () => {
+            const v = Number(inpRl.value) || 0;
+            editing = null;
+            project.meta.capacity_redlines = project.meta.capacity_redlines || {};
+            if (v > 0) project.meta.capacity_redlines[s.category] = v;
+            else delete project.meta.capacity_redlines[s.category];
+            refreshVisualsOnly();
+            renderIntensityDialog(Number($('intTaskSelect').value) || 0);
+          };
+          tdRl.append(inpRl, (s.over_redline_months && s.over_redline_months.length) ? ` ⚠超${s.over_redline_months.length}月` : ` ${s.unit}`);
+          if (s.over_redline_months && s.over_redline_months.length) tdRl.style.color = 'var(--crit)';
 
           const tdCap = tr.insertCell();
           const inpCap = document.createElement('input');
@@ -6849,7 +7347,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           inpCap.min = '1';
           inpCap.step = 'any';
           inpCap.value = String(s.unit_cap);
-          inpCap.style.width = '96px';
+          inpCap.style.width = '92px';
           inpCap.setAttribute('aria-label', `${s.label} 单套设备月有效产能`);
           inpCap.onchange = () => {
             const v = Number(inpCap.value);
@@ -6930,8 +7428,1293 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       viewMode = 'intensity';
       document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === 'intensity'));
       refreshVisualsOnly(sched);
-      $('drawings').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('drawings').scrollIntoView({ behavior: 'auto', block: 'start' });
     };
+
+    /* =====================================================================
+       8. OPENZEBRA v2.7 FLAGSHIP MODULES (A: .gzp & BoQ, B: Peak-Shaving Leveling,
+          C: Master<->Subschedule Slicer & Refiner, E: @数字员工 NL Mutator, F: Ch4 Tables)
+       ===================================================================== */
+
+    // --- Module A1: Pure-JS .gzp / .zpet Open Container Reader & Exporter ---
+    function crc32Bytes(u8) {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < u8.length; i++) {
+        c ^= u8[i];
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      }
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function buildOpenGzpZipBytes() {
+      const enc = new TextEncoder();
+      const files = [
+        ['project.json', enc.encode(JSON.stringify({ schema: 'open-zebra/v1', ...project }, null, 2))],
+        ['schedule.xml', enc.encode(buildMsProjectXml(sched))],
+        ['manifest.json', enc.encode(JSON.stringify({ container: 'open-zebra-gzp/v2.7', project_name: project.meta.project_name, task_count: sched.tasks.length }, null, 2))]
+      ];
+      const parts = [], central = [];
+      let offset = 0;
+      for (const [fname, data] of files) {
+        const nb = enc.encode(fname), crc = crc32Bytes(data);
+        const lh = new Uint8Array(30 + nb.length);
+        const lv = new DataView(lh.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, data.length, true);
+        lv.setUint32(22, data.length, true);
+        lv.setUint16(26, nb.length, true);
+        lh.set(nb, 30);
+        parts.push(lh, data);
+
+        const ch = new Uint8Array(46 + nb.length);
+        const cv = new DataView(ch.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, data.length, true);
+        cv.setUint32(24, data.length, true);
+        cv.setUint16(28, nb.length, true);
+        cv.setUint32(42, offset, true);
+        ch.set(nb, 46);
+        central.push(ch);
+        offset += lh.length + data.length;
+      }
+      const cdLen = central.reduce((s, b) => s + b.length, 0);
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, files.length, true);
+      ev.setUint16(10, files.length, true);
+      ev.setUint32(12, cdLen, true);
+      ev.setUint32(16, offset, true);
+      return new Blob([...parts, ...central, eocd], { type: 'application/octet-stream' });
+    }
+
+    $('btnExportGzp').onclick = () => {
+      downloadBlob(buildOpenGzpZipBytes(), `${safeStem()}_斑马开放包.gzp`);
+      toast('已导出斑马互通开放项目包 (.gzp)！');
+    };
+
+    function readPbVarintJs(u8, pos) {
+      let val = 0, shift = 0;
+      while (pos < u8.length && shift < 53) {
+        const b = u8[pos++];
+        val += (b & 0x7f) * (2 ** shift);
+        if ((b & 0x80) === 0) return [val, pos];
+        shift += 7;
+      }
+      return null;
+    }
+
+    async function importGzpBuffer(arrayBuffer, stem) {
+      const u8 = new Uint8Array(arrayBuffer);
+      // 1. Detect Glodon DRM v2 Protobuf envelope (0x08 0x02 0x12)
+      if (u8.length >= 28 && u8[0] === 0x08 && u8[1] === 0x02 && u8[2] === 0x12) {
+        const hdr = readPbVarintJs(u8, 3);
+        if (hdr) {
+          let [hdrLen, p] = hdr, uncomp = 0;
+          const endP = p + hdrLen;
+          while (p < endP && p < u8.length) {
+            const tr = readPbVarintJs(u8, p);
+            if (!tr) break;
+            const [tag, p1] = tr; p = p1;
+            if ((tag & 7) === 0) {
+              const vr = readPbVarintJs(u8, p);
+              if (!vr) break;
+              if ((tag >> 3) === 1) uncomp = vr[0];
+              p = vr[1];
+            } else if ((tag & 7) === 2) {
+              const lr = readPbVarintJs(u8, p);
+              if (!lr) break;
+              p = lr[1] + lr[0];
+            } else break;
+          }
+          const kb = Math.max(1, Math.round(uncomp / 1024));
+          throw new Error(`检测到广联达斑马云端账号加密容器 v2（原始数据约 ${kb} KB）；请在斑马中点「导出 → Project(.xml) 或 Excel(.xlsx)」后拖入即可 100% 还原！`);
+        }
+      }
+      // 2. ZIP container (.gzp / .zpet / renamed .xlsx)
+      if (u8.length >= 4 && u8[0] === 0x50 && u8[1] === 0x4b && u8[2] === 0x03 && u8[3] === 0x04) {
+        const dv = new DataView(arrayBuffer);
+        const entries = {};
+        let pos = 0;
+        while (pos + 30 <= u8.length && dv.getUint32(pos, true) === 0x04034b50) {
+          const method = dv.getUint16(pos + 8, true);
+          const compSize = dv.getUint32(pos + 18, true);
+          const nameLen = dv.getUint16(pos + 26, true);
+          const extraLen = dv.getUint16(pos + 28, true);
+          const name = new TextDecoder().decode(u8.subarray(pos + 30, pos + 30 + nameLen));
+          const ds0 = pos + 30 + nameLen + extraLen;
+          const slice = u8.subarray(ds0, ds0 + compSize);
+          if (method === 0) entries[name] = slice;
+          else if (method === 8 && typeof DecompressionStream !== 'undefined') {
+            const ds = new DecompressionStream('deflate-raw');
+            const w = ds.writable.getWriter(); w.write(slice); w.close();
+            entries[name] = new Uint8Array(await new Response(ds.readable).arrayBuffer());
+          }
+          pos = ds0 + compSize;
+        }
+        if (entries['xl/workbook.xml']) {
+          const rows = await parseXlsxInBrowser(arrayBuffer);
+          return importRowsMatrix(rows, stem);
+        }
+        if (entries['project.json']) {
+          const d = JSON.parse(new TextDecoder().decode(entries['project.json']));
+          if (Array.isArray(d.tasks) && d.tasks.length) {
+            const { tasks, ...meta } = d;
+            project = { meta: d.meta || meta, tasks };
+            spotlightSeq = 0; foldedSeqs.clear();
+            syncMetaInputs(); rebuildAll();
+            return toast(`已加载斑马开放包 (.gzp)：${project.meta.project_name}`);
+          }
+        }
+        const xmlKey = Object.keys(entries).find(k => k.toLowerCase().endsWith('.xml'));
+        if (xmlKey) return importMsProjectXmlText(new TextDecoder().decode(entries[xmlKey]), stem);
+        const jsonKey = Object.keys(entries).find(k => k.toLowerCase().endsWith('.json') && k !== 'manifest.json');
+        if (jsonKey) {
+          const d = JSON.parse(new TextDecoder().decode(entries[jsonKey]));
+          if (Array.isArray(d.tasks) && d.tasks.length) {
+            project = { meta: d.meta || d, tasks: d.tasks };
+            spotlightSeq = 0; foldedSeqs.clear();
+            syncMetaInputs(); rebuildAll();
+            return toast(`已加载斑马开放包 (.gzp)：${project.meta.project_name}`);
+          }
+        }
+      }
+      // 3. GZIP container (0x1f 0x8b)
+      let rawPayload = u8;
+      if (u8.length >= 2 && u8[0] === 0x1f && u8[1] === 0x8b && typeof DecompressionStream !== 'undefined') {
+        const ds = new DecompressionStream('gzip');
+        const w = ds.writable.getWriter(); w.write(u8); w.close();
+        rawPayload = new Uint8Array(await new Response(ds.readable).arrayBuffer());
+      }
+      const txt = new TextDecoder().decode(rawPayload).trim();
+      if (txt.startsWith('{')) {
+        const d = JSON.parse(txt);
+        if (Array.isArray(d.tasks) && d.tasks.length) {
+          project = { meta: d.meta || d, tasks: d.tasks };
+          spotlightSeq = 0; foldedSeqs.clear();
+          syncMetaInputs(); rebuildAll();
+          return toast(`已导入 .gzp 进度项目：${project.meta.project_name}`);
+        }
+      }
+      if (txt.startsWith('<')) return importMsProjectXmlText(txt, stem);
+      throw new Error('该 .gzp 为私有加密格式，请在斑马中导出为 .xml 或 .xlsx 后拖入');
+    }
+
+    // --- Module F: Chapter 4 Resource Configuration Four-Table Generator ---
+    function buildPlanChapter4Md(sc) {
+      const months = (sc.intensityMonths || []).map(m => m.month);
+      const horizon = Math.max(1, sc.horizon);
+      const clean = s => String(s || '').replace(/\|/g, '｜').replace(/`/g, '');
+      const decompTrades = nm => {
+        if (/钻爆|洞挖|掘进/.test(nm)) return [['凿岩风钻及台车操作工', '特种熟练作业', 0.35], ['爆破作业工及安全员', '持公安爆破作业证', 0.15], ['挖装出渣机械司助', '持特种机械操作证', 0.25], ['辅助及文明施工普工', '三级安全教育合格', 0.25]];
+        if (/开挖|土方|清表|路基/.test(nm)) return [['挖掘装载及运输司助', '持工程机械操作证', 0.40], ['测量放线及修坡技工', '持工程测量上岗证', 0.20], ['现场配合及防护普工', '三级安全教育合格', 0.40]];
+        if (/初支|喷锚|管棚|支护|桩|帷幕/.test(nm)) return [['喷锚及钻孔注浆支护工', '专项工艺考核合格', 0.40], ['钢筋及钢拱架加工工', '熟练技工', 0.25], ['电焊及气割作业工', '持应急局熔化焊接证', 0.20], ['拌浆及辅助普工', '三级安全教育合格', 0.15]];
+        if (/二衬|衬砌|混凝土|浇筑|仰拱|主体|冠梁|支撑|底板/.test(nm)) return [['混凝土浇筑及振捣工', '专项交底考核合格', 0.35], ['模板及液压台车安装工', '熟练技工', 0.25], ['钢筋制安绑扎工', '熟练技工', 0.28], ['脚手架搭设架子工', '持建筑架子工特种证', 0.12]];
+        if (/钢构|钢柱|刚架|吊装/.test(nm)) return [['起重信号司索工', '持建筑起重司索信号证', 0.25], ['钢结构吊装拼装工', '持高处作业特种证', 0.40], ['二氧化碳气保焊工', '持焊工特种作业操作证', 0.25], ['施工临时用电电工', '持低压电工特种作业证', 0.10]];
+        return [['工程测量及试验检测工', '持测量/试验员证', 0.30], ['机电保障电工及机修工', '持电工特种作业操作证', 0.25], ['综合施工作业技工', '三级安全教育合格', 0.45]];
+      };
+
+      const tradeOrder = [], tradeDaily = new Map(), tradeCert = new Map(), tradeTasks = new Map();
+      for (const t of sc.tasks) {
+        const regW = (t.workers_per_shift || 0) * Math.max(1, t.shifts || 1);
+        if (t.is_summary || t.duration <= 0 || regW <= 0) continue;
+        const sp = decompTrades(t.name);
+        let alloc = 0;
+        sp.forEach(([trN, cert, sh], idx) => {
+          const cnt = idx + 1 === sp.length ? Math.max(1, regW - alloc) : Math.max(1, Math.round(regW * sh));
+          alloc += cnt;
+          if (!tradeDaily.has(trN)) {
+            tradeOrder.push(trN);
+            tradeDaily.set(trN, new Array(horizon).fill(0));
+            tradeCert.set(trN, cert);
+            tradeTasks.set(trN, []);
+          }
+          const arr = tradeDaily.get(trN);
+          for (let d = Math.max(0, t.es); d < Math.min(horizon, t.ef); d++) arr[d] += cnt;
+          const tl = tradeTasks.get(trN);
+          if (tl.length < 3 && !tl.includes(t.name)) tl.push(t.name);
+        });
+      }
+
+      const lines = [
+        '# 第4章 资源配置计划',
+        '',
+        '## 4.1 劳动力配置计划',
+        '',
+        `依据第3章施工总进度计划（${sc.start_date} ～ ${sc.end_date}，总日历工期 ${sc.horizon}d）各工序作业强度与班制安排，本工程高峰期单班同时在岗作业人数为 ${sc.peakSingle} 人，在册总人数峰值为 ${sc.peakReg} 人（出现在 ${sc.peakDate}）。特种作业人员 100% 持证上岗。各工种分月动态投入计划详见表4.1-1。`,
+        '',
+        '**表4.1-1 劳动力按工种分月动态投入计划表（单位：人）**',
+        '',
+        `| 序号 | 工种名称 | 高峰在册人数 | ${months.join(' | ')} | 主要负责施工工序与持证要求 |`,
+        `| --- | --- | --- | ${months.map(() => '---').join(' | ')} | --- |`
+      ];
+      if (!tradeOrder.length) {
+        lines.push(`| 1 | 综合施工作业班组 | 0 | ${months.map(() => '0').join(' | ')} | 按工序实际需求动态投入 |`);
+      } else {
+        tradeOrder.forEach((trN, i) => {
+          const arr = tradeDaily.get(trN);
+          const mPeaks = (sc.intensityMonths || []).map(mb => {
+            let pk = 0;
+            for (let d = Math.max(0, mb.start_offset); d < Math.min(horizon, mb.end_offset); d++) pk = Math.max(pk, arr[d] || 0);
+            return pk;
+          });
+          const totPk = Math.max(0, ...arr);
+          lines.push(`| ${i + 1} | ${clean(trN)} | ${totPk} | ${mPeaks.join(' | ')} | ${clean(`${tradeTasks.get(trN).join('、')}（${tradeCert.get(trN)}）`)} |`);
+        });
+      }
+
+      // 4.2 Equipment Entry/Exit linked 1:1 to task dates
+      const eqMap = new Map(), eqOrder = [];
+      for (const t of sc.tasks) {
+        if (t.is_summary || !String(t.equipment || '').trim()) continue;
+        for (const tok of String(t.equipment).split(/[+＋、，,;；/]+/)) {
+          const s = tok.trim();
+          if (!s) continue;
+          const mc = s.match(/^(.*?)(\d+\s*[台套座辆榀部线组])$/);
+          const ename = (mc && mc[1].trim()) ? mc[1].trim() : s;
+          const cnt = mc ? mc[2].replace(/\s+/g, '') : '1台/套';
+          const entryIso = fmtDateUTC(Math.max(sc.baseMs, parseDateUTC(t.start_date, sc.baseMs) - 3 * MS_DAY));
+          if (!eqMap.has(ename)) {
+            eqOrder.push(ename);
+            eqMap.set(ename, { spec: '国标合格在检设备', cnt, minS: entryIso, maxE: t.end_date, parts: [t.name] });
+          } else {
+            const acc = eqMap.get(ename);
+            if (entryIso < acc.minS) acc.minS = entryIso;
+            if (t.end_date > acc.maxE) acc.maxE = t.end_date;
+            if (acc.parts.length < 3 && !acc.parts.includes(t.name)) acc.parts.push(t.name);
+          }
+        }
+      }
+      for (const s of (sc.intensitySeries || [])) {
+        if (!eqOrder.some(k => k.includes(s.eqName))) {
+          const key = `${s.eqName}（高峰产能校核配置）`;
+          eqOrder.push(key);
+          eqMap.set(key, { spec: `单套月有效产能 ≥${fmtNumG(s.unit_cap)}${s.unit}`, cnt: `${s.recommended_units}套`, minS: sc.start_date, maxE: sc.end_date, parts: [`全周期${s.label}（高峰月 ${s.peak_month}）`] });
+        }
+      }
+      lines.push(
+        '', '## 4.2 主要施工机械及特种设备配置计划', '',
+        '各主力施工机械均提前 3d 进场完成组装调试与报验，进退场日期与第3章对应工序起止节点 100% 联动闭合，详见表4.2-1。', '',
+        '**表4.2-1 主要施工机械及特种设备进出场配置计划表**', '',
+        '| 序号 | 机械设备名称 | 规格型号/产能指标 | 配置数量 | 拟进场日期 | 拟退场日期 | 投入施工部位及工序 |',
+        '| --- | --- | --- | --- | --- | --- | --- |'
+      );
+      if (!eqOrder.length) {
+        lines.push(`| 1 | 综合主力施工作业机组 | 国标合格在检设备 | 2套 | ${sc.start_date} | ${sc.end_date} | 全线主体及附属工序 |`);
+      } else {
+        eqOrder.forEach((k, i) => {
+          const e = eqMap.get(k);
+          lines.push(`| ${i + 1} | ${clean(k)} | ${clean(e.spec)} | ${clean(e.cnt)} | ${e.minS} | ${e.maxE} | ${clean(e.parts.join('、'))} |`);
+        });
+      }
+
+      // 4.3 Materials & Aggregates Monthly Supply Table
+      lines.push(
+        '', '## 4.3 主要工程材料及砂石骨料分月进场供应计划', '',
+        '依据第3章月度施工强度及混凝土配合比砂石骨料平衡核算，制定分月主材及骨料供应计划（见表4.3-1），现场常备高峰月 15% 安全库存。', '',
+        '**表4.3-1 主要工程材料及砂石骨料分月进场供应计划表**', '',
+        `| 材料及骨料名称 | 单位 | 总需求量 | 高峰供应月 | 高峰月供应量 | ${months.join(' | ')} | 进场储备与保障措施 |`,
+        `| --- | --- | --- | --- | --- | ${months.map(() => '---').join(' | ')} | --- |`
+      );
+      const matSeries = (sc.intensitySeries || []).filter(s => s.category !== 'earthwork' && s.category !== 'linear_advance');
+      if (!matSeries.length) {
+        lines.push(`| 主体专项工程材料 | 批 | 1 | ${months[0] || sc.start_date.slice(0, 7)} | 1 | ${months.map(() => '/').join(' | ')} | 按施工图预算清单分批进场复检 |`);
+      } else {
+        const nameMap = { concrete: '商品/拌合结构混凝土', rebar_steel: 'HRB400E钢筋及型钢构件', cement_grout: 'P.O 42.5散装水泥及灌浆料', waterproof_surface: '高分子防水板及专项面层主材', masonry: '蒸压加气混凝土砌块及砂浆' };
+        for (const s of matSeries) {
+          lines.push(`| ${clean(nameMap[s.category] || s.label)} | ${s.unit} | ${fmtNumG(s.total_qty)} | ${s.peak_month} | ${fmtNumG(s.peak_value)} | ${s.monthly_values.map(v => v <= 0 ? '0' : fmtNumG(v)).join(' | ')} | 按月计划提前5d锁仓备料，保持15%安全库存 |`);
+          if (s.category === 'concrete' && s.concrete_mix) {
+            const mx = s.concrete_mix, r1 = v => fmtNumG(Math.round(v * 10) / 10);
+            lines.push(`| ↳ 混凝土配套散装水泥（派生核算） | t | ${fmtNumG(mx.cement_total_t)} | ${s.peak_month} | ${fmtNumG(mx.cement_peak_t)} | ${s.monthly_values.map(v => v <= 0 ? '0' : r1(v * 0.34)).join(' | ')} | 配比 0.34t/m³，配100t散装水泥储罐 |`);
+            lines.push(`| ↳ 混凝土配套机制砂/细骨料（派生核算） | t | ${fmtNumG(mx.sand_total_t)} | ${s.peak_month} | ${fmtNumG(mx.sand_peak_t)} | ${s.monthly_values.map(v => v <= 0 ? '0' : r1(v * 0.76)).join(' | ')} | 配比 0.76t/m³，分仓防雨堆存 |`);
+            lines.push(`| ↳ 混凝土配套级配碎石/粗骨料（派生核算） | t | ${fmtNumG(mx.gravel_total_t)} | ${s.peak_month} | ${fmtNumG(mx.gravel_peak_t)} | ${s.monthly_values.map(v => v <= 0 ? '0' : r1(v * 1.12)).join(' | ')} | 配比 1.12t/m³（毛料月峰值 ${fmtNumG(mx.raw_quarry_peak_t)}t） |`);
+          }
+        }
+      }
+
+      // 4.4 Survey, Monitoring & Testing Instruments
+      const allNames = sc.tasks.map(t => t.name).join(' ');
+      const insts = [
+        ['智能全站仪', '1" / ±(1mm+1.5ppm)', '台', 2, '导线控制网复测及施工坐标放样'],
+        ['精密电子水准仪', '±0.5mm/km', '台', 2, '高程控制测量与沉降基准联测'],
+        ['混凝土回弹仪及坍落度筒', 'ZC3-A / 标准筒', '套', 2, '现场浇筑工作性能与实体强度抽检']
+      ];
+      if (/洞|钻爆|二衬/.test(allNames)) {
+        insts.push(
+          ['三维激光断面扫描仪', '精度 ±2mm', '台', 1, '隧洞开挖超欠挖轮廓与初支二衬厚度检测'],
+          ['双通道地质雷达探地仪', '100/400/900MHz', '套', 1, '超前地质预报及二衬拱顶脱空无损检测'],
+          ['数显收敛计及拱顶沉降尺', '分辨率 0.01mm', '套', 2, '围岩净空收敛与拱顶下沉监控量测']
+        );
+      } else if (/基坑|排桩|支撑/.test(allNames)) {
+        insts.push(['深层水平位移测斜仪', '±0.02mm/500mm', '套', 2, '基坑围护桩墙深层水平位移连续监测']);
+      } else {
+        insts.push(['超声波无损检测/压实度仪', '国标检定合格', '套', 2, '主体结构关键工序实体质量专项检测']);
+      }
+      lines.push(
+        '', '## 4.4 主要测量、监控量测及试验检测仪器配置计划', '',
+        '**表4.4-1 主要测量、监控量测及试验检测仪器配置计划表**', '',
+        '| 序号 | 仪器设备名称 | 规格型号/精度指标 | 单位 | 数量 | 进场日期 | 主要用途及检测部位 |',
+        '| --- | --- | --- | --- | --- | --- | --- |',
+        ...insts.map((it, i) => `| ${i + 1} | ${it[0]} | ${it[1]} | ${it[2]} | ${it[3]} | ${sc.start_date} | ${it[4]} |`),
+        ''
+      );
+      return lines.join('\n');
+    }
+
+    // --- Module B: 1-Click Peak Shaving / Resource Leveling (`一键削峰填谷 · 零延误资源平滑`) ---
+    function levelResourceIntensityJs(targetCat = 'auto') {
+      const trial = structuredClone(project);
+      let baseSc = computeSchedule(trial);
+      const horizon = baseSc.horizon;
+      let cat = targetCat;
+      if (!cat || cat === 'auto') {
+        if ((baseSc.intensitySeries || []).some(s => s.category === 'concrete')) cat = 'concrete';
+        else if ((baseSc.intensitySeries || []).length) cat = baseSc.intensitySeries[0].category;
+        else cat = 'workers';
+      }
+      const getMetric = sc => {
+        if (cat === 'workers') {
+          const pk = sc.peakSingle;
+          const sq = sc.dailySingle.reduce((a, w) => a + w * w, 0);
+          return { peak: pk, over: 0, obj: 1000 * pk + sq * 0.02 };
+        }
+        const s = (sc.intensitySeries || []).find(x => x.category === cat);
+        if (!s) return { peak: 0, over: 0, obj: 0 };
+        const excess = s.redline_cap > 0 ? Math.max(0, s.peak_value - s.redline_cap) : 0;
+        const over = (s.over_redline_months || []).length;
+        const sq = s.monthly_values.reduce((a, v) => a + v * v, 0);
+        return { peak: s.peak_value, over, obj: 5000 * excess + 800 * over + 1000 * s.peak_value + sq / Math.max(1, s.avg_monthly) };
+      };
+
+      const initM = getMetric(baseSc);
+      let bestObj = initM.obj;
+      const movable = baseSc.tasks
+        .filter(t => !t.is_summary && !t.milestone && t.duration > 0 && t.tf > 0)
+        .map(t => {
+          const w = cat === 'workers'
+            ? (t.workers_per_shift * t.duration)
+            : (t.resources || []).filter(r => r.category === cat).reduce((a, r) => a + r.quantity, 0);
+          return { seq: t.seq, w };
+        })
+        .filter(x => x.w > 0)
+        .sort((a, b) => b.w - a.w);
+
+      for (let pass = 0; pass < 3; pass++) {
+        let improved = false;
+        for (const { seq } of movable) {
+          const origFixed = trial.tasks[seq - 1].fixed_start || '';
+          trial.tasks[seq - 1].fixed_start = '';
+          const unfixedSc = computeSchedule(trial);
+          const minEs = unfixedSc.tasks[seq - 1].es;
+          const maxLs = unfixedSc.tasks[seq - 1].ls;
+          trial.tasks[seq - 1].fixed_start = origFixed;
+          if (maxLs <= minEs) continue;
+
+          const span = maxLs - minEs;
+          const step = span <= 36 ? 1 : Math.max(1, Math.floor(span / 24));
+          const cands = [];
+          for (let c = minEs; c <= maxLs; c += step) cands.push(c);
+          if (!cands.includes(maxLs)) cands.push(maxLs);
+
+          let bestFixed = origFixed, taskImp = false;
+          for (const candEs of cands) {
+            trial.tasks[seq - 1].fixed_start = candEs <= minEs ? '' : fmtDateUTC(unfixedSc.baseMs + candEs * MS_DAY);
+            const tSc = computeSchedule(trial);
+            if (tSc.horizon > horizon) continue;
+            const m = getMetric(tSc);
+            if (m.obj + 1e-4 < bestObj) {
+              bestObj = m.obj;
+              bestFixed = trial.tasks[seq - 1].fixed_start;
+              taskImp = true;
+            }
+          }
+          trial.tasks[seq - 1].fixed_start = bestFixed;
+          if (taskImp) improved = true;
+        }
+        if (!improved) break;
+      }
+
+      const afterSc = computeSchedule(trial);
+      const afterM = getMetric(afterSc);
+      let shiftedCnt = 0;
+      baseSc.tasks.forEach((bt, i) => {
+        if (!bt.is_summary && bt.es !== afterSc.tasks[i].es) shiftedCnt++;
+      });
+      return { trial, cat, beforePeak: initM.peak, afterPeak: afterM.peak, beforeOver: initM.over, afterOver: afterM.over, shiftedCnt };
+    }
+
+    $('btnLevelIntensity').onclick = () => {
+      const res = levelResourceIntensityJs($('levelTargetCat').value || 'auto');
+      if (!res.shiftedCnt) {
+        return toast('当前关键线路已紧致或非关键工序无富余时差(TF=0)，无需平移（月峰值已处于最优）');
+      }
+      editing = null;
+      document.activeElement?.blur?.();
+      project = res.trial;
+      syncMetaInputs();
+      rebuildAll();
+      renderIntensityDialog(Number($('intTaskSelect').value) || 0);
+      toast(`⚡ 一键削峰填谷完成：平移 ${res.shiftedCnt} 道非关键工序，月峰值 ${fmtNumG(res.beforePeak)} → ${fmtNumG(res.afterPeak)}，总工期零延误（可 Ctrl+Z 撤销）`);
+    };
+
+    // --- Module A2: Bill of Quantities (BoQ) Excel/CSV Smart Matcher & Batch Attacher ---
+    async function parseXlsxAllSheetsInBrowser(arrayBuffer) {
+      const bytes = new Uint8Array(arrayBuffer);
+      const view = new DataView(arrayBuffer);
+      const entries = {};
+      let pos = 0;
+      while (pos + 30 <= bytes.length && view.getUint32(pos, true) === 0x04034b50) {
+        const method = view.getUint16(pos + 8, true);
+        const compSize = view.getUint32(pos + 18, true);
+        const nameLen = view.getUint16(pos + 26, true);
+        const extraLen = view.getUint16(pos + 28, true);
+        const name = new TextDecoder().decode(bytes.subarray(pos + 30, pos + 30 + nameLen));
+        const ds0 = pos + 30 + nameLen + extraLen;
+        const compData = bytes.subarray(ds0, ds0 + compSize);
+        if (name.endsWith('.xml')) {
+          if (method === 0) entries[name] = new TextDecoder().decode(compData);
+          else if (method === 8 && typeof DecompressionStream !== 'undefined') {
+            const ds = new DecompressionStream('deflate-raw');
+            const w = ds.writable.getWriter(); w.write(compData); w.close();
+            entries[name] = new TextDecoder().decode(await new Response(ds.readable).arrayBuffer());
+          }
+        }
+        pos = ds0 + compSize;
+      }
+      const dom = new DOMParser(), shared = [];
+      if (entries['xl/sharedStrings.xml']) {
+        const doc = dom.parseFromString(entries['xl/sharedStrings.xml'], 'application/xml');
+        for (const si of doc.getElementsByTagName('si')) shared.push([...si.getElementsByTagName('t')].map(t => t.textContent || '').join(''));
+      }
+      const allRows = [];
+      for (const sk of Object.keys(entries).sort().filter(k => k.startsWith('xl/worksheets/sheet') && k.endsWith('.xml'))) {
+        const sDoc = dom.parseFromString(entries[sk], 'application/xml');
+        for (const rEl of sDoc.getElementsByTagName('row')) {
+          const rowArr = [];
+          for (const cEl of rEl.getElementsByTagName('c')) {
+            const ref = cEl.getAttribute('r') || 'A1';
+            const letters = (ref.match(/^[A-Z]+/i) || ['A'])[0].toUpperCase();
+            let colIdx = 0;
+            for (const ch of letters) colIdx = colIdx * 26 + (ch.charCodeAt(0) - 64);
+            colIdx--;
+            while (rowArr.length <= colIdx) rowArr.push('');
+            const t = cEl.getAttribute('t') || '', vEl = cEl.getElementsByTagName('v')[0];
+            let val = '';
+            if (t === 's' && vEl) val = shared[parseInt(vEl.textContent, 10)] || '';
+            else if (t === 'inlineStr') val = [...cEl.getElementsByTagName('t')].map(x => x.textContent || '').join('');
+            else if (vEl) val = String(vEl.textContent || '').trim();
+            rowArr[colIdx] = val.trim();
+          }
+          if (rowArr.some(Boolean)) allRows.push(rowArr);
+        }
+      }
+      return allRows;
+    }
+
+    function classifyEngCatJs(taskName, itemName, normUnit) {
+      const c = `${taskName || ''} ${itemName || ''}`;
+      if (/水泥|灌浆|注浆/.test(c) && (normUnit === 't' || !normUnit)) return 'cement_grout';
+      if ((normUnit === 't' || /钢筋|钢构|钢柱|钢梁|钢拱架|檩条/.test(c)) && ['t', 'kg', ''].includes(normUnit)) return 'rebar_steel';
+      if (normUnit === 'm³') {
+        if (/砌筑|加气块|砌体/.test(c)) return 'masonry';
+        if (/混凝土|砼|浇筑|二衬|衬砌|湿喷|喷射|喷锚|垫层|底板|支撑|冠梁|灌注桩|套拱|仰拱|框架|剪力墙/.test(c)) return 'concrete';
+        return 'earthwork';
+      }
+      if (normUnit === 'm²') return 'waterproof_surface';
+      if (normUnit === 'm') return 'linear_advance';
+      return 'custom';
+    }
+
+    const boqConceptGroupsJs = [
+      ['portal_slope', ['洞口', '边仰坡', '刷坡', '截水沟', '套拱', '明洞']],
+      ['pipe_roof', ['管棚', '导向墙', '超前小导管', '超前支护', '超前预注浆']],
+      ['tunnel_excav', ['洞挖', '石方洞挖', '钻爆', '光面爆破', '掘进', '掌子面', '上台阶', '下台阶', '出渣']],
+      ['shotcrete_support', ['初支', '初期支护', '喷射混凝土', '喷射砼', '湿喷', '喷锚', '锚杆', '钢筋网', '钢拱架']],
+      ['invert_concrete', ['仰拱', '仰拱填充', '底板浇筑', '底板混凝土', '底板砼', '垫层']],
+      ['waterproof', ['防水板', 'EVA', '土工布', '止水带', '防排水', '盲管', '防水卷材']],
+      ['lining_concrete', ['二衬', '二次衬砌', '模筑混凝土', '模筑砼', '拱墙衬砌', '衬砌台车', '衬砌']],
+      ['grouting', ['回填灌浆', '固结灌浆', '帷幕灌浆', '注浆', '压浆']],
+      ['pit_pile', ['灌注桩', '围护桩', '排桩', '旋喷桩', '搅拌桩', '止水帷幕', '连续墙']],
+      ['strut_beam', ['冠梁', '腰梁', '内支撑', '砼支撑', '钢支撑']],
+      ['earthwork_open', ['土方开挖', '基坑土方', '分层开挖', '清表', '路基挖方', '回填土']],
+      ['rebar_work', ['钢筋制安', '钢筋绑扎', 'HRB400', 'HPB300', '钢筋笼']],
+      ['steel_struct', ['钢柱', '钢梁', '主刚架', '吊车梁', '檩条', '压型钢板', '钢结构']],
+      ['road_pave', ['水稳', '级配碎石', '沥青', '上面层', '下面层', '雨水', '污水', '管网']]
+    ];
+
+    function parseBoqRowsJs(rows) {
+      let hIdx = -1, cCode = -1, cName = -1, cSpec = -1, cUnit = -1, cQty = -1, cHint = -1;
+      for (let r = 0; r < Math.min(15, rows.length); r++) {
+        let tn = -1, tq = -1, tu = -1, tc = -1, ts = -1, th = -1;
+        rows[r].forEach((cell, ci) => {
+          const h = String(cell || '').replace(/\s+/g, '');
+          if (!h) return;
+          if (th < 0 && /关联工序|对应工序|工序序号|^wbs$/i.test(h)) th = ci;
+          else if (tc < 0 && /项目编码|清单编码|定额号|子目号|^编码$|^code$/i.test(h)) tc = ci;
+          else if (tn < 0 && /项目名称|清单名称|子目名称|分项名称|材料名称|工序名称|^名称$|^name$/i.test(h)) tn = ci;
+          else if (ts < 0 && /项目特征|特征描述|施工部位|规格|^部位$|^备注$|^spec$/i.test(h)) ts = ci;
+          else if (tu < 0 && /计量单位|^单位$|^unit$/i.test(h)) tu = ci;
+          else if (tq < 0 && /工程量|清单量|设计量|^数量$|^qty$|^quantity$/i.test(h)) tq = ci;
+        });
+        if (tn >= 0 && tq >= 0) {
+          hIdx = r; cCode = tc; cName = tn; cSpec = ts; cUnit = tu; cQty = tq; cHint = th;
+          break;
+        }
+      }
+      const parseQU = (qRaw, uRaw) => {
+        const cq = String(qRaw || '').trim().replace(/[,，\s约]/g, '');
+        const m = cq.match(/^([+-]?\d+(?:\.\d+)?)(万)?([A-Za-z㎡³²项座根束榀台套处个孔延米方吨千克公斤]*)$/);
+        if (!m) return null;
+        let val = parseFloat(m[1]);
+        if (!(val > 0)) return null;
+        let u = String(uRaw || m[3] || '').trim();
+        if (m[2] || u.startsWith('万')) { val *= 10000; u = u.replace(/^万/, ''); }
+        if (/^km|公里|千米$/i.test(u)) { val *= 1000; u = 'm'; }
+        let nu = normalizeResUnitJs(u);
+        if (nu === 'kg') { val /= 1000; nu = 't'; }
+        return [Math.round(val * 100) / 100, nu || '项'];
+      };
+
+      const items = [];
+      for (let r = hIdx + 1; r < rows.length; r++) {
+        const row = rows[r];
+        if (!row || !row.some(Boolean)) continue;
+        let code = '', name = '', spec = '', uRaw = '', qRaw = '', hint = '';
+        if (hIdx >= 0) {
+          code = cCode >= 0 ? (row[cCode] || '').trim() : '';
+          name = cName >= 0 ? (row[cName] || '').trim() : '';
+          spec = cSpec >= 0 ? (row[cSpec] || '').trim() : '';
+          uRaw = cUnit >= 0 ? (row[cUnit] || '').trim() : '';
+          qRaw = cQty >= 0 ? (row[cQty] || '').trim() : '';
+          hint = cHint >= 0 ? (row[cHint] || '').trim() : '';
+        } else {
+          const ne = row.map(x => String(x || '').trim()).filter(Boolean);
+          if (ne.length < 2) continue;
+          name = ne[0];
+          if (ne.length >= 3 && parseQU(ne[2], ne[1])) { uRaw = ne[1]; qRaw = ne[2]; }
+          else { qRaw = ne[1]; uRaw = ne[2] || ''; }
+        }
+        if (!name || /^(合计|小计|总计|汇总|项目名称|清单名称)/.test(name) || name.endsWith('小计')) continue;
+        const qu = parseQU(qRaw, uRaw);
+        if (!qu) continue;
+        const [qty, unit] = qu;
+        const cat = classifyEngCatJs(`${name} ${spec}`, name, unit);
+        items.push({ rowIndex: r + 1, code, name, spec, unit, quantity: qty, category: cat, hint });
+      }
+      return items;
+    }
+
+    let pendingBoqMatches = [];
+    function matchBoqRowsToProjectJs(rows) {
+      const boqItems = parseBoqRowsJs(rows);
+      const bySeq = Object.fromEntries(sched.tasks.map(t => [t.seq, t]));
+      const bigramsOf = s => {
+        const arr = [...String(s || '').replace(/[\s（）()、，,·\-_]/g, '')];
+        const set = new Set();
+        for (let i = 0; i + 1 < arr.length; i++) set.add(arr[i] + arr[i + 1]);
+        return set;
+      };
+      const tagsOf = s => new Set(boqConceptGroupsJs.filter(([, kws]) => kws.some(kw => s.includes(kw))).map(([t]) => t));
+
+      const leaves = sched.tasks.filter(t => !t.is_summary && !t.milestone).map(t => {
+        const pName = t.parent_seq ? (bySeq[t.parent_seq]?.name || '') : '';
+        const ctx = `${pName} ${t.name} ${t.note || ''}`;
+        const exCats = new Set((t.resources || []).map(r => r.category));
+        return { seq: t.seq, wbs: t.wbs, name: t.name, ctx, tags: tagsOf(ctx), bigrams: bigramsOf(`${t.name} ${pName}`), exCats };
+      });
+
+      pendingBoqMatches = boqItems.map(it => {
+        const meta = canonicalIntensityMetaJs(it.category, it.unit);
+        if (it.hint) {
+          const exact = leaves.find(c => c.wbs === it.hint || Number(it.hint) === c.seq);
+          if (exact) return { ...it, catLabel: meta.label, targetSeq: exact.seq, confidence: 99, reason: `按指定序号/WBS(${it.hint})绑定` };
+        }
+        const iCtx = `${it.name} ${it.spec}`, iTags = tagsOf(iCtx), iBg = bigramsOf(iCtx);
+        let bestSeq = 0, bestScore = -100, bestReason = '';
+        for (const cand of leaves) {
+          let scVal = 0;
+          const rs = [];
+          const shared = [...iTags].filter(x => cand.tags.has(x));
+          if (shared.length) { scVal += 48 + (shared.length - 1) * 14; rs.push('专业工艺部位吻合'); }
+          if (cand.name.includes(it.name) || it.name.includes(cand.name)) { scVal += 36; rs.push('名称直接匹配'); }
+          if (iBg.size && cand.bigrams.size) {
+            let inter = 0;
+            for (const b of iBg) if (cand.bigrams.has(b)) inter++;
+            const dice = (2 * inter) / (iBg.size + cand.bigrams.size);
+            if (dice > 0.05) { scVal += dice * 42; if (dice >= 0.22) rs.push('词根高相似'); }
+          }
+          if (cand.exCats.has(it.category)) { scVal += 18; rs.push('主材量纲一致'); }
+          else if (it.category === 'rebar_steel' && (cand.exCats.has('concrete') || /衬砌|仰拱|主体|桩|支撑/.test(cand.ctx))) { scVal += 15; rs.push('钢筋随混凝土工序挂载'); }
+          if (scVal > bestScore) { bestScore = scVal; bestSeq = cand.seq; bestReason = rs.join(' + ') || '类别推荐'; }
+        }
+        const matched = bestScore >= 16 && bestSeq > 0;
+        const conf = matched ? Math.min(98, Math.max(50, Math.round(42 + bestScore * 0.62))) : 0;
+        return { ...it, catLabel: meta.label, targetSeq: matched ? bestSeq : 0, confidence: conf, reason: matched ? bestReason : '请下拉指定目标工序' };
+      });
+      renderBoqMatchTable();
+    }
+
+    function renderBoqMatchTable() {
+      const tbody = $('boqMatchTbody');
+      tbody.replaceChildren();
+      const leaves = sched.tasks.filter(t => !t.is_summary && !t.milestone);
+      const matchedCnt = pendingBoqMatches.filter(m => m.targetSeq > 0).length;
+      $('btnApplyBoqMatches').disabled = matchedCnt === 0;
+      if (!pendingBoqMatches.length) {
+        $('boqMatchSummary').textContent = '未识别到有效工程量行，请确认包含「项目名称」与「工程量/数量」列。';
+        return;
+      }
+      $('boqMatchSummary').textContent = `共解析清单条目 ${pendingBoqMatches.length} 项｜已自动匹配工序 ${matchedCnt} 项｜待手动指定 ${pendingBoqMatches.length - matchedCnt} 项。确认无误后点击右下角「一键批量挂入进度工序」。`;
+      pendingBoqMatches.forEach((m, idx) => {
+        const tr = tbody.insertRow();
+        tr.insertCell().textContent = String(m.rowIndex);
+        tr.insertCell().textContent = m.code || '-';
+        tr.insertCell().textContent = m.spec ? `${m.name}（${m.spec}）` : m.name;
+        tr.insertCell().textContent = m.catLabel;
+        const tdQ = tr.insertCell();
+        tdQ.textContent = `${fmtNumG(m.quantity)} ${m.unit}`;
+        tdQ.style.fontWeight = '700';
+
+        const tdSel = tr.insertCell();
+        const sel = document.createElement('select');
+        sel.style.maxWidth = '240px';
+        sel.setAttribute('aria-label', `清单第 ${m.rowIndex} 项挂载工序`);
+        sel.add(new Option('-- 不挂载 --', '0'));
+        for (const lf of leaves) sel.add(new Option(`[${lf.seq}] ${lf.name}`, String(lf.seq)));
+        sel.value = String(m.targetSeq || 0);
+        sel.onchange = () => {
+          pendingBoqMatches[idx].targetSeq = Number(sel.value) || 0;
+          pendingBoqMatches[idx].confidence = pendingBoqMatches[idx].targetSeq > 0 ? 100 : 0;
+          pendingBoqMatches[idx].reason = pendingBoqMatches[idx].targetSeq > 0 ? '人工确认绑定' : '已跳过';
+          renderBoqMatchTable();
+        };
+        tdSel.appendChild(sel);
+
+        const tdConf = tr.insertCell();
+        tdConf.textContent = m.targetSeq > 0 ? `${m.confidence}% · ${m.reason}` : m.reason;
+        tdConf.style.color = m.targetSeq > 0 ? 'var(--green)' : 'var(--warn)';
+      });
+    }
+
+    const openBoqDialog = () => {
+      if ($('intensityDialog').open) $('intensityDialog').close();
+      $('boqDialog').showModal();
+    };
+    $('boqOpen').onclick = openBoqDialog;
+    $('btnOpenBoqMenu').onclick = () => { $('btnOpenBoqMenu').closest('details')?.removeAttribute('open'); openBoqDialog(); };
+    $('btnIntOpenBoq').onclick = openBoqDialog;
+    $('btnChooseBoqFile').onclick = () => $('boqFileInput').click();
+    $('boqFileInput').onchange = async e => {
+      const f = e.target.files?.[0];
+      e.target.value = '';
+      if (!f) return;
+      try {
+        const ext = f.name.toLowerCase().split('.').pop();
+        let rows = [];
+        if (ext === 'xlsx') rows = await parseXlsxAllSheetsInBrowser(await f.arrayBuffer());
+        else {
+          const txt = await f.text();
+          const delim = txt.includes('\t') ? '\t' : ',';
+          rows = txt.split(/\r?\n/).map(l => l.split(delim));
+        }
+        matchBoqRowsToProjectJs(rows);
+      } catch (err) {
+        toast('清单解析失败：' + err.message);
+      }
+    };
+    $('btnBoqDemo').onclick = () => {
+      const demo = [
+        '清单编码\t项目名称\t项目特征\t计量单位\t工程量',
+        '040301001\t洞口边仰坡土石方刷坡及喷锚\t分层开挖 C20网喷\tm²\t3200',
+        '040301002\t主洞光面爆破石方洞挖\tIII/IV类围岩 钻爆出渣\tm³\t42000',
+        '040302001\t初期支护C25湿喷混凝土\t湿喷机械手作业\tm³\t3850',
+        '040302002\t仰拱及仰拱填充C30混凝土\t栈桥全幅分段浇筑\tm³\t4600',
+        '040302003\tEVA高分子复合防水板铺挂\t无钉热熔双焊缝\tm²\t11500',
+        '040302004\t二次衬砌C35模筑防水混凝土\t12m液压台车全断面\tm³\t9600',
+        '040302005\t二次衬砌HRB400E钢筋制安\t数控弯弧焊接绑扎\tt\t520',
+        '040303001\t拱顶回填灌浆42.5散装水泥\t预埋管注浆饱满\tt\t260'
+      ].join('\n');
+      $('txtBoqPaste').value = demo;
+      matchBoqRowsToProjectJs(demo.split(/\r?\n/).map(l => l.split('\t')));
+    };
+    $('btnParseBoqText').onclick = () => {
+      const txt = $('txtBoqPaste').value.trim();
+      if (!txt) return toast('请先粘贴或填入工程量清单内容');
+      const delim = txt.includes('\t') ? '\t' : ',';
+      matchBoqRowsToProjectJs(txt.split(/\r?\n/).map(l => l.split(delim)));
+    };
+    $('btnApplyBoqMatches').onclick = () => {
+      const valid = pendingBoqMatches.filter(m => m.targetSeq > 0 && m.quantity > 0);
+      if (!valid.length) return;
+      editing = null;
+      document.activeElement?.blur?.();
+      if ($('chkBoqReplace').checked) {
+        for (const t of project.tasks) t.resources = [];
+      }
+      for (const m of valid) {
+        const raw = project.tasks[m.targetSeq - 1];
+        const ct = sched.tasks[m.targetSeq - 1];
+        if (!raw) continue;
+        if (!$('chkBoqReplace').checked && (!Array.isArray(raw.resources) || !raw.resources.length)) {
+          raw.resources = (ct?.resources || []).map(x => ({ category: x.category, name: x.name, unit: x.unit, quantity: x.quantity }));
+        }
+        raw.resources = raw.resources || [];
+        raw.resources.push({ category: m.category, name: m.code ? `${m.name}(${m.code})` : m.name, unit: m.unit, quantity: m.quantity });
+        if (!String(raw.quantity || '').trim()) raw.quantity = `${fmtNumG(m.quantity)}${m.unit}`;
+      }
+      $('boqDialog').close();
+      rebuildAll();
+      toast(`已将 ${valid.length} 项清单工程量智能挂入对应工序并重算月度强度（可 Ctrl+Z 撤销）`);
+    };
+
+    // --- Module C: Master Schedule <-> Special Plan Sub-Schedule Slicer & Task Refiner ---
+    let masterProjectBackup = null;
+
+    function extractWbsSubprojectJs(summarySeq, lockMasterMs = true) {
+      const root = sched.tasks[summarySeq - 1];
+      if (!root) return;
+      const selSet = new Set([root.seq]);
+      const stack = [...(root.children_seqs || [])];
+      while (stack.length) {
+        const cs = stack.pop();
+        if (!selSet.has(cs)) {
+          selSet.add(cs);
+          const ch = sched.tasks[cs - 1];
+          if (ch && ch.children_seqs) stack.push(...ch.children_seqs);
+        }
+      }
+      const selectedSeqs = [...selSet].sort((a, b) => a - b);
+      const leafCts = selectedSeqs.map(s => sched.tasks[s - 1]).filter(t => t && !t.is_summary);
+      if (!leafCts.length) return toast('所选 WBS 分部下无有效作业子工序');
+
+      const branchStart = leafCts.map(t => t.start_date).sort()[0];
+      const branchEnd = leafCts.map(t => t.end_date).sort().slice(-1)[0];
+      const branchCalDays = Math.max(1, Math.round((parseDateUTC(branchEnd) - parseDateUTC(branchStart)) / MS_DAY) + 1);
+      const minLvl = Math.max(1, Math.min(...selectedSeqs.map(s => project.tasks[s - 1].level || 1)));
+
+      let extPredCnt = 0;
+      for (const s of selectedSeqs) {
+        for (const lk of (sched.tasks[s - 1].links || [])) {
+          if (!selSet.has(lk.target_seq)) extPredCnt++;
+        }
+      }
+      const insertHandoff = lockMasterMs && extPredCnt > 0;
+      const shift = insertHandoff ? 1 : 0;
+      const oldToNew = new Map();
+      selectedSeqs.forEach((oldS, idx) => oldToNew.set(oldS, idx + 1 + shift));
+
+      const newTasks = [];
+      if (insertHandoff) {
+        newTasks.push({
+          seq: 1, wbs: '', level: 1, name: `总控前置接口移交（受控起点 ${branchStart}）`,
+          quantity: '', duration: 0, predecessors: '', fixed_start: '',
+          workers_per_shift: 0, shifts: 1, equipment: '', progress_pct: 0,
+          milestone: true, note: `承接总控计划 ${extPredCnt} 项外部前置移交`
+        });
+      }
+      for (const oldS of selectedSeqs) {
+        const rawT = structuredClone(project.tasks[oldS - 1]);
+        const ct = sched.tasks[oldS - 1];
+        const newSeq = oldToNew.get(oldS);
+        const newLinks = [];
+        let hadExt = false;
+        for (const lk of (ct.links || [])) {
+          if (oldToNew.has(lk.target_seq)) {
+            const ms = oldToNew.get(lk.target_seq);
+            const code = (lk.rel === 'FS' && lk.lag === 0) ? `${ms}` : `${ms}${lk.rel}${lk.lag > 0 ? '+' + lk.lag : (lk.lag < 0 ? lk.lag : '')}`;
+            newLinks.push(code);
+          } else hadExt = true;
+        }
+        if (!ct.is_summary && !newLinks.length) {
+          if (insertHandoff && hadExt) newLinks.push('1');
+          if (lockMasterMs && ct.start_date > branchStart && !rawT.fixed_start) rawT.fixed_start = ct.start_date;
+        }
+        rawT.seq = newSeq;
+        rawT.wbs = '';
+        rawT.level = Math.min(6, Math.max(1, (rawT.level || 1) - minLvl + 1));
+        rawT.predecessors = newLinks.join(', ');
+        newTasks.push(rawT);
+      }
+
+      const cleanBranch = root.name.replace(/^[一二三四五六七八九十]+[、.．\s]*/, '').trim() || root.name;
+      masterProjectBackup = structuredClone(project);
+      $('btnRestoreMaster').hidden = false;
+
+      editing = null;
+      document.activeElement?.blur?.();
+      project = {
+        meta: {
+          ...structuredClone(project.meta),
+          project_name: `${project.meta.project_name} · ${cleanBranch}专项施工进度计划`,
+          start_date: branchStart,
+          contract_limit_days: lockMasterMs ? branchCalDays : 0,
+          master_baseline: lockMasterMs ? {
+            master_project_name: masterProjectBackup.meta.project_name,
+            branch_wbs: root.wbs,
+            branch_name: cleanBranch,
+            master_start_date: branchStart,
+            master_end_date: branchEnd,
+            master_calendar_days: branchCalDays
+          } : undefined
+        },
+        tasks: newTasks
+      };
+      foldedSeqs.clear();
+      spotlightSeq = 0;
+      syncMetaInputs();
+      rebuildAll();
+      $('subnetDialog').close();
+      toast(`已抽取专项子计划《${cleanBranch}》（共 ${newTasks.length} 道工序，总控红线 ${branchStart}~${branchEnd}）`);
+    }
+
+    $('btnRestoreMaster').onclick = () => {
+      if (!masterProjectBackup) return;
+      editing = null;
+      document.activeElement?.blur?.();
+      project = structuredClone(masterProjectBackup);
+      masterProjectBackup = null;
+      $('btnRestoreMaster').hidden = true;
+      foldedSeqs.clear();
+      spotlightSeq = 0;
+      syncMetaInputs();
+      rebuildAll();
+      toast('已返回完整总控母计划');
+    };
+
+    function refineTaskSubstepsJs(targetSeq) {
+      const ct = sched.tasks[targetSeq - 1];
+      const rawOrig = project.tasks[targetSeq - 1];
+      if (!ct || !rawOrig || ct.is_summary || ct.milestone || ct.duration < 3) {
+        return toast('请选择工期 ≥ 3 天的非汇总作业工序执行拆细');
+      }
+      const nm = rawOrig.name;
+      const steps = /开挖|钻爆|掘进/.test(nm)
+        ? [[`${nm}·超前地质预报与测量放线`, 0.15], [`${nm}·钻爆掘进与机械装运出渣`, 0.55], [`${nm}·初期支护锚网喷紧跟封闭`, 0.30]]
+        : (/混凝土|二衬|衬砌|仰拱|主体/.test(nm)
+          ? [[`${nm}·钢筋绑扎及止水预埋安装`, 0.35], [`${nm}·模板/台车定位加固验收`, 0.20], [`${nm}·混凝土分层浇筑与带模养护`, 0.45]]
+          : [[`${nm}·技术交底与作业面准备`, 0.20], [`${nm}·主体分项施工作业`, 0.60], [`${nm}·质量自检与工序验收移交`, 0.20]]);
+      const k = steps.length;
+      const durs = steps.map(([, sh]) => Math.max(1, Math.round(ct.duration * sh)));
+      const diff = ct.duration - durs.reduce((a, b) => a + b, 0);
+      if (diff !== 0) {
+        let mi = 0;
+        durs.forEach((v, i) => { if (v > durs[mi]) mi = i; });
+        durs[mi] = Math.max(1, durs[mi] + diff);
+      }
+
+      editing = null;
+      document.activeElement?.blur?.();
+      const nOrig = project.tasks.length;
+      project.tasks.forEach((t, idx) => {
+        if (idx + 1 === targetSeq || !String(t.predecessors || '').trim()) return;
+        const { links } = parsePredLinks(t.predecessors, nOrig, null, idx + 1);
+        t.predecessors = links.map(lk => {
+          let ts = lk.target_seq;
+          if (ts === targetSeq) ts = (lk.rel === 'SS' || lk.rel === 'SF') ? (targetSeq + 1) : (targetSeq + k);
+          else if (ts > targetSeq) ts += k;
+          return (lk.rel === 'FS' && lk.lag === 0) ? `${ts}` : `${ts}${lk.rel}${lk.lag > 0 ? '+' + lk.lag : (lk.lag < 0 ? lk.lag : '')}`;
+        }).join(', ');
+      });
+
+      const firstPreds = String(rawOrig.predecessors || '').trim()
+        ? parsePredLinks(rawOrig.predecessors, nOrig, null, targetSeq).links.map(lk => {
+            const ts = lk.target_seq > targetSeq ? lk.target_seq + k : lk.target_seq;
+            return (lk.rel === 'FS' && lk.lag === 0) ? `${ts}` : `${ts}${lk.rel}${lk.lag > 0 ? '+' + lk.lag : (lk.lag < 0 ? lk.lag : '')}`;
+          }).join(', ')
+        : '';
+
+      const pLvl = Math.min(5, Math.max(1, rawOrig.level || 1));
+      const cLvl = Math.min(6, pLvl + 1);
+      const resSrc = (Array.isArray(rawOrig.resources) && rawOrig.resources.length) ? rawOrig.resources : (ct.resources || []);
+      const [uS, qS] = splitQtyUnitJs(rawOrig.quantity);
+      const qNum = Number(qS) || 0;
+
+      const repRows = [{
+        seq: targetSeq, wbs: '', level: pLvl, name: rawOrig.name, quantity: '', duration: ct.duration,
+        predecessors: '', fixed_start: '', workers_per_shift: 0, shifts: 1, equipment: '', progress_pct: 0, milestone: false, note: ''
+      }];
+      steps.forEach(([sName, share], si) => {
+        const cSeq = targetSeq + 1 + si;
+        repRows.push({
+          seq: cSeq, wbs: '', level: cLvl, name: sName,
+          quantity: qNum > 0 ? `${fmtNumG(Math.round(qNum * share * 10) / 10)}${uS}` : '',
+          duration: durs[si],
+          predecessors: si === 0 ? firstPreds : String(cSeq - 1),
+          fixed_start: si === 0 ? (rawOrig.fixed_start || '') : '',
+          workers_per_shift: rawOrig.workers_per_shift || 0,
+          shifts: rawOrig.shifts || 1,
+          equipment: rawOrig.equipment || '',
+          progress_pct: 0, milestone: false, note: rawOrig.note || '',
+          resources: resSrc.map(r => ({ category: r.category, name: r.name, unit: r.unit, quantity: Math.round(r.quantity * share * 100) / 100 })).filter(r => r.quantity > 0)
+        });
+      });
+
+      project.tasks.splice(targetSeq - 1, 1, ...repRows);
+      project.tasks.forEach((t, i) => { t.seq = i + 1; });
+      rebuildAll();
+      renderSubnetDialog();
+      toast(`已将「${nm}」拆细为 ${k} 道专项施工子步序（总工期与工程量 100% 闭合，可 Ctrl+Z 撤销）`);
+    }
+
+    function renderSubnetDialog() {
+      const sums = sched.tasks.filter(t => t.is_summary);
+      const mb = project.meta.master_baseline;
+      $('subnetSummary').textContent = mb
+        ? `当前处于专项子计划模式（源自总控《${mb.master_project_name}》分部 [${mb.branch_wbs}] ${mb.branch_name}，受控节点 ${mb.master_start_date} ～ ${mb.master_end_date}）｜当前子计划完工日 ${sched.end_date}（${sched.end_date <= mb.master_end_date ? '✓ 满足总控节点' : '⚠ 超出总控节点!'}）。`
+        : `当前计划《${project.meta.project_name}》共 ${sched.tasks.length} 行、识别到 ${sums.length} 个 WBS 分部汇总单元。点击右侧「抽取为专项子计划」即可一键剥离出独立专项方案进度图。`;
+
+      const tbody = $('subnetTbody');
+      tbody.replaceChildren();
+      if (!sums.length) {
+        const tr = tbody.insertRow();
+        const td = tr.insertCell();
+        td.colSpan = 8;
+        td.textContent = '当前计划为单层平铺结构（无 WBS 汇总分部）；您仍可使用下方「专项方案粗工序一键拆细」拆分任意工序。';
+      } else {
+        for (const s of sums) {
+          let leafCnt = 0, critCnt = 0;
+          const st = [...(s.children_seqs || [])];
+          while (st.length) {
+            const c = sched.tasks[st.pop() - 1];
+            if (!c) continue;
+            if (c.is_summary) st.push(...(c.children_seqs || []));
+            else { leafCnt++; if (c.is_critical) critCnt++; }
+          }
+          const tr = tbody.insertRow();
+          tr.insertCell().textContent = String(s.seq);
+          tr.insertCell().textContent = s.wbs;
+          tr.insertCell().textContent = `${'　'.repeat(Math.max(0, s.level - 1))}${s.name}`;
+          tr.insertCell().textContent = `${leafCnt} 道`;
+          tr.insertCell().textContent = `${s.start_date} ~ ${s.end_date}`;
+          tr.insertCell().textContent = `${s.duration}d`;
+          tr.insertCell().textContent = `${critCnt} 道`;
+          const tdBtn = tr.insertCell();
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-sm btn-primary';
+          btn.textContent = '抽取为专项子计划';
+          btn.onclick = () => extractWbsSubprojectJs(s.seq, $('chkLockMasterMs').checked);
+          tdBtn.appendChild(btn);
+        }
+      }
+
+      const sel = $('subnetRefineSelect');
+      sel.replaceChildren();
+      for (const t of sched.tasks) {
+        if (!t.is_summary && !t.milestone && t.duration >= 3) {
+          sel.add(new Option(`[${t.seq}] ${t.name} (${t.duration}d)`, String(t.seq)));
+        }
+      }
+      $('btnRefineTaskSteps').disabled = !sel.options.length;
+    }
+
+    $('subnetOpen').onclick = () => {
+      renderSubnetDialog();
+      $('subnetDialog').showModal();
+    };
+    $('btnRefineTaskSteps').onclick = () => refineTaskSubstepsJs(Number($('subnetRefineSelect').value) || 0);
+
+    // --- Module E: `@数字员工` Natural-Language Construction Schedule Mutator ---
+    function matchTargetSeqsJs(curSc, exprRaw) {
+      const expr = String(exprRaw || '').trim();
+      if (!expr || /全部工序|所有工序|^全线$|^全部$/.test(expr)) {
+        return curSc.tasks.filter(t => !t.is_summary && !t.milestone).map(t => t.seq);
+      }
+      if (/关键工序|关键线路/.test(expr)) return curSc.critLeaves.map(t => t.seq);
+      let kw = expr.replace(/^(请|帮我|麻烦|将|把|所有|全部|各个|每道)+/, '').replace(/(的工期|工期|工序|任务|工作|时间|单班人数|人数)+$/, '').replace(/[「」“”"'\s]/g, '');
+      const mSeq = kw.match(/^(?:第)?(?:工序|任务|#)?\[?(\d+)\]?(?:号|道|项)?$/);
+      if (mSeq) {
+        const sq = Number(mSeq[1]);
+        if (sq >= 1 && sq <= curSc.tasks.length && !curSc.tasks[sq - 1].is_summary) return [sq];
+      }
+      if (!kw) return [];
+      const kws = [kw];
+      if (kw.includes('二衬')) kws.push('二次衬砌', '模筑');
+      if (kw.includes('初支')) kws.push('初期支护', '喷锚');
+      if (kw.includes('开挖')) kws.push('钻爆', '掘进', '土方');
+      if (kw.includes('防水')) kws.push('防排水', 'EVA');
+      return curSc.tasks.filter(t => !t.is_summary && kws.some(k => k && t.name.includes(k))).map(t => t.seq);
+    }
+
+    function cnyDateIsoJs(year) {
+      const tbl = { 2024: '02-10', 2025: '01-29', 2026: '02-17', 2027: '02-06', 2028: '01-26', 2029: '02-13', 2030: '02-03', 2031: '01-23', 2032: '02-11' };
+      return `${year}-${tbl[year] || '02-05'}`;
+    }
+
+    function mutateScheduleByInstructionJs(instruction) {
+      const norm = String(instruction || '')
+        .replace(/@数字员工|@进度助手/g, '')
+        .replace(/，并且|，同时|，并|并且/g, '；')
+        .replace(/同时把/g, '；把')
+        .replace(/，把/g, '；把')
+        .replace(/，将/g, '；将');
+      const clauses = norm.split(/[；;\n。]+/).map(s => s.trim()).filter(Boolean);
+      if (!clauses.length) throw new Error('请输入改图指令（如「国庆停工7天」「把二衬工期压缩一半」）');
+
+      const beforeSc = sched;
+      const beforeConc = (beforeSc.intensitySeries || []).find(s => s.category === 'concrete')?.peak_value || 0;
+      let trial = structuredClone(project);
+      const actions = [];
+
+      const addBreak = (d1Iso, days, label) => {
+        const d1Ms = parseDateUTC(d1Iso);
+        const sIso = fmtDateUTC(d1Ms);
+        const d2Iso = fmtDateUTC(d1Ms + Math.max(0, days - 1) * MS_DAY);
+        trial.meta.holidays = trial.meta.holidays || [];
+        trial.meta.holidays.push({ name: label, start_date: sIso, end_date: d2Iso, skip_work: true });
+        trial.meta.exceptions = [...(trial.meta.exceptions || []), { start: sIso, end: d2Iso, work: false }];
+        trial.meta.breaks = [...(trial.meta.breaks ? [trial.meta.breaks] : []), `${sIso}~${d2Iso}`].join('\n');
+        actions.push(`已登记${label} ${days} 天（${sIso}~${d2Iso}）`);
+      };
+
+      for (const c of clauses) {
+        const curSc = computeSchedule(trial);
+        if ((c.includes('清除') && /停工|节假日|假期/.test(c)) || c.includes('取消停工')) {
+          trial.meta.holidays = [];
+          trial.meta.exceptions = (trial.meta.exceptions || []).filter(r => r.work);
+          trial.meta.breaks = '';
+          actions.push('已清除全部停工期');
+          continue;
+        }
+        let m = c.match(/(\d{4}[/-]\d{1,2}[/-]\d{1,2})\s*(?:至|到|~|～|-)\s*(\d{4}[/-]\d{1,2}[/-]\d{1,2})\s*([^\d\s]{0,8}停工|放假)/);
+        if (m) {
+          const d1 = parseDateUTC(m[1]), d2 = parseDateUTC(m[2]);
+          addBreak(fmtDateUTC(d1), Math.max(1, Math.round((d2 - d1) / MS_DAY) + 1), m[3] || '专项停工');
+          continue;
+        }
+        m = c.match(/(?:从\s*)?(\d{4}[/-]\d{1,2}[/-]\d{1,2})\s*起?\s*([^\d]{0,6}?(?:停工|放假))\s*(\d+)\s*天/);
+        if (m) {
+          addBreak(m[1], Math.max(1, parseInt(m[3], 10)), m[2] || '计划停工');
+          continue;
+        }
+        m = c.match(/(春节|过年|国庆|五一|雨季|汛期|高温|冬施|全线|项目)?\s*(?:全线)?(?:停工|放假|休假)\s*(\d+)\s*天/);
+        if (m) {
+          const fest = m[1] || '', days = Math.max(1, Math.min(180, parseInt(m[2], 10)));
+          const sy = new Date(curSc.baseMs).getUTCFullYear();
+          const eMs = parseDateUTC(curSc.end_date);
+          if (fest === '春节' || fest === '过年') {
+            const c0 = parseDateUTC(cnyDateIsoJs(sy)) - 2 * MS_DAY;
+            const c1 = parseDateUTC(cnyDateIsoJs(sy + 1)) - 2 * MS_DAY;
+            const pick = (c0 + (days - 1) * MS_DAY >= curSc.baseMs && c0 <= eMs + 45 * MS_DAY) ? c0 : c1;
+            addBreak(fmtDateUTC(pick), days, '春节停工');
+          } else if (fest === '国庆') {
+            const o0 = Date.UTC(sy, 9, 1), o1 = Date.UTC(sy + 1, 9, 1);
+            addBreak(fmtDateUTC(o0 >= curSc.baseMs ? o0 : o1), days, '国庆停工');
+          } else if (fest === '五一') {
+            const m0 = Date.UTC(sy, 4, 1), m1 = Date.UTC(sy + 1, 4, 1);
+            addBreak(fmtDateUTC(m0 >= curSc.baseMs ? m0 : m1), days, '五一停工');
+          } else {
+            const mid = curSc.baseMs + Math.max(1, Math.floor(curSc.horizon / 3)) * MS_DAY;
+            addBreak(fmtDateUTC(mid), days, fest ? `${fest}停工` : '计划停工');
+          }
+          continue;
+        }
+        if (/周末双休|五天工作制|5天工作制|双休/.test(c)) { trial.meta.workweek_days = 5; trial.meta.week = '5'; actions.push('已切换为 5 天工作制（周末双休）'); continue; }
+        if (/周日单休|周日休|六天工作制|6天工作制|单休/.test(c)) { trial.meta.workweek_days = 6; trial.meta.week = '6'; actions.push('已切换为 6 天工作制（周日单休）'); continue; }
+        if (/连续施工|全年无休|七天工作制|7天工作制/.test(c)) { trial.meta.workweek_days = 7; trial.meta.week = '7'; actions.push('已切换为 7 天连续施工制'); continue; }
+
+        m = c.match(/(?:开工(?:日期|时间)?|项目起点)\s*(?:改为|设为|调整为|定为)\s*(\d{4}[/-]\d{1,2}[/-]\d{1,2})/);
+        if (m) { trial.meta.start_date = fmtDateUTC(parseDateUTC(m[1])); actions.push(`开工日期已设为 ${trial.meta.start_date}`); continue; }
+
+        m = c.match(/(?:整体|项目|全线)?\s*(推迟|延后|顺延|提前)\s*开工\s*(\d+)\s*天|(?:开工(?:日期)?)\s*(推迟|延后|顺延|提前)\s*(\d+)\s*天/);
+        if (m) {
+          const dir = m[1] || m[3], d = parseInt(m[2] || m[4], 10);
+          trial.meta.start_date = fmtDateUTC(parseDateUTC(trial.meta.start_date) + (dir === '提前' ? -d : d) * MS_DAY);
+          actions.push(`计划开工已${dir}${d}天至 ${trial.meta.start_date}`);
+          continue;
+        }
+
+        let matchedRl = false;
+        m = c.match(/(混凝土|砼|土石方|土方|钢筋|钢构|水泥|灌浆)?\s*(?:月)?(?:产能)?红线\s*(?:设为|改为|定为|上限)?\s*(\d+(?:\.\d+)?)/);
+        if (m) {
+          const kind = m[1] || '混凝土', val = parseFloat(m[2]);
+          const cat = /土/.test(kind) ? 'earthwork' : (/钢/.test(kind) ? 'rebar_steel' : (/水泥|灌浆/.test(kind) ? 'cement_grout' : 'concrete'));
+          trial.meta.capacity_redlines = trial.meta.capacity_redlines || {};
+          trial.meta.capacity_redlines[cat] = val;
+          actions.push(`已设${kind}月产能红线为 ${fmtNumG(val)}`);
+          matchedRl = true;
+        }
+        if (/削峰|资源平滑|平滑强度/.test(c)) {
+          const savedProj = project;
+          project = trial;
+          const cat = /土/.test(c) ? 'earthwork' : (/钢/.test(c) ? 'rebar_steel' : (/人|劳务/.test(c) ? 'workers' : 'auto'));
+          const lr = levelResourceIntensityJs(cat);
+          project = savedProj;
+          trial = lr.trial;
+          actions.push(`已执行一键削峰填谷（平移 ${lr.shiftedCnt} 道工序，峰值 ${fmtNumG(lr.beforePeak)}→${fmtNumG(lr.afterPeak)}）`);
+          continue;
+        }
+        if (matchedRl) continue;
+
+        m = c.match(/总工期\s*(?:压缩|缩短|控制|限制)(?:到|至|为)\s*(\d+)\s*(?:日历)?天/);
+        if (m) {
+          const tgt = Math.max(5, parseInt(m[1], 10));
+          trial.meta.contract_limit_days = tgt;
+          for (let it = 0; it < 16; it++) {
+            const sc = computeSchedule(trial);
+            const over = sc.horizon - tgt;
+            if (over <= 0) break;
+            const crits = sc.critLeaves.filter(t => trial.tasks[t.seq - 1].duration > 1);
+            if (!crits.length) break;
+            const sumC = crits.reduce((a, t) => a + trial.tasks[t.seq - 1].duration, 0);
+            const ratio = Math.min(0.96, Math.max(0.55, (sumC - over) / Math.max(1, sumC)));
+            let chg = false;
+            for (const t of crits) {
+              const nd = Math.max(1, Math.floor(trial.tasks[t.seq - 1].duration * ratio));
+              if (nd < trial.tasks[t.seq - 1].duration) { trial.tasks[t.seq - 1].duration = nd; chg = true; }
+            }
+            if (!chg) break;
+          }
+          actions.push(`已按目标总工期 ${tgt}d 自动压缩关键工序`);
+          continue;
+        }
+
+        m = c.match(/(?:新增|添加|插入)(?:一道)?工序\s*[「“]?([^\s」”，,]+)[」”]?(?:.*?工期\s*(\d+)\s*天)?(?:.*?(?:紧前|前置)\s*([0-9A-Za-z+,\-\s]+))?/);
+        if (m) {
+          const nm = m[1].trim(), dur = Math.max(1, parseInt(m[2] || '10', 10));
+          const lastLeaf = [...curSc.tasks].reverse().find(t => !t.is_summary && !t.milestone);
+          const pred = (m[3] || '').trim() || (lastLeaf ? String(lastLeaf.seq) : '');
+          const nSeq = trial.tasks.length + 1;
+          trial.tasks.push({
+            seq: nSeq, wbs: '', level: trial.tasks[trial.tasks.length - 1]?.level || 1,
+            name: nm, quantity: '', duration: dur, predecessors: pred, fixed_start: '',
+            workers_per_shift: 12, shifts: 1, equipment: '', progress_pct: 0, milestone: false, note: ''
+          });
+          actions.push(`已新增工序 [${nSeq}]「${nm}」（${dur}d）`);
+          continue;
+        }
+
+        if (/一半|减半|翻倍/.test(c)) {
+          const isDbl = c.includes('翻倍');
+          const head = c.split(/工期|压缩|缩短|减半|翻倍/)[0] || c;
+          const seqs = matchTargetSeqsJs(curSc, head);
+          if (seqs.length) {
+            for (const sq of seqs) {
+              trial.tasks[sq - 1].duration = isDbl ? Math.max(1, trial.tasks[sq - 1].duration * 2) : Math.max(1, Math.round(trial.tasks[sq - 1].duration * 0.5));
+            }
+            actions.push(`已将 ${seqs.length} 道工序工期${isDbl ? '翻倍' : '压缩一半'}`);
+            continue;
+          }
+        }
+
+        if (/两班制|2班制|双班|三班制|单班制/.test(c)) {
+          const sh = c.includes('三班') ? 3 : (c.includes('单班') ? 1 : 2);
+          const head = c.split(/改为|设为|调整为|实行/)[0] || c;
+          const seqs = matchTargetSeqsJs(curSc, head);
+          if (seqs.length) {
+            for (const sq of seqs) trial.tasks[sq - 1].shifts = sh;
+            actions.push(`已将 ${seqs.length} 道工序调整为 ${sh} 班制`);
+            continue;
+          }
+        }
+
+        m = c.match(/^(.+?)(?:工期)?\s*(压缩|缩短|减少|加快|延长|增加)\s*(\d+(?:\.\d+)?)\s*%/);
+        if (m) {
+          const seqs = matchTargetSeqsJs(curSc, m[1]), verb = m[2], pct = parseFloat(m[3]);
+          if (seqs.length) {
+            const fac = (verb === '延长' || verb === '增加') ? (1 + pct / 100) : Math.max(0.1, 1 - pct / 100);
+            for (const sq of seqs) trial.tasks[sq - 1].duration = Math.max(1, Math.round(trial.tasks[sq - 1].duration * fac));
+            actions.push(`已将 ${seqs.length} 道工序工期${verb}${pct}%`);
+            continue;
+          }
+        }
+
+        m = c.match(/^(.+?)(?:的?工期)\s*(?:改为|设为|调整为|定为)\s*(\d+)\s*天/);
+        if (m) {
+          const seqs = matchTargetSeqsJs(curSc, m[1]), nd = Math.max(1, parseInt(m[2], 10));
+          if (seqs.length) {
+            for (const sq of seqs) trial.tasks[sq - 1].duration = nd;
+            actions.push(`已将 ${seqs.length} 道工序工期设为 ${nd}d`);
+            continue;
+          }
+        }
+
+        m = c.match(/^(.+?)(?:的?工期)\s*(压缩|缩短|减少|延长|增加)\s*(\d+)\s*天|^(.+?)\s*(压缩|缩短|延长)\s*(\d+)\s*天/);
+        if (m) {
+          const seqs = matchTargetSeqsJs(curSc, m[1] || m[4]), verb = m[2] || m[5], d = parseInt(m[3] || m[6], 10);
+          if (seqs.length && d > 0) {
+            const sgn = (verb === '延长' || verb === '增加') ? 1 : -1;
+            for (const sq of seqs) trial.tasks[sq - 1].duration = Math.max(1, trial.tasks[sq - 1].duration + sgn * d);
+            actions.push(`已将 ${seqs.length} 道工序工期${verb}${d}天`);
+            continue;
+          }
+        }
+
+        m = c.match(/^(.+?)(?:单班)?人数\s*(改为|设为|增加到|调整为|增加|减少)\s*(\d+)\s*人?/);
+        if (m) {
+          const seqs = matchTargetSeqsJs(curSc, m[1]), op = m[2], num = parseInt(m[3], 10);
+          if (seqs.length) {
+            for (const sq of seqs) {
+              trial.tasks[sq - 1].workers_per_shift = op === '增加' ? (trial.tasks[sq - 1].workers_per_shift || 0) + num : (op === '减少' ? Math.max(1, (trial.tasks[sq - 1].workers_per_shift || 1) - num) : num);
+            }
+            actions.push(`已调整 ${seqs.length} 道工序单班人数`);
+            continue;
+          }
+        }
+
+        m = c.match(/^(.+?)\s*(推迟|延后|滞后|顺延|提前)\s*(\d+)\s*天/);
+        if (m) {
+          const seqs = matchTargetSeqsJs(curSc, m[1]), dir = m[2], d = parseInt(m[3], 10);
+          if (seqs.length && d > 0) {
+            const signed = dir === '提前' ? -d : d;
+            for (const sq of seqs) {
+              const { links } = parsePredLinks(trial.tasks[sq - 1].predecessors, trial.tasks.length, null, sq);
+              if (links.length) {
+                trial.tasks[sq - 1].predecessors = links.map(lk => {
+                  const nl = lk.lag + signed;
+                  return (lk.rel === 'FS' && nl === 0) ? `${lk.target_seq}` : `${lk.target_seq}${lk.rel}${nl > 0 ? '+' + nl : (nl < 0 ? nl : '')}`;
+                }).join(', ');
+              } else {
+                const nOff = Math.max(0, curSc.tasks[sq - 1].es + signed);
+                trial.tasks[sq - 1].fixed_start = fmtDateUTC(curSc.baseMs + nOff * MS_DAY);
+              }
+            }
+            actions.push(`已将 ${seqs.length} 道工序${dir}${d}天`);
+            continue;
+          }
+        }
+
+        throw new Error(`未能识别指令「${c}」（示例：国庆停工7天；把二衬工期压缩一半；混凝土红线设为2200并削峰填谷）`);
+      }
+
+      editing = null;
+      document.activeElement?.blur?.();
+      project = trial;
+      syncMetaInputs();
+      rebuildAll();
+      const afterConc = (sched.intensitySeries || []).find(s => s.category === 'concrete')?.peak_value || 0;
+      const delta = sched.horizon - beforeSc.horizon;
+      const dStr = delta > 0 ? `顺延 +${delta}d` : (delta < 0 ? `提前 ${delta}d` : '工期不变');
+      const banner = $('nlDiffBanner');
+      banner.hidden = false;
+      banner.textContent = `✓ @数字员工 已执行 ${actions.length} 项变更（${actions.join('；')}）｜总工期：${beforeSc.horizon}d → ${sched.horizon}d（${dStr}），完工日：${beforeSc.end_date} → ${sched.end_date}｜混凝土月峰值：${fmtNumG(beforeConc)}m³ → ${fmtNumG(afterConc)}m³（按 Ctrl+Z 可撤销）`;
+      toast(`已执行 ${actions.length} 项工程改图指令！`);
+    }
+
+    $('btnNlApply').onclick = () => {
+      try {
+        mutateScheduleByInstructionJs($('nlCommandInput').value);
+      } catch (err) {
+        toast(err.message);
+      }
+    };
+    $('nlCommandInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        $('btnNlApply').click();
+      }
+    });
+    document.querySelectorAll('.nl-chip').forEach(btn => {
+      btn.onclick = () => {
+        $('nlCommandInput').value = btn.dataset.nl || '';
+        $('btnNlApply').click();
+      };
+    });
 
     // Two-state system-respecting dark mode toggle (Modern Web Guidance)
     $('btnThemeToggle').addEventListener('click', () => {
