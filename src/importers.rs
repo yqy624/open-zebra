@@ -10,6 +10,7 @@ use std::sync::OnceLock;
 use anyhow::{anyhow, bail, Result};
 use chrono::{Duration, NaiveDate};
 use encoding_rs::GB18030;
+use flate2::read::{GzDecoder, ZlibDecoder};
 use quick_xml::events::{BytesRef, BytesStart, Event};
 use quick_xml::Reader;
 use regex::Regex;
@@ -369,6 +370,38 @@ pub fn read_xlsx_rows(path: &Path) -> Result<Vec<Vec<String>>> {
     Ok(rows)
 }
 
+pub fn read_xlsx_all_sheets_rows(path: &Path) -> Result<Vec<(String, Vec<Vec<String>>)>> {
+    let file =
+        File::open(path).map_err(|e| anyhow!("无法打开 Excel 文件 {}: {}", path.display(), e))?;
+    let mut zf = ZipArchive::new(file).map_err(|e| anyhow!("无效的 .xlsx 压缩容器: {}", e))?;
+
+    let shared_strings = if let Ok(mut ss_entry) = zf.by_name("xl/sharedStrings.xml") {
+        let mut ss_bytes = Vec::new();
+        ss_entry.read_to_end(&mut ss_bytes)?;
+        parse_shared_strings(&ss_bytes)
+    } else {
+        Vec::new()
+    };
+
+    let mut sheet_candidates: Vec<String> = (0..zf.len())
+        .filter_map(|i| zf.by_index(i).ok().map(|f| f.name().to_string()))
+        .filter(|n| n.starts_with("xl/worksheets/sheet") && n.ends_with(".xml"))
+        .collect();
+    sheet_candidates.sort();
+
+    let mut out = Vec::new();
+    for sheet_name in sheet_candidates {
+        let mut entry = zf.by_name(&sheet_name)?;
+        let mut xml_bytes = Vec::new();
+        entry.read_to_end(&mut xml_bytes)?;
+        let (rows, _, _, _) = parse_worksheet_xml(&xml_bytes, &shared_strings);
+        if !rows.is_empty() {
+            out.push((sheet_name, rows));
+        }
+    }
+    Ok(out)
+}
+
 #[derive(Clone)]
 enum XlsxCell {
     Num(i64),
@@ -578,6 +611,64 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
         sheet3.push(w_row);
     }
 
+    let ch4 = crate::plan_bridge::build_chapter4_resource_plan(sched);
+    let mut sheet4: Vec<Vec<XlsxCell>> = vec![
+        vec![XlsxCell::Str("第4章 资源配置计划 · 表4.2-1 主要施工机械及特种设备进出场计划表".to_string())],
+        [
+            "序号",
+            "机械设备名称",
+            "规格型号/产能指标",
+            "配置数量",
+            "拟进场日期",
+            "拟退场日期",
+            "投入施工部位及工序",
+        ]
+        .into_iter()
+        .map(|s| XlsxCell::Str(s.to_string()))
+        .collect(),
+    ];
+    for eq in &ch4.equipment {
+        sheet4.push(vec![
+            XlsxCell::Num(eq.seq as i64),
+            XlsxCell::Str(eq.equip_name.clone()),
+            XlsxCell::Str(eq.spec_hint.clone()),
+            XlsxCell::Str(eq.count_desc.clone()),
+            XlsxCell::Str(eq.entry_date.clone()),
+            XlsxCell::Str(eq.exit_date.clone()),
+            XlsxCell::Str(eq.work_parts.clone()),
+        ]);
+    }
+    sheet4.push(vec![XlsxCell::Str(String::new())]);
+    sheet4.push(vec![XlsxCell::Str(
+        "表4.3-1 主要工程材料及砂石骨料分月进场供应计划表".to_string(),
+    )]);
+    let mut m_hdr = vec![
+        XlsxCell::Str("材料及骨料名称".to_string()),
+        XlsxCell::Str("单位".to_string()),
+        XlsxCell::Str("总需求量".to_string()),
+        XlsxCell::Str("高峰供应月".to_string()),
+        XlsxCell::Str("高峰月供应量".to_string()),
+    ];
+    for m in &ch4.months {
+        m_hdr.push(XlsxCell::Str(m.clone()));
+    }
+    m_hdr.push(XlsxCell::Str("储备保障说明".to_string()));
+    sheet4.push(m_hdr);
+    for mat in &ch4.materials {
+        let mut r = vec![
+            XlsxCell::Str(mat.material_name.clone()),
+            XlsxCell::Str(mat.unit.clone()),
+            XlsxCell::Float(mat.total_qty),
+            XlsxCell::Str(mat.peak_month.clone()),
+            XlsxCell::Float(mat.peak_qty),
+        ];
+        for &mv in &mat.monthly_values {
+            r.push(XlsxCell::Float(mv));
+        }
+        r.push(XlsxCell::Str(mat.supply_note.clone()));
+        sheet4.push(r);
+    }
+
     let content_types = concat!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
         r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">"#,
@@ -587,6 +678,7 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
         r#"<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>"#,
         r#"<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>"#,
         r#"<Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>"#,
+        r#"<Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>"#,
         r#"</Types>"#
     );
     let root_rels = concat!(
@@ -603,6 +695,7 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
             r#"<sheet name="施工计划工期表" sheetId="1" r:id="rId1"/>"#,
             r#"<sheet name="劳动力动态曲线数据" sheetId="2" r:id="rId2"/>"#,
             r#"<sheet name="月度施工强度与资源配置表" sheetId="3" r:id="rId3"/>"#,
+            r#"<sheet name="第4章资源配置计划表" sheetId="4" r:id="rId4"/>"#,
             r#"</sheets></workbook>"#
         ),
         XLSX_NS
@@ -613,6 +706,7 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
         r#"<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>"#,
         r#"<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>"#,
         r#"<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>"#,
+        r#"<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet4.xml"/>"#,
         r#"</Relationships>"#
     );
 
@@ -640,6 +734,9 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
 
     zw.start_file("xl/worksheets/sheet3.xml", opts)?;
     zw.write_all(&build_sheet_xml(&sheet3))?;
+
+    zw.start_file("xl/worksheets/sheet4.xml", opts)?;
+    zw.write_all(&build_sheet_xml(&sheet4))?;
 
     zw.finish()?;
     Ok(out_path.to_path_buf())
@@ -1480,6 +1577,16 @@ pub fn import_pdf_schedule_table(path: &Path, auto_link: bool) -> Result<(Schedu
     Ok((proj, rep))
 }
 
+pub fn parse_csv_or_tsv_text(text: &str) -> Vec<Vec<String>> {
+    let first_line = text.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
+    let delim = if first_line.matches('\t').count() >= 1 {
+        '\t'
+    } else {
+        ','
+    };
+    parse_csv_text(text, delim)
+}
+
 fn parse_csv_text(text: &str, delim: char) -> Vec<Vec<String>> {
     let mut rows = Vec::new();
     let mut row = Vec::new();
@@ -1882,6 +1989,146 @@ pub fn export_msproject_xml(sched: &ComputedSchedule, out_path: &Path) -> Result
     Ok(out_path.to_path_buf())
 }
 
+pub fn export_open_gzp(
+    project: &ScheduleProject,
+    sched: &ComputedSchedule,
+    out_path: &Path,
+) -> Result<PathBuf> {
+    if let Some(parent) = out_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let tmp_xml = std::env::temp_dir().join(format!(
+        "openzebra_gzp_xml_{}_{}.xml",
+        std::process::id(),
+        chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+    ));
+    let _ = export_msproject_xml(sched, &tmp_xml);
+    let xml_bytes = fs::read(&tmp_xml).unwrap_or_default();
+    let _ = fs::remove_file(&tmp_xml);
+
+    let file = File::create(out_path)?;
+    let mut zw = ZipWriter::new(file);
+    let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+
+    zw.start_file("project.json", opts)?;
+    zw.write_all(serde_json::to_string_pretty(&project.to_json_value())?.as_bytes())?;
+
+    if !xml_bytes.is_empty() {
+        zw.start_file("schedule.xml", opts)?;
+        zw.write_all(&xml_bytes)?;
+    }
+
+    zw.start_file("manifest.json", opts)?;
+    zw.write_all(
+        serde_json::to_string_pretty(&json!({
+            "container": "open-zebra-gzp/v2.7",
+            "project_name": sched.meta.project_name,
+            "task_count": sched.tasks.len(),
+            "start_date": sched.start_date,
+            "end_date": sched.end_date,
+        }))?
+        .as_bytes(),
+    )?;
+    zw.finish()?;
+    Ok(out_path.to_path_buf())
+}
+
+fn read_pb_varint(buf: &[u8], mut pos: usize) -> Option<(u64, usize)> {
+    let mut val = 0u64;
+    let mut shift = 0u32;
+    while pos < buf.len() && shift < 64 {
+        let b = buf[pos];
+        pos += 1;
+        val |= ((b & 0x7f) as u64) << shift;
+        if (b & 0x80) == 0 {
+            return Some((val, pos));
+        }
+        shift += 7;
+    }
+    None
+}
+
+fn detect_glodon_drm_v2_envelope(raw: &[u8]) -> Option<u64> {
+    if raw.len() < 28 || raw[0] != 0x08 || raw[1] != 0x02 || raw[2] != 0x12 {
+        return None;
+    }
+    let (hdr_len, mut pos) = read_pb_varint(raw, 3)?;
+    let hdr_end = pos.checked_add(hdr_len as usize)?;
+    if hdr_end > raw.len() {
+        return None;
+    }
+    let mut uncomp_bytes = 0u64;
+    while pos < hdr_end {
+        let (tag, p1) = read_pb_varint(raw, pos)?;
+        pos = p1;
+        match (tag >> 3, tag & 7) {
+            (1, 0) => {
+                let (v, p2) = read_pb_varint(raw, pos)?;
+                uncomp_bytes = v;
+                pos = p2;
+            }
+            (_, 0) => {
+                let (_, p2) = read_pb_varint(raw, pos)?;
+                pos = p2;
+            }
+            (_, 2) => {
+                let (ln, p2) = read_pb_varint(raw, pos)?;
+                pos = p2.checked_add(ln as usize)?;
+            }
+            _ => return None,
+        }
+    }
+    Some(uncomp_bytes)
+}
+
+fn parse_gzp_payload_bytes(
+    payload: &[u8],
+    stem: &str,
+    auto_link: bool,
+    fmt_prefix: &str,
+) -> Option<(ScheduleProject, Value)> {
+    let trimmed = payload
+        .iter()
+        .position(|b| !b.is_ascii_whitespace())
+        .map(|i| &payload[i..])
+        .unwrap_or(&[]);
+    if trimmed.starts_with(b"{") {
+        if let Ok(val) = serde_json::from_slice::<Value>(trimmed) {
+            let proj = ScheduleProject::from_json(&val);
+            if !proj.tasks.is_empty() {
+                return Some((
+                    proj.clone(),
+                    json!({"format": format!("{}-json", fmt_prefix), "imported_tasks": proj.tasks.len()}),
+                ));
+            }
+        }
+    }
+    if trimmed.starts_with(b"<") {
+        if let Ok(proj) = import_msproject_xml_bytes(payload, stem) {
+            return Some((
+                proj.clone(),
+                json!({"format": format!("{}-xml", fmt_prefix), "imported_tasks": proj.tasks.len()}),
+            ));
+        }
+    }
+    if let Ok(txt) = std::str::from_utf8(payload) {
+        if txt.lines().count() >= 2 && (txt.contains('\t') || txt.contains(',')) {
+            let rows = parse_csv_or_tsv_text(txt);
+            if let Ok((proj, mut rep)) =
+                parse_tabular_rows_to_project(&rows, stem, auto_link, None, None, None)
+            {
+                if !proj.tasks.is_empty() {
+                    if let Some(obj) = rep.as_object_mut() {
+                        obj.insert("format".to_string(), json!(format!("{}-csv", fmt_prefix)));
+                    }
+                    return Some((proj, rep));
+                }
+            }
+        }
+    }
+    None
+}
+
 fn probe_import_zebra_gzp(path: &Path, auto_link: bool) -> Result<(ScheduleProject, Value)> {
     let raw = fs::read(path)?;
     let stem = path
@@ -1890,27 +2137,58 @@ fn probe_import_zebra_gzp(path: &Path, auto_link: bool) -> Result<(ScheduleProje
         .unwrap_or("斑马进度");
 
     if raw.starts_with(b"PK\x03\x04") {
+        // Check if the .gzp itself is an OOXML .xlsx workbook renamed to .gzp
         if let Ok(mut zf) = ZipArchive::new(Cursor::new(&raw)) {
+            if zf.by_name("xl/workbook.xml").is_ok() {
+                let (rows, forms, ex_rows, hid) = read_xlsx_sheet_rich(path)?;
+                let (proj, mut rep) = parse_tabular_rows_to_project(
+                    &rows,
+                    stem,
+                    auto_link,
+                    Some(&forms),
+                    Some(&ex_rows),
+                    Some(&hid),
+                )?;
+                if let Some(obj) = rep.as_object_mut() {
+                    obj.insert("format".to_string(), json!("gzp-xlsx"));
+                }
+                return Ok((proj, rep));
+            }
+            // Prefer project.json first, then .xml / .xlsx / .csv / .sqlite inside zip
+            if let Ok(mut pjson) = zf.by_name("project.json") {
+                let mut buf = Vec::new();
+                if pjson.read_to_end(&mut buf).is_ok() {
+                    if let Some(res) = parse_gzp_payload_bytes(&buf, stem, auto_link, "gzp-zip") {
+                        return Ok(res);
+                    }
+                }
+            }
             for i in 0..zf.len() {
                 if let Ok(mut entry) = zf.by_index(i) {
                     let low = entry.name().to_ascii_lowercase();
+                    if low == "manifest.json" {
+                        continue;
+                    }
                     let mut buf = Vec::new();
                     if entry.read_to_end(&mut buf).is_ok() {
-                        if low.ends_with(".xml") {
-                            if let Ok(proj) = import_msproject_xml_bytes(&buf, stem) {
-                                return Ok((
-                                    proj.clone(),
-                                    json!({"format": "gzp-zip-xml", "imported_tasks": proj.tasks.len()}),
-                                ));
+                        if low.ends_with(".json") || low.ends_with(".xml") || low.ends_with(".csv") || low.ends_with(".tsv") {
+                            if let Some(res) = parse_gzp_payload_bytes(&buf, stem, auto_link, "gzp-zip") {
+                                return Ok(res);
                             }
-                        } else if low.ends_with(".json") {
-                            if let Ok(val) = serde_json::from_slice::<Value>(&buf) {
-                                let proj = ScheduleProject::from_json(&val);
-                                if !proj.tasks.is_empty() {
-                                    return Ok((
-                                        proj.clone(),
-                                        json!({"format": "gzp-zip-json", "imported_tasks": proj.tasks.len()}),
-                                    ));
+                        } else if low.ends_with(".xlsx") {
+                            let tmp_xlsx = std::env::temp_dir().join(format!(
+                                "openzebra_gzp_inner_{}_{}.xlsx",
+                                std::process::id(),
+                                i
+                            ));
+                            if fs::write(&tmp_xlsx, &buf).is_ok() {
+                                let res = import_schedule_file(&tmp_xlsx, auto_link);
+                                let _ = fs::remove_file(&tmp_xlsx);
+                                if let Ok((proj, mut rep)) = res {
+                                    if let Some(obj) = rep.as_object_mut() {
+                                        obj.insert("format".to_string(), json!("gzp-zip-xlsx"));
+                                    }
+                                    return Ok((proj, rep));
                                 }
                             }
                         }
@@ -1920,26 +2198,32 @@ fn probe_import_zebra_gzp(path: &Path, auto_link: bool) -> Result<(ScheduleProje
         }
     }
 
-    let trimmed_start = raw
-        .iter()
-        .position(|b| !b.is_ascii_whitespace())
-        .map(|i| &raw[i..])
-        .unwrap_or(&[]);
-    if trimmed_start.starts_with(b"<") {
-        let proj = import_msproject_xml_bytes(&raw, stem)?;
-        return Ok((
-            proj.clone(),
-            json!({"format": "gzp-xml", "imported_tasks": proj.tasks.len()}),
-        ));
+    // Check GZIP-compressed .gzp (0x1f 0x8b)
+    if raw.starts_with(&[0x1f, 0x8b]) {
+        let mut dec = GzDecoder::new(Cursor::new(&raw));
+        let mut out = Vec::new();
+        if dec.read_to_end(&mut out).is_ok() {
+            if let Some(res) = parse_gzp_payload_bytes(&out, stem, auto_link, "gzp-gzip") {
+                return Ok(res);
+            }
+        }
     }
-    if trimmed_start.starts_with(b"{") {
-        let val: Value = serde_json::from_slice(&raw)?;
-        let proj = ScheduleProject::from_json(&val);
-        return Ok((
-            proj.clone(),
-            json!({"format": "gzp-json", "imported_tasks": proj.tasks.len()}),
-        ));
+
+    // Check ZLIB-compressed .gzp (0x78 0x01 / 0x78 0x5e / 0x78 0x9c / 0x78 0xda)
+    if raw.len() > 2 && raw[0] == 0x78 && matches!(raw[1], 0x01 | 0x5e | 0x9c | 0xda) {
+        let mut dec = ZlibDecoder::new(Cursor::new(&raw));
+        let mut out = Vec::new();
+        if dec.read_to_end(&mut out).is_ok() {
+            if let Some(res) = parse_gzp_payload_bytes(&out, stem, auto_link, "gzp-zlib") {
+                return Ok(res);
+            }
+        }
     }
+
+    if let Some(res) = parse_gzp_payload_bytes(&raw, stem, auto_link, "gzp") {
+        return Ok(res);
+    }
+
     if raw.starts_with(b"SQLite format 3") {
         let conn = Connection::open(path)?;
         let mut stmt = conn.prepare("SELECT name FROM sqlite_master WHERE type='table'")?;
@@ -1954,7 +2238,11 @@ fn probe_import_zebra_gzp(path: &Path, auto_link: bool) -> Result<(ScheduleProje
                 .query_map([], |r| r.get::<_, String>(1))?
                 .flatten()
                 .collect();
-            if cols.len() >= 3 && cols.iter().any(|c| c.to_ascii_lowercase().contains("name")) {
+            let has_task_col = cols.iter().any(|c| {
+                let cl = c.to_ascii_lowercase();
+                cl.contains("name") || c.contains("名称") || c.contains("工序") || c.contains("任务")
+            });
+            if cols.len() >= 2 && has_task_col {
                 let mut dstmt =
                     conn.prepare(&format!("SELECT * FROM '{}'", tb.replace('\'', "''")))?;
                 let col_cnt = cols.len();
@@ -1992,7 +2280,15 @@ fn probe_import_zebra_gzp(path: &Path, auto_link: bool) -> Result<(ScheduleProje
         }
     }
 
-    bail!("该 .gzp 文件采用了广联达斑马私有二进制加密封装；请在斑马或 Project 中将其导出为 Excel (.xlsx) 或 Project (.xml)，直接拖入即可 1 秒无损转换。")
+    if let Some(uncomp_bytes) = detect_glodon_drm_v2_envelope(&raw) {
+        let kb = (uncomp_bytes as f64 / 1024.0).round() as u64;
+        bail!(
+            "检测到广联达斑马云端账号加密容器 v2（原始未压缩进度数据约 {} KB）；受账号加密保护无法直接脱壳，请在斑马中点击「文件 → 导出 → Project(.xml) 或 Excel(.xlsx)」后拖入即可 100% 无损还原全部工序与逻辑链。",
+            kb.max(1)
+        );
+    }
+
+    bail!("该 .gzp 文件采用了私有二进制加密封装；请在斑马或 Project 中将其导出为 Excel (.xlsx) 或 Project (.xml)，直接拖入即可 1 秒无损转换。")
 }
 
 pub fn import_schedule_file(path: &Path, auto_link: bool) -> Result<(ScheduleProject, Value)> {

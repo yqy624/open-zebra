@@ -8,7 +8,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Core-100%25%20Rust-b7410e?style=flat-square&logo=rust" alt="100% Rust">
   <img src="https://img.shields.io/badge/Runtime%20Deps-Zero%20(No%20Python%20%2F%20No%20Java%20%2F%20No%20Chrome)-0f766e?style=flat-square" alt="Zero Runtime Deps">
-  <img src="https://img.shields.io/badge/Formats-.mpp%20%7C%20.xer%20%7C%20.xlsx%20%7C%20.xml%20%7C%20.dxf%20%7C%20.svg%20%7C%20.png-1d4ed8?style=flat-square" alt="Formats">
+  <img src="https://img.shields.io/badge/Formats-.mpp%20%7C%20.xer%20%7C%20.gzp%20%7C%20.xlsx%20%7C%20.xml%20%7C%20.dxf%20%7C%20.svg%20%7C%20.png-1d4ed8?style=flat-square" alt="Formats">
   <img src="https://img.shields.io/badge/MCP-Stdio%20%26%20Skill%20Ready-7c3aed?style=flat-square" alt="MCP Ready">
   <img src="https://img.shields.io/badge/License-AGPL--3.0--only-111827?style=flat-square" alt="AGPL-3.0">
   <a href="https://glama.ai/mcp/servers/yqy624/open-zebra"><img src="https://glama.ai/mcp/servers/yqy624/open-zebra/badges/score.svg" alt="OpenZebra MCP server"></a>
@@ -87,6 +87,13 @@ Open [web/open-zebra.html](./web/open-zebra.html) (or try the [Live GitHub Pages
 - **Auto-Draft & 100-Step Undo/Redo**: Drafts persist automatically in `localStorage`; press `Ctrl+Z` / `Ctrl+Y` to undo/redo up to 100 edits, and paste multi-row ranges directly from Excel into the grid.
 - **Direct Canvas Bar & Dependency Dragging**: Drag any Gantt bar horizontally to adjust earliest start dates, drag left/right handles to resize duration, or toggle **Connect Tasks (`连接工序`)** to visually drag `FS / SS / FF / SF` links between bars.
 - **Project Calendars, Productivity Sizing & Baseline Tracking**: Configure custom non-working intervals (`2027-03-03~2027-03-04`) and makeup workdays (`+2027-03-06`), compute durations from equipment productivity, and snapshot **Baselines** (gray baseline bars vs. green actual bars with status-date variance and per-shift labor ceiling checks).
+- **Chief-Engineer Flagship Suite (v2.7 — Six New Engineering Subsystems)**:
+  - **`.gzp` / `.zpet` Open Container Round-Trip & Bill of Quantities (BoQ) Smart Matcher (`导入/导出 .gzp` & `清单智能挂量`)**: Native open `.gzp`/`.zpet` package import/export (ZIP/GZIP/ZLIB/SQLite + Glodon DRM v2 envelope header diagnostics) plus 16-domain semantic matching that automatically maps Excel/CSV Bill of Quantities items (`项目编码/项目名称/计量单位/工程量`) onto schedule tasks;
+  - **1-Click Peak-Shaving Resource Leveling & Concrete/Aggregate Supply Balance (`一键削峰填谷 & 骨料平衡核算`)**: Zero-delay coordinate-descent resource leveling shifting non-critical tasks within Total Float (`TF > 0`), monthly batching-plant capacity redline alerts, and derived concrete cementitious/manufactured-sand/crushed-stone/raw-quarry tonnage balance;
+  - **Master Schedule ⇄ Special Construction Plan Sub-Network Slicer & Task Refiner (`抽专项子网 & 工序拆细`)**: Extracts any WBS branch from a multi-hundred-task P6 `.xer` or Project `.mpp` master schedule into a standalone special-plan sub-schedule with locked master milestone redlines, and splits coarse tasks into 3 closed-sum craft sub-steps;
+  - **Linear Time-Location Spacetime Slope Chart & Cumulative S-Curve / Banana Envelope (`时空斜率图 & S曲线/香蕉图`)**: Native `K0+000~...` station-vs-time progress slope chart with spatial step-distance collision warnings plus Earliest/Latest `ES/LS` cumulative Banana Envelope curves in both SVG/PNG/PDF and layered AutoCAD `.dxf` (`12_SCURVE_BANANA`, `13_SPACETIME_SLOPE`);
+  - **`@数字员工` Natural-Language Schedule Mutator (`@数字员工 自然语言改图栏` & `zebra_mutate_schedule`)**: Multi-clause Chinese engineering commands (e.g. `国庆停工7天；把二衬工期压缩一半；混凝土月红线设为2200并一键削峰填谷`) with instant Before/After duration & peak-intensity diff and `Ctrl+Z` undo;
+  - **Chapter 3 + Chapter 4 Linked Resource Configuration Tables (`第3+4章方案合册表`)**: Auto-generates Construction Plan Chapter 4 Tables `表4.1-1` (Monthly Labor by Trade), `表4.2-1` (Primary Machinery Mobilization), `表4.3-1` (Monthly Main Materials & Sand/Gravel Supply), and `表4.4-1` (Survey & Testing Instruments) alongside Excel Sheet 4.
 - **Zebra-Grade Field Control & Monthly Construction Intensity Suite (v2.6)**:
   - **Multi-Resource Task Quantities, Co-Axial Monthly Construction Intensity Histograms & Batching Plant Sizing (`挂量/强度 & 施工强度图`)**: Automatically classifies or attaches multi-material quantities per activity (Concrete `m³`, Earthwork `m³`, Rebar/Steel `t`, Cement/Grout `t`, Waterproof/Surface `m²`), prorates strictly across active working days into calendar months (100% sum closure), renders co-axial monthly intensity histograms in SVG/PNG/PDF and AutoCAD `.dxf` (`11_INTENSITY_CHART`), exports Excel Sheet 3 + Plan Table `3.2-1`, and sizes peak-month batching plants & primary machinery (`K = 1.15`);
   - **Upper Split-Timeline Dependency Arrows & Parallel Critical Paths (`逻辑连线`)**: Live red/blue dependency connector arrows directly overlaid on the upper spreadsheet timeline plus automatic parallel critical path detection;
@@ -101,7 +108,7 @@ Open [web/open-zebra.html](./web/open-zebra.html) (or try the [Live GitHub Pages
 
 ## 🔍 Glama MCP Directory & Online Inspector
 
-You can inspect OpenZebra's MCP tool schemas (`zebra_generate_from_template`, `zebra_import_and_convert`, `zebra_build_custom_schedule`) on the [Glama MCP Server Directory](https://glama.ai/mcp/servers/yqy624/open-zebra):
+You can inspect OpenZebra's 6 MCP tool schemas (`zebra_generate_from_template`, `zebra_import_and_convert`, `zebra_build_custom_schedule`, `zebra_mutate_schedule`, `zebra_extract_subschedule`, `zebra_attach_boq`) on the [Glama MCP Server Directory](https://glama.ai/mcp/servers/yqy624/open-zebra):
 - Browse the server's tools, input schemas, and check its quality score at [glama.ai/mcp/servers/yqy624/open-zebra](https://glama.ai/mcp/servers/yqy624/open-zebra);
 - Test MCP JSON-RPC calls interactively using [Glama MCP Inspector](https://glama.ai/mcp/inspector).
 

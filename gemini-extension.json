@@ -1,7 +1,7 @@
 {
   "name": "open-zebra",
-  "version": "2.0.0",
-  "description": "Pure-Rust OpenZebra construction schedule engine: MS Project (.mpp/.xml) & Excel (.xlsx) to 1:1 WBS Gantt + JGJ/T 121 Dual-Code Time-Scaled Network Diagram + Labor Curve + Native 300-DPI PNG + AutoCAD DXF",
+  "version": "2.7.0",
+  "description": "Pure-Rust OpenZebra v2.7 construction schedule engine: .mpp/.xer/.gzp/.xlsx & BoQ to 1:1 WBS Gantt + JGJ/T 121 Dual-Code Network + Spacetime Slope + Banana S-Curve + Peak-Shaving + NL Mutator + Ch3/Ch4 Tables + AutoCAD DXF",
   "mcpServers": {
     "open-zebra": {
       "command": "open-zebra",

@@ -878,6 +878,7 @@ pub fn import_primavera_xer_bytes(
                     milestone: is_mile,
                     note,
                     resources: parsed_resources,
+                    ..ScheduleTask::default()
                 });
             }
         }

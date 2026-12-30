@@ -728,7 +728,7 @@ fn test_full_deliverables_native_png_dxf_verified_by_cad_and_mcp_stdio() {
     assert_eq!(resp_lines.len(), 3);
     assert_eq!(
         resp_lines[1]["result"]["tools"].as_array().unwrap().len(),
-        3
+        6
     );
     let call_txt = resp_lines[2]["result"]["content"][0]["text"]
         .as_str()
@@ -1108,4 +1108,247 @@ fn test_zebra_v26_resource_quantities_monthly_intensity_and_parallel_crit_paths(
     };
     let p_sc = compute_schedule(&parallel_proj);
     assert_eq!(p_sc.critical_path_count, 2);
+}
+
+#[test]
+fn test_zebra_v27_gzp_boq_leveling_subnet_spacetime_banana_nl_and_ch4() {
+    use flate2::write::GzEncoder;
+    use flate2::Compression;
+    use open_zebra::boq_matcher::import_and_attach_boq_file;
+    use open_zebra::cpm::level_resource_intensity;
+    use open_zebra::export_dxf::export_schedule_dxf;
+    use open_zebra::importers::export_open_gzp;
+    use open_zebra::master_subnet::{
+        extract_wbs_subproject, list_wbs_branches, refine_task_into_substeps,
+    };
+    use open_zebra::mcp_server::handle_mcp_tool_call;
+    use open_zebra::models::TaskResourceItem;
+    use open_zebra::nl_mutator::mutate_schedule_by_instruction;
+    use open_zebra::plan_bridge::{
+        generate_construction_plan_ch3_ch4_combined_markdown,
+        generate_construction_plan_ch4_markdown,
+    };
+    use std::io::Write;
+
+    let td = tempdir().unwrap();
+
+    // === Module A: .gzp open container roundtrip + GZIP .gzp + DRM v2 diagnostic + BoQ Smart Matcher ===
+    let tunnel = generate_from_engineering_template("tunnel", "", "2027-03-01", 600.0, 0, false);
+    let sc_tun = compute_schedule(&tunnel);
+    let gzp_path = export_open_gzp(&tunnel, &sc_tun, &td.path().join("open_pkg.gzp")).unwrap();
+    let (gzp_reloaded, gzp_rep) = import_schedule_file(&gzp_path, false).unwrap();
+    assert_eq!(gzp_reloaded.tasks.len(), tunnel.tasks.len());
+    assert_eq!(gzp_rep["format"].as_str(), Some("gzp-zip-json"));
+
+    // GZIP-compressed .gzp containing JSON
+    let gz_gzp_path = td.path().join("compressed.gzp");
+    {
+        let f = File::create(&gz_gzp_path).unwrap();
+        let mut enc = GzEncoder::new(f, Compression::default());
+        enc.write_all(serde_json::to_string(&tunnel.to_json_value()).unwrap().as_bytes())
+            .unwrap();
+        enc.finish().unwrap();
+    }
+    let (gz_proj, gz_rep) = import_schedule_file(&gz_gzp_path, false).unwrap();
+    assert_eq!(gz_proj.tasks.len(), tunnel.tasks.len());
+    assert_eq!(gz_rep["format"].as_str(), Some("gzp-gzip-json"));
+
+    // Synthetic Glodon DRM v2 Protobuf envelope detection (0x08 0x02 0x12 0x16 0x08 0x80 0x40 0x12 0x10 [16B] 0x1a 0x10 [16B])
+    let drm_path = td.path().join("drm_v2.gzp");
+    let mut drm_bytes = vec![0x08, 0x02, 0x12, 0x15, 0x08, 0x80, 0x40, 0x12, 0x10];
+    drm_bytes.extend([0xAAu8; 16]);
+    drm_bytes.extend([0x1a, 0x10]);
+    drm_bytes.extend([0x55u8; 16]);
+    fs::write(&drm_path, &drm_bytes).unwrap();
+    let drm_err = import_schedule_file(&drm_path, false).unwrap_err().to_string();
+    assert!(
+        drm_err.contains("加密容器 v2"),
+        "Expected DRM v2 diagnostic, got: {}",
+        drm_err
+    );
+
+    // BoQ CSV smart matching onto a bare tunnel schedule
+    let mut bare_tun = tunnel.clone();
+    for t in &mut bare_tun.tasks {
+        t.resources.clear();
+    }
+    let boq_csv_path = td.path().join("boq_list.csv");
+    fs::write(
+        &boq_csv_path,
+        "清单编码,项目名称,项目特征,计量单位,工程量\n\
+         040301001,主洞光面爆破石方洞挖,III类围岩钻爆,m³,45000\n\
+         040302001,二次衬砌C35模筑混凝土,12m液压台车,m³,9800\n\
+         040302002,二衬HRB400E钢筋制安,综合绑扎,t,540\n\
+         ,小计,,m³,55340\n",
+    )
+    .unwrap();
+    let boq_rep = import_and_attach_boq_file(&mut bare_tun, &boq_csv_path, true).unwrap();
+    assert_eq!(boq_rep.total_items, 3);
+    assert_eq!(boq_rep.matched_items, 3);
+    let sc_boq = compute_schedule(&bare_tun);
+    let conc_boq = sc_boq
+        .intensity_series
+        .iter()
+        .find(|s| s.category == "concrete")
+        .unwrap();
+    assert!((conc_boq.total_qty - 9800.0).abs() < 0.2);
+    assert!(conc_boq.concrete_mix.is_some());
+
+    // === Module B: Capacity Redline + 1-Click Peak Shaving Resource Leveling (Zero Delay!) ===
+    let mut lvl_proj = ScheduleProject {
+        meta: ProjectMeta {
+            project_name: "拌合站削峰填谷测试".into(),
+            start_date: "2027-03-01".into(),
+            ..ProjectMeta::default()
+        },
+        tasks: vec![
+            ScheduleTask {
+                seq: 1,
+                name: "关键主线洞身浇筑A".into(),
+                duration: 30,
+                resources: vec![TaskResourceItem {
+                    category: "concrete".into(),
+                    name: "主线C30混凝土".into(),
+                    unit: "m³".into(),
+                    quantity: 4000.0,
+                }],
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 2,
+                name: "关键主线洞身浇筑B".into(),
+                duration: 30,
+                predecessors: "1".into(),
+                resources: vec![TaskResourceItem {
+                    category: "concrete".into(),
+                    name: "主线后段混凝土".into(),
+                    unit: "m³".into(),
+                    quantity: 1200.0,
+                }],
+                ..ScheduleTask::default()
+            },
+            ScheduleTask {
+                seq: 3,
+                name: "非关键附属挡墙浇筑（含30天总时差）".into(),
+                duration: 25,
+                resources: vec![TaskResourceItem {
+                    category: "concrete".into(),
+                    name: "挡墙C25混凝土".into(),
+                    unit: "m³".into(),
+                    quantity: 3000.0,
+                }],
+                ..ScheduleTask::default()
+            },
+        ],
+    };
+    let sc_before_lvl = compute_schedule(&lvl_proj);
+    let pk_before = sc_before_lvl.intensity_series[0].peak_value;
+    assert!(pk_before >= 6800.0, "Expected initial March spike >= 6800, got {}", pk_before);
+
+    let lvl_rep = level_resource_intensity(&mut lvl_proj, "concrete", Some(4500.0));
+    assert_eq!(lvl_rep["duration_unchanged"].as_bool(), Some(true));
+    assert!(lvl_rep["shifted_count"].as_u64().unwrap_or(0) >= 1);
+    let sc_after_lvl = compute_schedule(&lvl_proj);
+    assert_eq!(sc_after_lvl.total_calendar_days, sc_before_lvl.total_calendar_days);
+    let pk_after = sc_after_lvl.intensity_series[0].peak_value;
+    assert!(
+        pk_after < pk_before - 2000.0,
+        "Expected peak shaved by >2000 m³, before={} after={}",
+        pk_before,
+        pk_after
+    );
+    let svg_rl = render_schedule_svg(&sc_after_lvl, None, "intensity", 0);
+    assert!(svg_rl.contains("class=\"intensity-redline\""));
+
+    // === Module C: Master Schedule -> Special Plan Sub-Schedule Slicer & Task Refiner ===
+    let branches = list_wbs_branches(&sc_tun);
+    assert_eq!(branches.len(), 4);
+    let (mut sub_proj, sub_rep) = extract_wbs_subproject(&tunnel, "二、主洞", true).unwrap();
+    assert_eq!(sub_rep["milestone_aligned"].as_bool(), Some(true));
+    assert!(sub_proj.meta.master_baseline.is_some());
+    let sub_sc_before = compute_schedule(&sub_proj);
+    let leaf_to_split = sub_sc_before
+        .tasks
+        .iter()
+        .find(|t| !t.is_summary && !t.milestone && t.duration >= 10)
+        .unwrap()
+        .seq;
+    let ref_rep = refine_task_into_substeps(&mut sub_proj, leaf_to_split, None).unwrap();
+    assert_eq!(ref_rep["substep_count"].as_u64(), Some(3));
+    let sub_sc_after = compute_schedule(&sub_proj);
+    assert_eq!(
+        sub_sc_after.total_calendar_days,
+        sub_sc_before.total_calendar_days
+    );
+
+    // === Module D: Linear Time-Location Slope Chart (`spacetime`) & Banana S-Curve (`banana`) ===
+    assert!(sc_tun.spacetime.total_length_m >= 600.0);
+    assert!(!sc_tun.spacetime.activities.is_empty());
+    assert!(!sc_tun.spacetime.step_checks.is_empty());
+    for (&es_p, &ls_p) in sc_tun
+        .banana_curve
+        .daily_es_pct
+        .iter()
+        .zip(sc_tun.banana_curve.daily_ls_pct.iter())
+    {
+        assert!(es_p + 1e-6 >= ls_p);
+    }
+    assert_eq!(*sc_tun.banana_curve.daily_es_pct.last().unwrap(), 100.0);
+    assert_eq!(*sc_tun.banana_curve.daily_ls_pct.last().unwrap(), 100.0);
+
+    let svg_st = render_schedule_svg(&sc_tun, None, "spacetime", 0);
+    assert!(svg_st.contains("class=\"spacetime-line"));
+    assert!(svg_st.contains("K0+000"));
+    let svg_ban = render_schedule_svg(&sc_tun, None, "banana", 0);
+    assert!(svg_ban.contains("class=\"banana-envelope\""));
+    assert!(svg_ban.contains("class=\"banana-es\""));
+
+    let dxf_st = export_schedule_dxf(&sc_tun, &td.path().join("spacetime.dxf"), "spacetime").unwrap();
+    assert!(fs::read_to_string(&dxf_st).unwrap().contains("13_SPACETIME_SLOPE"));
+    let dxf_ban = export_schedule_dxf(&sc_tun, &td.path().join("banana.dxf"), "banana").unwrap();
+    assert!(fs::read_to_string(&dxf_ban).unwrap().contains("12_SCURVE_BANANA"));
+
+    // === Module E: `@数字员工` Multi-Clause Natural-Language Schedule Mutator & MCP Tools ===
+    let mut nl_proj = tunnel.clone();
+    let nl_rep = mutate_schedule_by_instruction(
+        &mut nl_proj,
+        "国庆停工7天；把二次衬砌工期压缩一半；新增工序 洞内机电联调 工期10天",
+    )
+    .unwrap();
+    assert_eq!(nl_rep["applied_count"].as_u64(), Some(3));
+    assert!(nl_proj.meta.holidays.iter().any(|h| h.name.contains("国庆")));
+    assert_eq!(nl_proj.tasks.last().unwrap().name, "洞内机电联调");
+
+    let json_in = td.path().join("mcp_in.json");
+    fs::write(&json_in, serde_json::to_string(&tunnel.to_json_value()).unwrap()).unwrap();
+    let mcp_mut_out = td.path().join("mcp_mut_out");
+    let mcp_res = handle_mcp_tool_call(
+        "zebra_mutate_schedule",
+        &serde_json::json!({
+            "input_file": json_in.to_string_lossy(),
+            "instruction": "把所有开挖工期延长5天",
+            "out_dir": mcp_mut_out.to_string_lossy(),
+        }),
+    )
+    .unwrap();
+    assert_eq!(mcp_res["ok"].as_bool(), Some(true));
+    assert!(mcp_res["files"]["plan_ch4_markdown"].as_str().is_some());
+    assert!(mcp_res["files"]["svg_spacetime_slope"].as_str().is_some());
+    assert!(mcp_res["files"]["svg_banana_scurve"].as_str().is_some());
+
+    // === Module F: Chapter 4 Resource Configuration Four Standard Tables + XLSX Sheet 4 ===
+    let ch4_md = generate_construction_plan_ch4_markdown(&sc_tun);
+    assert!(ch4_md.contains("表4.1-1 劳动力按工种分月动态投入计划表"));
+    assert!(ch4_md.contains("表4.2-1 主要施工机械及特种设备进出场配置计划表"));
+    assert!(ch4_md.contains("表4.3-1 主要工程材料及砂石骨料分月进场供应计划表"));
+    assert!(ch4_md.contains("表4.4-1 主要测量、监控量测及试验检测仪器配置计划表"));
+    assert!(ch4_md.contains("混凝土配套机制砂/细骨料"));
+    assert!(!ch4_md.contains('`'));
+
+    let ch34_md = generate_construction_plan_ch3_ch4_combined_markdown(&sc_tun);
+    assert!(ch34_md.contains("表3.1-1") && ch34_md.contains("表4.2-1"));
+
+    let xlsx4_p = write_xlsx_schedule(&sc_tun, &td.path().join("ch4_full.xlsx")).unwrap();
+    let mut z4 = zip::ZipArchive::new(File::open(&xlsx4_p).unwrap()).unwrap();
+    assert!(z4.by_name("xl/worksheets/sheet4.xml").is_ok());
 }

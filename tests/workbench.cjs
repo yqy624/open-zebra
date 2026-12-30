@@ -258,6 +258,7 @@ const path = require('node:path');
     await p.click('#btnOpenAiTpl');
     await p.selectOption('#tplType', 'tunnel');
     await p.click('#btnConfirmTpl');
+    await p.waitForFunction(() => document.querySelectorAll('#gridTbody tr').length >= 15);
     await p.click('[data-view=network]');
     assert.equal(await p.locator('#svgViewport .net-zone-tag').count(), 4);
     const fullNetHits = await p.locator('#svgViewport .svg-task-hit').count();
@@ -382,10 +383,104 @@ const path = require('node:path');
     assert.equal(await p.locator('#svgViewport .intensity-bar').count(), 0);
     await p.click('#toggleComboIntensity');
     assert.ok(await p.locator('#svgViewport .intensity-bar').count() >= 2);
+    await p.click('#toggleComboIntensity');
 
-    // Mobile 375px check with new toolbar controls
+    // === Verify v2.7.0 Six Flagship Modules (A: .gzp & BoQ, B: Peak-Shaving Leveling, C: Subnet & Refiner, D: Spacetime & Banana, E: @数字员工 NL Mutator, F: Ch4 Resource Tables) ===
+    // 1. Restore full Tunnel Template, test Spacetime Slope Chart & Banana S-Curve views
+    await p.click('#btnOpenAiTpl');
+    await p.selectOption('#tplType', 'tunnel');
+    await p.click('#btnConfirmTpl');
+    await p.waitForFunction(() => document.querySelectorAll('#gridTbody tr').length >= 15);
+    await p.click('[data-view=spacetime]');
+    assert.ok(await p.locator('#svgViewport .spacetime-line').count() >= 6);
+    assert.match(await p.textContent('#svgViewport'), /K0\+000/);
+    await p.click('[data-view=banana]');
+    assert.equal(await p.locator('#svgViewport .banana-envelope').count(), 1);
+    assert.equal(await p.locator('#svgViewport .banana-es').count(), 1);
+    assert.equal(await p.locator('#svgViewport .banana-ls').count(), 1);
+    await p.click('[data-view=combo]');
+
+    // 2. Module A: .gzp Open Archive Export & Browser Re-Import Round-Trip + BoQ Smart Matcher
+    const gzpDl = p.waitForEvent('download', { timeout: 10000 });
+    await p.evaluate(() => document.getElementById('btnExportGzp').click());
+    const gzpBuf = require('node:fs').readFileSync(await (await gzpDl).path());
+    assert.equal(gzpBuf[0], 0x50); // 'PK' zip header
+    const origRows = await p.locator('#gridTbody tr').count();
+    await load([{ name: '清空测试', duration: 2 }]);
+    assert.equal(await p.locator('#gridTbody tr').count(), 1);
+    await p.setInputFiles('#fileImportInput', { name: 'zebra_open.gzp', mimeType: 'application/octet-stream', buffer: gzpBuf });
+    await p.waitForFunction(n => document.querySelectorAll('#gridTbody tr').length === n, origRows);
+
+    await p.click('#boqOpen');
+    assert.ok(await p.isVisible('#boqDialog[open]'));
+    await p.click('#btnBoqDemo');
+    assert.equal(await p.locator('#boqMatchTbody tr').count(), 8);
+    await p.check('#chkBoqReplace');
+    await p.click('#btnApplyBoqMatches');
+    assert.equal(await p.locator('dialog[open]').count(), 0);
+
+    // 3. Module B: Capacity Redline & 1-Click Peak Shaving Resource Leveling (Zero Delay!)
+    await load([
+      { name: '关键主线浇筑A', duration: 30, resources: [{ category: 'concrete', name: 'C30主线', unit: 'm³', quantity: 4000 }] },
+      { name: '关键主线浇筑B', duration: 30, predecessors: '1', resources: [{ category: 'concrete', name: 'C30后段', unit: 'm³', quantity: 1200 }] },
+      { name: '非关键挡墙浇筑', duration: 25, resources: [{ category: 'concrete', name: 'C25挡墙', unit: 'm³', quantity: 3000 }] }
+    ]);
+    assert.equal(await days(), '60 日历天');
+    await p.click('#intensityOpen');
+    assert.ok(await p.isVisible('#concreteMixSummary'));
+    assert.match(await p.textContent('#concreteMixSummary'), /机制砂.*级配碎石/);
+    const rlInput = p.locator('#intEquipTbody input[aria-label*="月产能红线"]').first();
+    await rlInput.fill('4500');
+    await rlInput.dispatchEvent('change');
+    await p.click('#btnLevelIntensity');
+    assert.equal(await days(), '60 日历天'); // Zero delay!
+    await p.click('#btnSwitchIntensityView');
+    assert.equal(await p.locator('#svgViewport .intensity-redline').count(), 1);
+    assert.equal(await p.locator('#svgViewport .intensity-bar[data-over-redline="1"]').count(), 0);
+
+    // 4. Module C: Master Schedule -> Special Plan Sub-Schedule Slicer, Restore Master & Task Refiner
+    await p.click('#btnOpenAiTpl');
+    await p.selectOption('#tplType', 'tunnel');
+    await p.click('#btnConfirmTpl');
+    await p.waitForFunction(() => document.querySelectorAll('#gridTbody tr').length >= 15);
+    const masterTaskCnt = await p.locator('#gridTbody tr').count();
+    await p.click('#subnetOpen');
+    assert.ok(await p.isVisible('#subnetDialog[open]'));
+    assert.equal(await p.locator('#subnetTbody tr').count(), 4);
+    await p.locator('#subnetTbody button').nth(1).click(); // Slice 2nd WBS branch
+    assert.equal(await p.locator('dialog[open]').count(), 0);
+    const slicedCnt = await p.locator('#gridTbody tr').count();
+    assert.ok(slicedCnt < masterTaskCnt && slicedCnt >= 3);
+    assert.ok(await p.isVisible('#btnRestoreMaster'));
+    await p.click('#subnetOpen');
+    await p.click('#btnRefineTaskSteps');
+    assert.equal(await p.locator('#gridTbody tr').count(), slicedCnt + 3);
+    await p.keyboard.press('Escape');
+    await p.click('#btnRestoreMaster');
+    assert.equal(await p.locator('#gridTbody tr').count(), masterTaskCnt);
+
+    // 5. Module E: `@数字员工` Natural-Language Command Bar + Undo
+    const daysBeforeNl = await days();
+    await p.fill('#nlCommandInput', '国庆停工7天；把二次衬砌工期压缩一半');
+    await p.click('#btnNlApply');
+    assert.ok(await p.isVisible('#nlDiffBanner'));
+    assert.match(await p.textContent('#nlDiffBanner'), /已执行 2 项变更/);
+    assert.notEqual(await days(), daysBeforeNl);
+    await p.click('#undo');
+    assert.equal(await days(), daysBeforeNl);
+
+    // 6. Module F: Chapter 3 & Chapter 4 Linked Resource Configuration Tables
+    await p.evaluate(() => document.getElementById('btnExportPlanMd').click());
+    assert.ok(await p.isVisible('#dlgPlanMd[open]'));
+    assert.match(await p.inputValue('#txtPlanMd'), /表3\.1-1[\s\S]*表4\.1-1[\s\S]*表4\.2-1[\s\S]*表4\.3-1[\s\S]*表4\.4-1/);
+    await p.click('#btnPlanModeCh4');
+    assert.match(await p.inputValue('#txtPlanMd'), /混凝土配套机制砂\/细骨料/);
+    await p.keyboard.press('Escape');
+
+    // Mobile 375px check with new toolbar controls & NL command bar
     await p.setViewportSize({ width: 375, height: 812 });
     assert.ok(await p.locator('.table-wrapper').evaluate(el => el.scrollWidth <= el.clientWidth));
+    assert.ok(await p.locator('.nl-command-bar').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     await p.setViewportSize({ width: 1500, height: 900 });
 
     assert.deepEqual(errors,[]);

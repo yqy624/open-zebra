@@ -93,6 +93,40 @@ enum Commands {
         #[arg(long = "args-json", default_value = "")]
         args_json: String,
     },
+    /// @数字员工 自然语言改图或一键削峰填谷并导出全套交付物
+    Mutate {
+        input_file: PathBuf,
+        #[arg(short = 'i', long = "instruction")]
+        instruction: String,
+        #[arg(long = "out-dir")]
+        out_dir: PathBuf,
+        #[arg(long = "no-png")]
+        no_png: bool,
+    },
+    /// 从总控进度大表 (.xer/.mpp/.xlsx) 按 WBS 一键抽取专项施工方案子计划
+    Subnet {
+        input_file: PathBuf,
+        #[arg(short = 's', long = "selector")]
+        selector: String,
+        #[arg(long = "out-dir")]
+        out_dir: PathBuf,
+        #[arg(long = "no-lock")]
+        no_lock: bool,
+        #[arg(long = "no-png")]
+        no_png: bool,
+    },
+    /// 导入 Excel/CSV《工程量清单 (BoQ)》自动匹配挂载工程量并重算强度与资源表
+    Boq {
+        schedule_file: PathBuf,
+        #[arg(long = "boq")]
+        boq_file: PathBuf,
+        #[arg(long = "out-dir")]
+        out_dir: PathBuf,
+        #[arg(long = "replace")]
+        replace: bool,
+        #[arg(long = "no-png")]
+        no_png: bool,
+    },
 }
 
 fn main() -> Result<()> {
@@ -191,6 +225,51 @@ fn main() -> Result<()> {
                 serde_json::from_str(&raw_json)?
             };
             let res = handle_mcp_tool_call(&tool_name, &parsed_args)?;
+            println!("{}", serde_json::to_string_pretty(&res)?);
+        }
+        Some(Commands::Mutate {
+            input_file,
+            instruction,
+            out_dir,
+            no_png,
+        }) => {
+            let (mut proj, _) = import_schedule_file(&input_file, true)?;
+            let rep = open_zebra::nl_mutator::mutate_schedule_by_instruction(&mut proj, &instruction)?;
+            let mut res = export_all_deliverables(&proj, &out_dir, "", "combo", !no_png)?;
+            if let Some(obj) = res.as_object_mut() {
+                obj.insert("mutation_report".to_string(), rep);
+            }
+            println!("{}", serde_json::to_string_pretty(&res)?);
+        }
+        Some(Commands::Subnet {
+            input_file,
+            selector,
+            out_dir,
+            no_lock,
+            no_png,
+        }) => {
+            let (master, _) = import_schedule_file(&input_file, true)?;
+            let (sub_proj, rep) =
+                open_zebra::master_subnet::extract_wbs_subproject(&master, &selector, !no_lock)?;
+            let mut res = export_all_deliverables(&sub_proj, &out_dir, "", "combo", !no_png)?;
+            if let Some(obj) = res.as_object_mut() {
+                obj.insert("subschedule_report".to_string(), rep);
+            }
+            println!("{}", serde_json::to_string_pretty(&res)?);
+        }
+        Some(Commands::Boq {
+            schedule_file,
+            boq_file,
+            out_dir,
+            replace,
+            no_png,
+        }) => {
+            let (mut proj, _) = import_schedule_file(&schedule_file, true)?;
+            let rep = open_zebra::boq_matcher::import_and_attach_boq_file(&mut proj, &boq_file, replace)?;
+            let mut res = export_all_deliverables(&proj, &out_dir, "", "combo", !no_png)?;
+            if let Some(obj) = res.as_object_mut() {
+                obj.insert("boq_match_report".to_string(), rep.to_json_value());
+            }
             println!("{}", serde_json::to_string_pretty(&res)?);
         }
         None => {

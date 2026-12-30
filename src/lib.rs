@@ -9,13 +9,16 @@
 //! - Zero-runtime-dependency CLI, local Studio HTTP service, and Model Context Protocol (`MCP`) stdio server.
 
 pub mod adm;
+pub mod boq_matcher;
 pub mod cpm;
 pub mod export_dxf;
 pub mod http_service;
 pub mod importers;
+pub mod master_subnet;
 pub mod mcp_server;
 pub mod models;
 pub mod mpp_reader;
+pub mod nl_mutator;
 pub mod plan_bridge;
 pub mod render_svg;
 pub mod templates_lib;

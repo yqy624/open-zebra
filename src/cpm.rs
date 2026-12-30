@@ -250,6 +250,39 @@ pub struct IntensityMonthBucket {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ConcreteMixDemand {
+    pub cement_total_t: f64,
+    pub flyash_total_t: f64,
+    pub sand_total_t: f64,
+    pub gravel_total_t: f64,
+    pub raw_quarry_total_t: f64,
+    pub cement_peak_t: f64,
+    pub flyash_peak_t: f64,
+    pub sand_peak_t: f64,
+    pub gravel_peak_t: f64,
+    pub raw_quarry_peak_t: f64,
+}
+
+impl ConcreteMixDemand {
+    pub fn from_concrete_m3(total_m3: f64, peak_m3: f64) -> Self {
+        let r1 = |v: f64| (v * 10.0).round() / 10.0;
+        // Standard C30/C35 structural concrete mix: Cement 0.34t/m³, Flyash 0.08t/m³, Sand 0.76t/m³, Gravel 1.12t/m³, Quarry loss 1.18
+        Self {
+            cement_total_t: r1(total_m3 * 0.34),
+            flyash_total_t: r1(total_m3 * 0.08),
+            sand_total_t: r1(total_m3 * 0.76),
+            gravel_total_t: r1(total_m3 * 1.12),
+            raw_quarry_total_t: r1(total_m3 * (0.76 + 1.12) * 1.18),
+            cement_peak_t: r1(peak_m3 * 0.34),
+            flyash_peak_t: r1(peak_m3 * 0.08),
+            sand_peak_t: r1(peak_m3 * 0.76),
+            gravel_peak_t: r1(peak_m3 * 1.12),
+            raw_quarry_peak_t: r1(peak_m3 * (0.76 + 1.12) * 1.18),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct IntensityDimensionSeries {
     pub category: String,
     pub label: String,
@@ -263,6 +296,69 @@ pub struct IntensityDimensionSeries {
     pub default_unit_monthly_cap: f64,
     pub recommended_units: usize,
     pub equipment_sizing_hint: String,
+    #[serde(default)]
+    pub redline_cap: f64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub over_redline_months: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub concrete_mix: Option<ConcreteMixDemand>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct BananaMonthPoint {
+    pub month: String,
+    pub end_offset: i32,
+    pub es_pct: f64,
+    pub ls_pct: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct BananaCurveSummary {
+    pub daily_es_pct: Vec<f64>,
+    pub daily_ls_pct: Vec<f64>,
+    pub monthly_points: Vec<BananaMonthPoint>,
+    pub actual_day_offset: Option<i32>,
+    pub actual_pct: Option<f64>,
+    pub envelope_status: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SpacetimeActivityLine {
+    pub seq: usize,
+    pub wbs: String,
+    pub name: String,
+    pub stage_kind: String,
+    pub color_hex: String,
+    pub es: i32,
+    pub ef: i32,
+    pub start_date: String,
+    pub end_date: String,
+    pub station_start_m: f64,
+    pub station_end_m: f64,
+    pub daily_advance_m: f64,
+    pub is_critical: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SpacetimeStepCheck {
+    pub front_seq: usize,
+    pub front_name: String,
+    pub back_seq: usize,
+    pub back_name: String,
+    pub min_gap_m: f64,
+    pub min_gap_day: i32,
+    pub safe_threshold_m: f64,
+    pub is_collision: bool,
+    pub is_tight_warning: bool,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct SpacetimeChartModel {
+    pub total_length_m: f64,
+    pub station_prefix: String,
+    pub activities: Vec<SpacetimeActivityLine>,
+    pub step_checks: Vec<SpacetimeStepCheck>,
 }
 
 pub fn canonical_intensity_meta(category: &str, fallback_unit: &str) -> (String, String, f64, &'static str) {
@@ -587,6 +683,8 @@ pub struct ComputedSchedule {
     pub peak_worker_date: String,
     pub intensity_months: Vec<IntensityMonthBucket>,
     pub intensity_series: Vec<IntensityDimensionSeries>,
+    pub banana_curve: BananaCurveSummary,
+    pub spacetime: SpacetimeChartModel,
     pub warnings: Vec<String>,
     pub compression_advice: Vec<String>,
     pub spotlight_graph: BTreeMap<usize, SpotlightEntry>,
@@ -624,6 +722,8 @@ impl ComputedSchedule {
                 "months": self.intensity_months,
                 "series": self.intensity_series,
             },
+            "banana_curve": self.banana_curve,
+            "spacetime": self.spacetime,
             "warnings": self.warnings,
             "compression_advice": self.compression_advice,
             "spotlight_graph": Value::Object(spot_obj),
@@ -739,6 +839,8 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
             peak_worker_date: s_str,
             intensity_months: Vec::new(),
             intensity_series: Vec::new(),
+            banana_curve: BananaCurveSummary::default(),
+            spacetime: SpacetimeChartModel::default(),
             warnings,
             compression_advice: Vec::new(),
             spotlight_graph: BTreeMap::new(),
@@ -1318,7 +1420,19 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
             .map(|b| b.month.clone())
             .unwrap_or_default();
         let avg_monthly = total_qty / (active_m.max(1) as f64);
-        let (label, canon_unit, unit_cap, eq_label) = canonical_intensity_meta(&key.0, &key.1);
+        let (label, canon_unit, def_unit_cap, eq_label) = canonical_intensity_meta(&key.0, &key.1);
+        let unit_cap = meta
+            .unit_caps
+            .get(&key.0)
+            .copied()
+            .filter(|&v| v > 0.0)
+            .unwrap_or(def_unit_cap);
+        let redline_cap = meta
+            .capacity_redlines
+            .get(&key.0)
+            .copied()
+            .filter(|&v| v > 0.0)
+            .unwrap_or(0.0);
         let rec_units = if unit_cap > 0.0 {
             ((peak_val * 1.15) / unit_cap).ceil().max(1.0) as usize
         } else {
@@ -1337,16 +1451,62 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
             .copied()
             .unwrap_or((peak_val * 10.0).round() / 10.0);
         let avg_rounded = (avg_monthly * 10.0).round() / 10.0;
-        let hint = format!(
-            "高峰月 {} 达 {}{}（不均衡系数1.15），按单套月有效产能 {}{} 校核，建议至少配置 {} 套{}",
-            peak_month,
-            fmt_g(peak_rounded),
-            canon_unit,
-            fmt_g(unit_cap),
-            canon_unit,
-            rec_units,
-            eq_label
-        );
+
+        let mut over_redline_months = Vec::new();
+        if redline_cap > 0.0 {
+            for (mi, &mv) in rounded_vals.iter().enumerate() {
+                if mv > redline_cap + 0.05 {
+                    if let Some(mb) = intensity_months.get(mi) {
+                        over_redline_months.push(mb.month.clone());
+                    }
+                }
+            }
+            if !over_redline_months.is_empty() {
+                warnings.push(format!(
+                    "产能红线超限预警：{} 在 {} 等 {} 个月（峰值 {}{}）超出设定月产能红线 {}{}，建议执行「一键削峰填谷」或增配{}",
+                    label,
+                    over_redline_months.join("、"),
+                    over_redline_months.len(),
+                    fmt_g(peak_rounded),
+                    canon_unit,
+                    fmt_g(redline_cap),
+                    canon_unit,
+                    eq_label
+                ));
+            }
+        }
+
+        let concrete_mix = if key.0 == "concrete" {
+            Some(ConcreteMixDemand::from_concrete_m3(total_rounded, peak_rounded))
+        } else {
+            None
+        };
+
+        let hint = if let Some(ref mix) = concrete_mix {
+            format!(
+                "高峰月 {} 达 {}{}（不均衡系数1.15），建议配置 ≥{} 套{}；对应高峰月需散装水泥 {}t、机制砂 {}t、碎石 {}t（毛料加工 {}t）",
+                peak_month,
+                fmt_g(peak_rounded),
+                canon_unit,
+                rec_units,
+                eq_label,
+                fmt_g(mix.cement_peak_t),
+                fmt_g(mix.sand_peak_t),
+                fmt_g(mix.gravel_peak_t),
+                fmt_g(mix.raw_quarry_peak_t)
+            )
+        } else {
+            format!(
+                "高峰月 {} 达 {}{}（不均衡系数1.15），按单套月有效产能 {}{} 校核，建议至少配置 {} 套{}",
+                peak_month,
+                fmt_g(peak_rounded),
+                canon_unit,
+                fmt_g(unit_cap),
+                canon_unit,
+                rec_units,
+                eq_label
+            )
+        };
         intensity_series.push(IntensityDimensionSeries {
             category: key.0,
             label,
@@ -1360,6 +1520,9 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
             default_unit_monthly_cap: unit_cap,
             recommended_units: rec_units,
             equipment_sizing_hint: hint,
+            redline_cap,
+            over_redline_months,
+            concrete_mix,
         });
     }
 
@@ -1465,6 +1628,32 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
         }
     }
 
+    if let Some(ref mb) = meta.master_baseline {
+        if !mb.master_end_date.is_empty() {
+            let m_end = parse_date(&mb.master_end_date, Some(proj_start_dt));
+            if proj_end_dt > m_end {
+                let over_m = (proj_end_dt - m_end).num_days();
+                warnings.push(format!(
+                    "总控里程碑红线预警：本专项子计划「{}」当前完工日 {} 滞后于总控计划《{}》规定节点 {} 共 {} 天！",
+                    mb.branch_name,
+                    proj_end_dt.format("%Y-%m-%d"),
+                    mb.master_project_name,
+                    mb.master_end_date,
+                    over_m
+                ));
+            }
+        }
+    }
+
+    let banana_curve = build_banana_curve(
+        &computed_tasks,
+        project_horizon,
+        &intensity_months,
+        &meta.status_date,
+        &mut cal,
+    );
+    let spacetime = build_spacetime_model(&computed_tasks, &project.tasks);
+
     ComputedSchedule {
         meta,
         tasks: computed_tasks,
@@ -1484,10 +1673,506 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
         peak_worker_date: peak_date_str,
         intensity_months,
         intensity_series,
+        banana_curve,
+        spacetime,
         warnings,
         compression_advice,
         spotlight_graph: spotlight,
     }
+}
+
+fn build_banana_curve(
+    tasks: &[ComputedTask],
+    project_horizon: i32,
+    months: &[IntensityMonthBucket],
+    status_date: &str,
+    cal: &mut EngineeringCalendar,
+) -> BananaCurveSummary {
+    let h = project_horizon.max(1) as usize;
+    let mut daily_es_w = vec![0.0_f64; h];
+    let mut daily_ls_w = vec![0.0_f64; h];
+    let mut total_w = 0.0_f64;
+    let mut earned_w = 0.0_f64;
+    let mut any_progress = false;
+
+    for t in tasks {
+        if t.is_summary || t.duration <= 0 {
+            continue;
+        }
+        let w = (t.duration as f64) * (t.workers_per_shift.max(1) as f64);
+        total_w += w;
+        if t.progress_pct > 0.0 {
+            any_progress = true;
+            earned_w += w * (t.progress_pct.clamp(0.0, 100.0) / 100.0);
+        }
+        let es_i = (t.es.max(0) as usize).min(h);
+        let ef_i = (t.ef.max(0) as usize).min(h).max(es_i);
+        if ef_i > es_i {
+            let dw = w / ((ef_i - es_i) as f64);
+            for slot in &mut daily_es_w[es_i..ef_i] {
+                *slot += dw;
+            }
+        }
+        let ls_i = (t.ls.max(0) as usize).min(h);
+        let lf_i = (t.lf.max(0) as usize).min(h).max(ls_i);
+        if lf_i > ls_i {
+            let dw = w / ((lf_i - ls_i) as f64);
+            for slot in &mut daily_ls_w[ls_i..lf_i] {
+                *slot += dw;
+            }
+        }
+    }
+
+    let denom = total_w.max(1e-6);
+    let mut daily_es_pct = Vec::with_capacity(h + 1);
+    let mut daily_ls_pct = Vec::with_capacity(h + 1);
+    daily_es_pct.push(0.0);
+    daily_ls_pct.push(0.0);
+
+    let mut cum_es = 0.0_f64;
+    let mut cum_ls = 0.0_f64;
+    for d in 0..h {
+        cum_es += daily_es_w[d];
+        cum_ls += daily_ls_w[d];
+        let p_es = ((cum_es / denom) * 1000.0).round().clamp(0.0, 1000.0) / 10.0;
+        let p_ls = ((cum_ls / denom) * 1000.0).round().clamp(0.0, 1000.0) / 10.0;
+        daily_es_pct.push(p_es);
+        daily_ls_pct.push(p_ls.min(p_es));
+    }
+    if let Some(last) = daily_es_pct.last_mut() {
+        *last = 100.0;
+    }
+    if let Some(last) = daily_ls_pct.last_mut() {
+        *last = 100.0;
+    }
+
+    let monthly_points: Vec<BananaMonthPoint> = months
+        .iter()
+        .map(|mb| {
+            let idx = (mb.end_offset.max(0) as usize).min(h);
+            BananaMonthPoint {
+                month: mb.month.clone(),
+                end_offset: mb.end_offset,
+                es_pct: daily_es_pct[idx],
+                ls_pct: daily_ls_pct[idx],
+            }
+        })
+        .collect();
+
+    let (actual_day_offset, actual_pct, envelope_status) =
+        if !status_date.trim().is_empty() || any_progress {
+            let st_off = if !status_date.trim().is_empty() {
+                let dt = parse_date(status_date, Some(cal.start_date));
+                cal.date_to_work_offset(dt).clamp(0, h as i32)
+            } else {
+                (h as i32) / 2
+            };
+            let act_p = ((earned_w / denom) * 1000.0).round().clamp(0.0, 1000.0) / 10.0;
+            let idx = st_off as usize;
+            let es_at = daily_es_pct[idx];
+            let ls_at = daily_ls_pct[idx];
+            let state = if act_p > es_at + 0.5 {
+                "超前于最早S曲线".to_string()
+            } else if act_p + 0.5 < ls_at {
+                "滞后于最晚S曲线预警".to_string()
+            } else {
+                "包络安全区内".to_string()
+            };
+            (Some(st_off), Some(act_p), state)
+        } else {
+            (None, None, String::new())
+        };
+
+    BananaCurveSummary {
+        daily_es_pct,
+        daily_ls_pct,
+        monthly_points,
+        actual_day_offset,
+        actual_pct,
+        envelope_status,
+    }
+}
+
+fn classify_linear_stage(name: &str) -> (&'static str, &'static str, usize, bool) {
+    // Returns (stage_kind, color_hex, sequence_order, is_portal_short_span)
+    if name.contains("边仰坡") || name.contains("洞口") || name.contains("截水沟") || name.contains("交桩") {
+        ("洞口及导引准备", "#64748b", 0, true)
+    } else if name.contains("管棚") || name.contains("导向墙") || name.contains("超前") {
+        ("超前支护管棚", "#0284c7", 1, true)
+    } else if name.contains("开挖") || name.contains("钻爆") || name.contains("掘进") || name.contains("清表") || name.contains("路基") {
+        ("掌子面开挖/路基先行", "#dc2626", 2, false)
+    } else if name.contains("初支") || name.contains("初期支护") || name.contains("喷锚") || name.contains("围护") || name.contains("排桩") || name.contains("管网") || name.contains("雨水") || name.contains("污水") {
+        ("初期支护/管线跟进", "#2563eb", 3, false)
+    } else if name.contains("仰拱") || name.contains("底板") || name.contains("水稳") || name.contains("基层") {
+        ("仰拱填充/结构基层", "#0d9488", 4, false)
+    } else if name.contains("防水") || name.contains("防排水") || name.contains("EVA") {
+        ("防排水铺设", "#7c3aed", 5, false)
+    } else if name.contains("二衬") || name.contains("二次衬砌") || name.contains("衬砌") || name.contains("主体") || name.contains("沥青") || name.contains("面层") {
+        ("二衬台车/主体面层", "#ea580c", 6, false)
+    } else if name.contains("灌浆") || name.contains("沟槽") || name.contains("路面") || name.contains("附属") || name.contains("标线") {
+        ("回填灌浆/附属收尾", "#16a34a", 7, false)
+    } else {
+        ("专项推进工序", "#475569", 8, false)
+    }
+}
+
+fn build_spacetime_model(
+    computed_tasks: &[ComputedTask],
+    raw_tasks: &[ScheduleTask],
+) -> SpacetimeChartModel {
+    // 1. Determine total linear span in meters
+    let mut max_len = 0.0_f64;
+    for (idx, ct) in computed_tasks.iter().enumerate() {
+        if ct.is_summary {
+            continue;
+        }
+        if let Some(rt) = raw_tasks.get(idx) {
+            if let Some(se) = rt.station_end_m {
+                max_len = max_len.max(se);
+            }
+            if let Some(ss) = rt.station_start_m {
+                max_len = max_len.max(ss);
+            }
+        }
+        if let Some((_, s2)) = crate::boq_matcher::parse_station_range_m(&format!("{} {}", ct.name, ct.note)) {
+            max_len = max_len.max(s2);
+        }
+        if normalize_resource_unit(&ct.unit) == "m" && ct.numeric_qty >= 50.0 {
+            max_len = max_len.max(ct.numeric_qty);
+        }
+        for r in &ct.resources {
+            if r.unit == "m" && r.quantity >= 50.0 {
+                max_len = max_len.max(r.quantity);
+            }
+        }
+    }
+    if max_len < 50.0 {
+        max_len = 600.0;
+    }
+    max_len = (max_len * 10.0).round() / 10.0;
+
+    let mut activities = Vec::new();
+    let mut stage_reps: Vec<(usize, SpacetimeActivityLine)> = Vec::new();
+
+    for (idx, ct) in computed_tasks.iter().enumerate() {
+        if ct.is_summary || ct.milestone || ct.duration <= 0 {
+            continue;
+        }
+        let rt = raw_tasks.get(idx);
+        let (kind, color, order_rank, is_portal) = classify_linear_stage(&ct.name);
+
+        let (s_start, s_end) = if let Some((Some(a), Some(b))) =
+            rt.map(|r| (r.station_start_m, r.station_end_m))
+        {
+            (a.max(0.0), b.max(a))
+        } else if let Some((a, b)) =
+            crate::boq_matcher::parse_station_range_m(&format!("{} {}", ct.name, ct.note))
+        {
+            (a, b)
+        } else if is_portal {
+            let span = if ct.numeric_qty > 5.0 && ct.numeric_qty <= max_len * 0.4 && normalize_resource_unit(&ct.unit) == "m" {
+                ct.numeric_qty
+            } else {
+                (max_len * 0.08).clamp(25.0, 50.0)
+            };
+            (0.0, span)
+        } else if ct.name.contains("一段") || ct.name.contains("1段") || ct.name.contains("首段") || ct.name.contains("前半") {
+            (0.0, max_len * 0.5)
+        } else if ct.name.contains("二段") || ct.name.contains("2段") || ct.name.contains("次段") || ct.name.contains("后半") {
+            (max_len * 0.5, max_len)
+        } else {
+            (0.0, max_len)
+        };
+
+        let span_m = (s_end - s_start).abs();
+        let adv = ((span_m / (ct.duration.max(1) as f64)) * 100.0).round() / 100.0;
+        let line = SpacetimeActivityLine {
+            seq: ct.seq,
+            wbs: ct.wbs.clone(),
+            name: ct.name.clone(),
+            stage_kind: kind.to_string(),
+            color_hex: color.to_string(),
+            es: ct.es,
+            ef: ct.ef,
+            start_date: ct.start_date.clone(),
+            end_date: ct.end_date.clone(),
+            station_start_m: (s_start * 10.0).round() / 10.0,
+            station_end_m: (s_end * 10.0).round() / 10.0,
+            daily_advance_m: adv,
+            is_critical: ct.is_critical,
+        };
+        if !is_portal && (s_end - s_start) >= max_len * 0.35 && (2..=7).contains(&order_rank) {
+            stage_reps.push((order_rank, line.clone()));
+        }
+        activities.push(line);
+    }
+
+    // Check spatial step distance between consecutive full-line advancing stages
+    stage_reps.sort_by_key(|(rk, ln)| (*rk, ln.es, ln.seq));
+    let mut step_checks = Vec::new();
+    for pair in stage_reps.windows(2) {
+        let (rk1, f) = &pair[0];
+        let (rk2, b) = &pair[1];
+        if rk1 == rk2 && (f.station_start_m - b.station_start_m).abs() > 1.0 {
+            continue;
+        }
+        let ov_start = f.es.max(b.es);
+        let ov_end = f.ef.min(b.ef);
+        if ov_end <= ov_start {
+            continue;
+        }
+        let pos_at = |ln: &SpacetimeActivityLine, t_day: i32| -> f64 {
+            let ratio = ((t_day - ln.es) as f64 / ((ln.ef - ln.es).max(1) as f64)).clamp(0.0, 1.0);
+            ln.station_start_m + (ln.station_end_m - ln.station_start_m) * ratio
+        };
+        let mut min_gap = f64::INFINITY;
+        let mut min_day = ov_start;
+        for d in [ov_start, (ov_start + ov_end) / 2, ov_end] {
+            let gap = pos_at(f, d) - pos_at(b, d);
+            if gap < min_gap {
+                min_gap = gap;
+                min_day = d;
+            }
+        }
+        let min_gap_r = (min_gap * 10.0).round() / 10.0;
+        let safe_thresh = if *rk1 == 2 && *rk2 >= 4 {
+            25.0
+        } else {
+            12.0
+        };
+        let is_col = min_gap_r < -0.5;
+        let is_tight = !is_col && min_gap_r < safe_thresh;
+        let note = if is_col {
+            format!(
+                "空间交叉追尾预警：「{}」在第 {} 作业日超越前序「{}」达 {}m，违反流水安全步距！",
+                b.name,
+                min_day,
+                f.name,
+                fmt_g(min_gap_r.abs())
+            )
+        } else if is_tight {
+            format!(
+                "步距偏紧提醒：「{}」与「{}」最小安全步距 {}m（建议 ≥{}m）",
+                f.name,
+                b.name,
+                fmt_g(min_gap_r),
+                fmt_g(safe_thresh)
+            )
+        } else {
+            format!("安全流水步距 ≥ {}m（受控）", fmt_g(min_gap_r))
+        };
+        step_checks.push(SpacetimeStepCheck {
+            front_seq: f.seq,
+            front_name: f.name.clone(),
+            back_seq: b.seq,
+            back_name: b.name.clone(),
+            min_gap_m: min_gap_r,
+            min_gap_day: min_day,
+            safe_threshold_m: safe_thresh,
+            is_collision: is_col,
+            is_tight_warning: is_tight,
+            note,
+        });
+    }
+
+    SpacetimeChartModel {
+        total_length_m: max_len,
+        station_prefix: "K".to_string(),
+        activities,
+        step_checks,
+    }
+}
+
+/// Module B: 1-Click Peak Shaving / Resource Leveling (`一键削峰填谷 · 资源平滑`).
+/// Shifts non-critical tasks (`TF > 0`) within their available slack window so total project
+/// duration (`total_work_days` & `total_calendar_days`) NEVER increases while minimizing peak
+/// monthly resource intensity (and redline exceedance + variance).
+pub fn level_resource_intensity(
+    project: &mut ScheduleProject,
+    target_category: &str,
+    custom_redline: Option<f64>,
+) -> Value {
+    let before = compute_schedule(project);
+    let horizon = before.total_work_days;
+    let active_cat = if target_category.trim().is_empty() || target_category == "auto" {
+        if before.intensity_series.iter().any(|s| s.category == "concrete") {
+            "concrete".to_string()
+        } else if let Some(first) = before.intensity_series.first() {
+            first.category.clone()
+        } else {
+            "workers".to_string()
+        }
+    } else {
+        target_category.trim().to_string()
+    };
+
+    if let Some(rl) = custom_redline.filter(|&v| v > 0.0) {
+        if active_cat != "workers" {
+            project
+                .meta
+                .capacity_redlines
+                .insert(active_cat.clone(), rl);
+        }
+    }
+
+    let base_sched = compute_schedule(project);
+    let base_dt = parse_date(&project.meta.start_date, None);
+    let mut cal =
+        EngineeringCalendar::new(base_dt, project.meta.workweek_days, &project.meta.holidays);
+
+    let get_metric = |sc: &ComputedSchedule| -> (f64, usize, f64) {
+        if active_cat == "workers" {
+            let pk = sc.peak_single_shift_workers as f64;
+            let sq: f64 = sc
+                .daily_single_shift_workers
+                .iter()
+                .map(|&w| (w as f64) * (w as f64))
+                .sum();
+            (pk, 0, 1000.0 * pk + sq * 0.02)
+        } else if let Some(s) = sc.intensity_series.iter().find(|s| s.category == active_cat) {
+            let excess = if s.redline_cap > 0.0 {
+                (s.peak_value - s.redline_cap).max(0.0)
+            } else {
+                0.0
+            };
+            let over_cnt = s.over_redline_months.len();
+            let sq: f64 = s.monthly_values.iter().map(|&v| v * v).sum();
+            let obj = 5000.0 * excess
+                + 800.0 * (over_cnt as f64)
+                + 1000.0 * s.peak_value
+                + sq / s.avg_monthly.max(1.0);
+            (s.peak_value, over_cnt, obj)
+        } else {
+            (0.0, 0, 0.0)
+        }
+    };
+
+    let (before_peak, before_over_cnt, mut best_obj) = get_metric(&base_sched);
+
+    // Collect movable leaf tasks (TF > 0, duration > 0) sorted by descending resource contribution
+    let mut movable: Vec<(usize, f64)> = base_sched
+        .tasks
+        .iter()
+        .filter(|t| !t.is_summary && !t.milestone && t.duration > 0 && t.tf > 0)
+        .map(|t| {
+            let weight = if active_cat == "workers" {
+                (t.workers_per_shift * t.duration) as f64
+            } else {
+                let direct: f64 = t
+                    .resources
+                    .iter()
+                    .filter(|r| r.category == active_cat)
+                    .map(|r| r.quantity)
+                    .sum();
+                if direct > 0.0 {
+                    direct
+                } else {
+                    0.1
+                }
+            };
+            (t.seq, weight)
+        })
+        .filter(|(_, w)| *w >= 0.5)
+        .collect();
+    movable.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+
+    for _pass in 0..3 {
+        let mut improved_in_pass = false;
+        for &(seq, _) in &movable {
+            let cur_sc = compute_schedule(project);
+            let ct = &cur_sc.tasks[seq - 1];
+            if ct.ls <= 0 {
+                continue;
+            }
+            // Determine minimum unconstrained ES if fixed_start is cleared
+            let orig_fixed = project.tasks[seq - 1].fixed_start.clone();
+            project.tasks[seq - 1].fixed_start.clear();
+            let unfixed_sc = compute_schedule(project);
+            let min_es = unfixed_sc.tasks[seq - 1].es;
+            let max_ls = unfixed_sc.tasks[seq - 1].ls;
+            project.tasks[seq - 1].fixed_start = orig_fixed.clone();
+
+            if max_ls <= min_es {
+                continue;
+            }
+
+            let span = max_ls - min_es;
+            let step = if span <= 36 { 1 } else { (span / 24).max(1) };
+            let mut candidates: Vec<i32> = (min_es..=max_ls).step_by(step as usize).collect();
+            if !candidates.contains(&max_ls) {
+                candidates.push(max_ls);
+            }
+
+            let mut best_fixed_for_task = orig_fixed;
+            let mut task_improved = false;
+
+            for cand_es in candidates {
+                project.tasks[seq - 1].fixed_start = if cand_es <= min_es {
+                    String::new()
+                } else {
+                    cal.work_offset_to_date(cand_es)
+                        .format("%Y-%m-%d")
+                        .to_string()
+                };
+                let trial_sc = compute_schedule(project);
+                if trial_sc.total_work_days > horizon {
+                    continue;
+                }
+                let (_, _, obj) = get_metric(&trial_sc);
+                if obj + 1e-4 < best_obj {
+                    best_obj = obj;
+                    best_fixed_for_task = project.tasks[seq - 1].fixed_start.clone();
+                    task_improved = true;
+                }
+            }
+
+            project.tasks[seq - 1].fixed_start = best_fixed_for_task;
+            if task_improved {
+                improved_in_pass = true;
+            }
+        }
+        if !improved_in_pass {
+            break;
+        }
+    }
+
+    let after_sched = compute_schedule(project);
+    let (after_peak, after_over_cnt, _) = get_metric(&after_sched);
+
+    let mut shifted_tasks = Vec::new();
+    for (bt, at) in base_sched.tasks.iter().zip(after_sched.tasks.iter()) {
+        if !bt.is_summary && bt.es != at.es {
+            shifted_tasks.push(json!({
+                "seq": bt.seq,
+                "name": bt.name,
+                "before_start": bt.start_date,
+                "after_start": at.start_date,
+                "shift_work_days": at.es - bt.es,
+            }));
+        }
+    }
+
+    let reduction = ((before_peak - after_peak) * 10.0).round() / 10.0;
+    let reduction_pct = if before_peak > 1e-6 {
+        (((before_peak - after_peak) / before_peak) * 1000.0).round() / 10.0
+    } else {
+        0.0
+    };
+
+    json!({
+        "target_category": active_cat,
+        "before_peak": before_peak,
+        "after_peak": after_peak,
+        "peak_reduction": reduction,
+        "peak_reduction_pct": reduction_pct,
+        "before_over_redline_months": before_over_cnt,
+        "after_over_redline_months": after_over_cnt,
+        "total_work_days": after_sched.total_work_days,
+        "total_calendar_days": after_sched.total_calendar_days,
+        "duration_unchanged": after_sched.total_work_days == base_sched.total_work_days,
+        "shifted_count": shifted_tasks.len(),
+        "shifted_tasks": shifted_tasks,
+    })
 }
 
 /// Feature A: Straighten the Frontline (`一键拉直前锋线`) at `status_date`.

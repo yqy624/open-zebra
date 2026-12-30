@@ -41,6 +41,8 @@ impl DxfBuilder {
                 ("9_TEXT_NOTES", 7, "CONTINUOUS"),
                 ("10_FRONTLINE", 1, "DASHED"), // ACI 1 = Red Frontline
                 ("11_INTENSITY_CHART", 3, "CONTINUOUS"), // ACI 3 = Monthly Intensity Histogram
+                ("12_SCURVE_BANANA", 2, "CONTINUOUS"), // ACI 2 = Banana S-Curve Envelope
+                ("13_SPACETIME_SLOPE", 6, "CONTINUOUS"), // ACI 6 = Linear Time-Location Slope
             ],
             entities: Vec::new(),
         }
@@ -307,6 +309,8 @@ pub fn export_schedule_dxf(
     let include_intensity = (matches!(base_view, "intensity" | "combo_intensity" | "combo"))
         && primary_intensity.is_some()
         && !sched.intensity_months.is_empty();
+    let include_banana = matches!(base_view, "banana" | "combo_intensity");
+    let include_spacetime = base_view == "spacetime";
 
     let day_u = if horizon <= 45 {
         11.0
@@ -330,6 +334,8 @@ pub fn export_schedule_dxf(
     ];
     let table_w: f64 = if include_gantt {
         cols_mm.iter().map(|c| c.1).sum()
+    } else if include_spacetime {
+        32.0
     } else {
         16.0
     };
@@ -353,9 +359,19 @@ pub fn export_schedule_dxf(
     };
     let labor_h = if include_labor { 56.0 } else { 0.0 };
     let intensity_h = if include_intensity { 58.0 } else { 0.0 };
+    let banana_h = if include_banana { 62.0 } else { 0.0 };
+    let spacetime_h = if include_spacetime { 150.0 } else { 0.0 };
     let footer_h = 28.0;
 
-    let inner_h = header_h + axis_h + gantt_h + net_h + labor_h + intensity_h + footer_h;
+    let inner_h = header_h
+        + axis_h
+        + gantt_h
+        + net_h
+        + labor_h
+        + intensity_h
+        + banana_h
+        + spacetime_h
+        + footer_h;
     let mut dxf = DxfBuilder::new();
     dxf.rect(margin, margin, inner_w, inner_h, "0_TITLE_BLOCK");
 
@@ -1030,7 +1046,7 @@ pub fn export_schedule_dxf(
             );
             let p_bot = y_int_bot + 7.5;
             let p_h = (cur_top - 13.0 - p_bot).max(18.0);
-            let max_v = (s.peak_value * 1.15).max(1.0);
+            let max_v = (s.peak_value.max(s.redline_cap) * 1.15).max(1.0);
             dxf.line(
                 chart_x0,
                 p_bot,
@@ -1039,6 +1055,25 @@ pub fn export_schedule_dxf(
                 "1_TIME_AXIS",
                 "",
             );
+            if s.redline_cap > 0.0 {
+                let ry = p_bot + (s.redline_cap / max_v).min(1.0) * p_h;
+                dxf.line(
+                    chart_x0,
+                    ry,
+                    x_at(horizon as f64),
+                    ry,
+                    "3_CRITICAL_PATH",
+                    "DASHED",
+                );
+                dxf.text(
+                    x_at(horizon as f64) - 18.0,
+                    ry + 1.2,
+                    &format!("红线 {}{}", fmt_g(s.redline_cap), s.unit),
+                    2.2,
+                    "3_CRITICAL_PATH",
+                    true,
+                );
+            }
             for (m_i, mb) in sched.intensity_months.iter().enumerate() {
                 let mv = s.monthly_values.get(m_i).copied().unwrap_or(0.0);
                 let mx1 = x_at(mb.start_offset as f64);
@@ -1061,7 +1096,9 @@ pub fn export_schedule_dxf(
                 let bw = (mw - 2.0 * pad_x).max(1.5);
                 let bx = mx1 + (mw - bw) * 0.5;
                 let bh = ((mv / max_v).min(1.0) * p_h).max(1.2);
-                let bar_lay = if mb.month == s.peak_month {
+                let bar_lay = if (s.redline_cap > 0.0 && mv > s.redline_cap + 0.05)
+                    || mb.month == s.peak_month
+                {
                     "3_CRITICAL_PATH"
                 } else {
                     "11_INTENSITY_CHART"
@@ -1077,7 +1114,94 @@ pub fn export_schedule_dxf(
                 );
             }
             dxf.line(x0, y_int_bot, x0 + inner_w, y_int_bot, "0_TITLE_BLOCK", "");
+            cur_top = y_int_bot;
         }
+    }
+
+    if include_banana {
+        let y_ban_bot = cur_top - banana_h;
+        dxf.text(
+            x0 + 5.0,
+            cur_top - 7.5,
+            "累计完成率 S 曲线及最早(ES)/最晚(LS)香蕉包络图",
+            2.9,
+            "12_SCURVE_BANANA",
+            false,
+        );
+        let p_bot = y_ban_bot + 7.5;
+        let p_h = (cur_top - 13.0 - p_bot).max(20.0);
+        dxf.line(chart_x0, p_bot, x_at(horizon as f64), p_bot, "1_TIME_AXIS", "");
+        if sched.banana_curve.daily_es_pct.len() >= 2 {
+            let es_pts: Vec<(f64, f64)> = sched
+                .banana_curve
+                .daily_es_pct
+                .iter()
+                .enumerate()
+                .map(|(d, &pct)| (x_at(d as f64), p_bot + (pct / 100.0) * p_h))
+                .collect();
+            let ls_pts: Vec<(f64, f64)> = sched
+                .banana_curve
+                .daily_ls_pct
+                .iter()
+                .enumerate()
+                .map(|(d, &pct)| (x_at(d as f64), p_bot + (pct / 100.0) * p_h))
+                .collect();
+            dxf.polyline(&es_pts, "3_CRITICAL_PATH", false, "");
+            dxf.polyline(&ls_pts, "12_SCURVE_BANANA", false, "DASHED");
+        }
+        dxf.line(x0, y_ban_bot, x0 + inner_w, y_ban_bot, "0_TITLE_BLOCK", "");
+        cur_top = y_ban_bot;
+    }
+
+    if include_spacetime {
+        let y_st_bot = cur_top - spacetime_h;
+        let st = &sched.spacetime;
+        let max_m = st.total_length_m.max(100.0);
+        dxf.text(
+            x0 + 5.0,
+            cur_top - 7.5,
+            &format!(
+                "线性工程施工形象进度时空斜率图 ({}0+000 ~全长{}m)",
+                st.station_prefix,
+                fmt_g(max_m)
+            ),
+            3.0,
+            "13_SPACETIME_SLOPE",
+            false,
+        );
+        let p_top = cur_top - 16.0;
+        let p_bot = y_st_bot + 10.0;
+        let p_h = (p_top - p_bot).max(60.0);
+        let plot_w = (chart_w - 20.0).max(160.0);
+        let x_st = |m_v: f64| -> f64 { chart_x0 + 8.0 + (m_v.clamp(0.0, max_m) / max_m) * plot_w };
+        let y_tm = |d_v: f64| -> f64 {
+            p_top - (d_v.clamp(0.0, horizon as f64) / (horizon as f64)) * p_h
+        };
+        dxf.rect(chart_x0 + 8.0, p_bot, plot_w, p_h, "1_TIME_AXIS");
+        for act in &st.activities {
+            let p1 = (x_st(act.station_start_m), y_tm(act.es as f64));
+            let p2 = (x_st(act.station_end_m), y_tm(act.ef as f64));
+            let lay = if act.is_critical {
+                "3_CRITICAL_PATH"
+            } else {
+                "13_SPACETIME_SLOPE"
+            };
+            dxf.line(p1.0, p1.1, p2.0, p2.1, lay, "");
+            dxf.text(
+                (p1.0 + p2.0) * 0.5,
+                (p1.1 + p2.1) * 0.5 + 1.6,
+                &format!(
+                    "[{}]{}({}m/d)",
+                    act.seq,
+                    slice_chars(&act.name, 10),
+                    fmt_g(act.daily_advance_m)
+                ),
+                2.2,
+                lay,
+                true,
+            );
+        }
+        dxf.line(x0, y_st_bot, x0 + inner_w, y_st_bot, "0_TITLE_BLOCK", "");
     }
 
     let leg_w = 72.0;

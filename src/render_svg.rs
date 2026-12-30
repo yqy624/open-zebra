@@ -361,6 +361,8 @@ pub fn render_schedule_svg(
         || (matches!(base_view, "combo" | "combo_intensity")
             && sched.peak_single_shift_workers > 0);
     let mut include_intensity = matches!(base_view, "intensity" | "combo_intensity");
+    let include_banana = base_view == "banana";
+    let include_spacetime = base_view == "spacetime";
     if base_view == "labor" {
         include_gantt = false;
         include_network = false;
@@ -371,6 +373,11 @@ pub fn render_schedule_svg(
         include_network = false;
         include_labor = false;
         include_intensity = true;
+    } else if include_banana || include_spacetime {
+        include_gantt = false;
+        include_network = false;
+        include_labor = false;
+        include_intensity = false;
     }
 
     let selected_intensity_series: Vec<&IntensityDimensionSeries> = if include_intensity {
@@ -437,7 +444,15 @@ pub fn render_schedule_svg(
         ("前置任务", 62.0, "middle"),
     ];
     let gantt_table_w: f64 = cols_def.iter().map(|c| c.1).sum();
-    let left_w = if include_gantt { gantt_table_w } else { 32.0 };
+    let left_w = if include_gantt {
+        gantt_table_w
+    } else if include_spacetime {
+        98.0
+    } else if include_banana {
+        54.0
+    } else {
+        32.0
+    };
 
     let margin = 18.0;
     let frame_x = margin;
@@ -488,6 +503,16 @@ pub fn render_schedule_svg(
     } else {
         0.0
     };
+    let banana_h = if include_banana {
+        ruler_h + 286.0
+    } else {
+        0.0
+    };
+    let spacetime_h = if include_spacetime {
+        48.0 + 420.0 + 36.0
+    } else {
+        0.0
+    };
     let footer_h = if include_gantt && !include_network && !include_labor && !include_intensity {
         28.0
     } else {
@@ -501,6 +526,8 @@ pub fn render_schedule_svg(
         + net_h
         + labor_h
         + intensity_h
+        + banana_h
+        + spacetime_h
         + footer_h;
     let total_h = frame_h + 2.0 * margin;
 
@@ -1626,7 +1653,7 @@ pub fn render_schedule_svg(
                 let p_top = cur_y + 38.0;
                 let p_bot = cur_y + intensity_track_h - 14.0;
                 let p_h = (p_bot - p_top).max(40.0);
-                let max_v = (s.peak_value * 1.16).max(1.0);
+                let max_v = (s.peak_value.max(s.redline_cap) * 1.16).max(1.0);
 
                 for frac in [0.0f64, 0.5, 1.0] {
                     let gy = p_bot - frac * p_h;
@@ -1668,6 +1695,31 @@ pub fn render_schedule_svg(
                     ));
                 }
 
+                // Capacity Redline warning threshold
+                if s.redline_cap > 0.0 {
+                    let ry = p_bot - (s.redline_cap / max_v).min(1.0) * p_h;
+                    out.push(format!(
+                        r##"<line class="intensity-redline" x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="7,3"/>"##,
+                        chart_x0,
+                        ry,
+                        chart_x0 + chart_w,
+                        ry
+                    ));
+                    let rl_status = if s.over_redline_months.is_empty() {
+                        "产能受控".to_string()
+                    } else {
+                        format!("超红线{}个月!", s.over_redline_months.len())
+                    };
+                    out.push(format!(
+                        r##"<text x="{:.1}" y="{:.1}" text-anchor="end" font-size="9.2" font-weight="700" fill="#dc2626">产能红线 {}{}/月 ({})</text>"##,
+                        chart_x0 + chart_w - 6.0,
+                        (ry - 4.0).max(p_top + 6.0),
+                        fmt_g(s.redline_cap),
+                        xml_escape(&s.unit),
+                        xml_escape(&rl_status)
+                    ));
+                }
+
                 // Co-axial monthly histogram bars aligned to [mb.start_offset, mb.end_offset]
                 for (m_i, mb) in sched.intensity_months.iter().enumerate() {
                     let mv = s.monthly_values.get(m_i).copied().unwrap_or(0.0);
@@ -1694,24 +1746,31 @@ pub fn render_schedule_svg(
                     let bx = mx1 + (mw - bw) * 0.5;
                     let bh = ((mv / max_v).min(1.0) * p_h).max(2.5);
                     let by = p_bot - bh;
+                    let is_over_rl = s.redline_cap > 0.0 && mv > s.redline_cap + 0.05;
                     let is_peak = mb.month == s.peak_month && (mv - s.peak_value).abs() <= 0.2;
-                    let (fill_c, stroke_c, txt_c) = if is_peak {
+                    let (fill_c, stroke_c, txt_c) = if is_over_rl {
+                        ("#fee2e2", "#dc2626", "#991b1b")
+                    } else if is_peak {
                         ("#fecaca", "#dc2626", "#b91c1c")
                     } else {
                         ("#dbeafe", "#1d4ed8", "#1e3a8a")
                     };
                     out.push(format!(
-                        r##"<rect class="intensity-bar" data-month="{}" data-category="{}" x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="{}" stroke="{}" stroke-width="1.1"/>"##,
+                        r##"<rect class="intensity-bar" data-month="{}" data-category="{}" data-over-redline="{}" x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="{}" stroke="{}" stroke-width="{}"/>"##,
                         xml_escape(&mb.month),
                         xml_escape(&s.category),
+                        if is_over_rl { "1" } else { "0" },
                         bx,
                         by,
                         bw,
                         bh,
                         fill_c,
-                        stroke_c
+                        stroke_c,
+                        if is_over_rl { "1.6" } else { "1.1" }
                     ));
-                    let val_txt = if is_peak && mw >= 54.0 {
+                    let val_txt = if is_over_rl && mw >= 54.0 {
+                        format!("超限 {}{}", fmt_g(mv), s.unit)
+                    } else if is_peak && mw >= 54.0 {
                         format!("高峰 {}{}", fmt_g(mv), s.unit)
                     } else if mw >= 38.0 {
                         format!("{}{}", fmt_g(mv), s.unit)
@@ -1734,6 +1793,413 @@ pub fn render_schedule_svg(
                 ));
             }
         }
+    }
+
+    // SECTION 3C: CUMULATIVE S-CURVE & EARLIEST/LATEST BANANA ENVELOPE CHART (`banana`)
+    if include_banana {
+        draw_2tier_ruler(
+            &mut out,
+            frame_x,
+            chart_x0,
+            chart_w,
+            cur_y,
+            ruler_row_h,
+            px_per_day,
+            &top_spans,
+            &bot_cells,
+            &top_unit,
+            &bot_unit,
+            false,
+            true,
+        );
+        cur_y += ruler_h;
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="0.9"/>"##,
+            frame_x, cur_y, frame_x + frame_w, cur_y
+        ));
+
+        let b_track_h = 286.0;
+        out.push(format!(
+            r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="26.0" fill="#f8fafc" stroke="#000000" stroke-width="0.8"/>"##,
+            frame_x, cur_y, frame_w
+        ));
+        let status_note = if !sched.banana_curve.envelope_status.is_empty() {
+            format!(
+                " ｜ 当前前锋实际完成 {:.1}%（{}）",
+                sched.banana_curve.actual_pct.unwrap_or(0.0),
+                sched.banana_curve.envelope_status
+            )
+        } else {
+            " ｜ 红实线 ES 最早曲线与橙虚线 LS 最晚曲线围成进度受控香蕉安全区".to_string()
+        };
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" font-size="11" font-weight="700" fill="#000000">工程累计完成百分比 S 曲线与最早/最晚香蕉包络图（Banana Curve）{}</text>"##,
+            frame_x + 12.0,
+            cur_y + 17.2,
+            xml_escape(&status_note)
+        ));
+
+        let p_top = cur_y + 42.0;
+        let p_bot = cur_y + b_track_h - 22.0;
+        let p_h = (p_bot - p_top).max(120.0);
+
+        for pct in [0, 20, 40, 60, 80, 100] {
+            let gy = p_bot - (pct as f64 / 100.0) * p_h;
+            out.push(format!(
+                r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="3,3"/>"##,
+                chart_x0, gy, chart_x0 + chart_w, gy
+            ));
+            out.push(format!(
+                r##"<text x="{:.1}" y="{:.1}" text-anchor="end" font-size="9.5" fill="#334155">{}%</text>"##,
+                chart_x0 - 8.0,
+                gy + 3.2,
+                pct
+            ));
+        }
+
+        let es_pts = &sched.banana_curve.daily_es_pct;
+        let ls_pts = &sched.banana_curve.daily_ls_pct;
+        if es_pts.len() >= 2 && es_pts.len() == ls_pts.len() {
+            let mut poly = Vec::with_capacity(es_pts.len() * 2);
+            let mut es_path = Vec::with_capacity(es_pts.len());
+            let mut ls_path = Vec::with_capacity(ls_pts.len());
+            for (d_i, &p_es) in es_pts.iter().enumerate() {
+                let px = x_at(d_i as f64);
+                let py = p_bot - (p_es / 100.0) * p_h;
+                poly.push(format!("{:.1},{:.1}", px, py));
+                es_path.push(format!(
+                    "{} {:.1} {:.1}",
+                    if d_i == 0 { "M" } else { "L" },
+                    px,
+                    py
+                ));
+            }
+            for (d_i, &p_ls) in ls_pts.iter().enumerate() {
+                let px = x_at(d_i as f64);
+                let py = p_bot - (p_ls / 100.0) * p_h;
+                ls_path.push(format!(
+                    "{} {:.1} {:.1}",
+                    if d_i == 0 { "M" } else { "L" },
+                    px,
+                    py
+                ));
+            }
+            for (d_i, &p_ls) in ls_pts.iter().enumerate().rev() {
+                let px = x_at(d_i as f64);
+                let py = p_bot - (p_ls / 100.0) * p_h;
+                poly.push(format!("{:.1},{:.1}", px, py));
+            }
+
+            out.push(format!(
+                r##"<polygon class="banana-envelope" points="{}" fill="#fef3c7" fill-opacity="0.62" stroke="none"/>"##,
+                poly.join(" ")
+            ));
+            out.push(format!(
+                r##"<path class="banana-es" d="{}" fill="none" stroke="#dc2626" stroke-width="2.2"/>"##,
+                es_path.join(" ")
+            ));
+            out.push(format!(
+                r##"<path class="banana-ls" d="{}" fill="none" stroke="#d97706" stroke-width="2.0" stroke-dasharray="6,3.5"/>"##,
+                ls_path.join(" ")
+            ));
+
+            for mp in &sched.banana_curve.monthly_points {
+                let mx = x_at(mp.end_offset as f64);
+                let ey = p_bot - (mp.es_pct / 100.0) * p_h;
+                let ly = p_bot - (mp.ls_pct / 100.0) * p_h;
+                out.push(format!(
+                    r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#cbd5e1" stroke-width="0.6" stroke-dasharray="2,3"/>"##,
+                    mx, p_top - 6.0, mx, p_bot + 12.0
+                ));
+                out.push(format!(
+                    r##"<circle cx="{:.1}" cy="{:.1}" r="2.6" fill="#dc2626"/>"##,
+                    mx, ey
+                ));
+                out.push(format!(
+                    r##"<circle cx="{:.1}" cy="{:.1}" r="2.4" fill="#d97706"/>"##,
+                    mx, ly
+                ));
+                out.push(format!(
+                    r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="8.6" font-weight="700" fill="#b91c1c">{:.0}%</text>"##,
+                    mx,
+                    (ey - 5.0).max(p_top + 6.0),
+                    mp.es_pct
+                ));
+                if (ey - ly).abs() >= 11.0 {
+                    out.push(format!(
+                        r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="8.4" fill="#b45309">{:.0}%</text>"##,
+                        mx,
+                        (ly + 11.0).min(p_bot - 2.0),
+                        mp.ls_pct
+                    ));
+                }
+            }
+
+            if let (Some(act_d), Some(act_p)) = (
+                sched.banana_curve.actual_day_offset,
+                sched.banana_curve.actual_pct,
+            ) {
+                let ax = x_at(act_d as f64);
+                let ay = p_bot - (act_p / 100.0) * p_h;
+                out.push(format!(
+                    r##"<circle class="banana-actual" cx="{:.1}" cy="{:.1}" r="4.5" fill="#16a34a" stroke="#ffffff" stroke-width="1.4"/>"##,
+                    ax, ay
+                ));
+                out.push(format!(
+                    r##"<text x="{:.1}" y="{:.1}" font-size="9.5" font-weight="700" fill="#15803d">实际 {:.1}% ({})</text>"##,
+                    ax + 7.0,
+                    (ay + 3.5).clamp(p_top + 10.0, p_bot - 4.0),
+                    act_p,
+                    xml_escape(&sched.banana_curve.envelope_status)
+                ));
+            }
+        }
+
+        cur_y += b_track_h;
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="1.0"/>"##,
+            frame_x, cur_y, frame_x + frame_w, cur_y
+        ));
+    }
+
+    // SECTION 3D: LINEAR ENGINEERING TIME-LOCATION SLOPE CHART (`spacetime` · 铁路/隧洞/道路形象进度时空斜率图)
+    if include_spacetime {
+        let st = &sched.spacetime;
+        let max_m = st.total_length_m.max(100.0);
+        let station_hdr_h = 48.0;
+        let body_h = 420.0;
+        let step_bar_h = 36.0;
+
+        let fmt_station = |m_val: f64| -> String {
+            let total_i = m_val.round() as i64;
+            let km = total_i / 1000;
+            let rem = (total_i % 1000).abs();
+            format!("{}{}+{:03}", st.station_prefix, km, rem)
+        };
+
+        let x_pad_l = 24.0;
+        let x_pad_r = 34.0;
+        let plot_w = (chart_w - x_pad_l - x_pad_r).max(400.0);
+        let x_st = |m_val: f64| -> f64 {
+            chart_x0 + x_pad_l + (m_val.clamp(0.0, max_m) / max_m) * plot_w
+        };
+        let y_top_plot = cur_y + station_hdr_h + 16.0;
+        let y_bot_plot = cur_y + station_hdr_h + body_h - 16.0;
+        let plot_h = (y_bot_plot - y_top_plot).max(260.0);
+        let y_tm = |day_off: f64| -> f64 {
+            y_top_plot + (day_off.clamp(0.0, horizon as f64) / (horizon as f64)) * plot_h
+        };
+
+        // Top station ruler header
+        out.push(format!(
+            r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="#f8fafc" stroke="#000000" stroke-width="0.8"/>"##,
+            frame_x, cur_y, frame_w, station_hdr_h
+        ));
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="0.9"/>"##,
+            chart_x0,
+            cur_y,
+            chart_x0,
+            cur_y + station_hdr_h + body_h
+        ));
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">时间 \ 桩号</text>"##,
+            frame_x + left_w * 0.5,
+            cur_y + 29.0
+        ));
+
+        // Schematic longitudinal profile bar inside header
+        let prof_y = cur_y + 8.0;
+        out.push(format!(
+            r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="14.0" rx="3" fill="#e2e8f0" stroke="#475569" stroke-width="0.9"/>"##,
+            x_st(0.0),
+            prof_y,
+            plot_w
+        ));
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1e293b">线性工程纵断面里程标尺（{} ～ {} · 全长 {}m · 推进方向 ➔）</text>"##,
+            x_st(max_m * 0.5),
+            prof_y + 10.5,
+            xml_escape(&fmt_station(0.0)),
+            xml_escape(&fmt_station(max_m)),
+            fmt_g(max_m)
+        ));
+
+        // Station ticks every ~100m (5..10 ticks)
+        let raw_step = max_m / 6.0;
+        let tick_step = if raw_step <= 50.0 {
+            50.0
+        } else if raw_step <= 100.0 {
+            100.0
+        } else if raw_step <= 200.0 {
+            200.0
+        } else if raw_step <= 500.0 {
+            500.0
+        } else {
+            1000.0
+        };
+        let mut m_cur = 0.0_f64;
+        while m_cur <= max_m + 0.1 {
+            let sx = x_st(m_cur);
+            let lbl = fmt_station(m_cur);
+            out.push(format!(
+                r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#cbd5e1" stroke-width="0.8" stroke-dasharray="3,3"/>"##,
+                sx,
+                cur_y + station_hdr_h,
+                sx,
+                cur_y + station_hdr_h + body_h
+            ));
+            out.push(format!(
+                r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="9.6" font-weight="700" fill="#0f172a">{}</text>"##,
+                sx,
+                cur_y + 41.0,
+                xml_escape(&lbl)
+            ));
+            if (m_cur - max_m).abs() < 0.5 {
+                break;
+            }
+            m_cur = (m_cur + tick_step).min(max_m);
+        }
+
+        // Horizontal calendar month gridlines along Y-axis (top = start, bottom = end)
+        for mb in &sched.intensity_months {
+            let ym_y = y_tm(mb.start_offset as f64);
+            out.push(format!(
+                r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#e2e8f0" stroke-width="0.8"/>"##,
+                frame_x,
+                ym_y,
+                frame_x + frame_w,
+                ym_y
+            ));
+            out.push(format!(
+                r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155">{}</text>"##,
+                frame_x + left_w * 0.5,
+                ym_y + 13.0,
+                xml_escape(&mb.month)
+            ));
+        }
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="9.0" fill="#64748b">完工 {}</text>"##,
+            frame_x + left_w * 0.5,
+            y_bot_plot + 4.0,
+            xml_escape(&sched.end_date)
+        ));
+
+        // Plot each advancing工序 slope line
+        for (idx, act) in st.activities.iter().enumerate() {
+            let x1 = x_st(act.station_start_m);
+            let y1 = y_tm(act.es as f64);
+            let x2 = x_st(act.station_end_m);
+            let y2 = y_tm(act.ef as f64);
+            let sw = if act.is_critical { "2.5" } else { "1.9" };
+            let op = op_of(act.seq);
+            out.push(format!(
+                r##"<g class="spacetime-line svg-task-hit" data-task-seq="{}" opacity="{:.2}">"##,
+                act.seq, op
+            ));
+            out.push(format!(
+                "<title>[{}] {}｜里程 {}~{}｜{}~{}｜日进尺 {}m/d</title>",
+                act.seq,
+                xml_escape(&act.name),
+                xml_escape(&fmt_station(act.station_start_m)),
+                xml_escape(&fmt_station(act.station_end_m)),
+                act.start_date,
+                act.end_date,
+                fmt_g(act.daily_advance_m)
+            ));
+            out.push(format!(
+                r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="{}"/>"##,
+                x1, y1, x2, y2, act.color_hex, sw
+            ));
+            out.push(format!(
+                r##"<circle cx="{:.1}" cy="{:.1}" r="2.8" fill="{}"/>"##,
+                x1, y1, act.color_hex
+            ));
+            out.push(format!(
+                r##"<circle cx="{:.1}" cy="{:.1}" r="2.8" fill="{}"/>"##,
+                x2, y2, act.color_hex
+            ));
+
+            // Stagger label along t in 0.30..0.72 so parallel slopes never overlap text
+            let t_pos = 0.28 + ((idx % 5) as f64) * 0.11;
+            let lx = x1 + (x2 - x1) * t_pos;
+            let ly = y1 + (y2 - y1) * t_pos;
+            let short_n = slice_chars(&act.name, 12);
+            let tag_lbl = format!("[{}] {} ({}m/d)", act.seq, short_n, fmt_g(act.daily_advance_m));
+            out.push(format!(
+                r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="9.2" font-weight="700" fill="{}" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">{}</text>"##,
+                lx.clamp(chart_x0 + 70.0, frame_x + frame_w - 75.0),
+                (ly - 5.0).clamp(y_top_plot + 10.0, y_bot_plot - 4.0),
+                act.color_hex,
+                xml_escape(&tag_lbl)
+            ));
+            out.push("</g>".to_string());
+        }
+
+        // Draw safety step-distance callouts
+        let act_map: HashMap<usize, _> = st.activities.iter().map(|a| (a.seq, a)).collect();
+        for chk in &st.step_checks {
+            if let (Some(fa), Some(ba)) = (act_map.get(&chk.front_seq), act_map.get(&chk.back_seq)) {
+                let pos_at = |a: &crate::cpm::SpacetimeActivityLine, d: i32| -> f64 {
+                    let r = ((d - a.es) as f64 / ((a.ef - a.es).max(1) as f64)).clamp(0.0, 1.0);
+                    a.station_start_m + (a.station_end_m - a.station_start_m) * r
+                };
+                let fx = x_st(pos_at(fa, chk.min_gap_day));
+                let bx = x_st(pos_at(ba, chk.min_gap_day));
+                let cy_step = y_tm(chk.min_gap_day as f64);
+                let c_hex = if chk.is_collision {
+                    "#dc2626"
+                } else if chk.is_tight_warning {
+                    "#d97706"
+                } else {
+                    "#0f766e"
+                };
+                out.push(format!(
+                    r##"<line class="spacetime-step" x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="1.3" stroke-dasharray="3,2"/>"##,
+                    bx, cy_step, fx, cy_step, c_hex
+                ));
+                let badge = if chk.is_collision {
+                    format!("追尾越界 {}m!", fmt_g(chk.min_gap_m.abs()))
+                } else {
+                    format!("↔步距 {}m", fmt_g(chk.min_gap_m))
+                };
+                out.push(format!(
+                    r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="8.6" font-weight="700" fill="{}" stroke="#ffffff" stroke-width="2.2" paint-order="stroke">{}</text>"##,
+                    (fx + bx) * 0.5,
+                    cy_step - 3.5,
+                    c_hex,
+                    xml_escape(&badge)
+                ));
+            }
+        }
+
+        cur_y += station_hdr_h + body_h;
+        out.push(format!(
+            r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="#f8fafc" stroke="#000000" stroke-width="0.8"/>"##,
+            frame_x, cur_y, frame_w, step_bar_h
+        ));
+        let step_txt = if st.step_checks.is_empty() {
+            "时空步距校核：各工序分段顺序推进，无同区间交叉追尾冲突。".to_string()
+        } else {
+            let summary_parts: Vec<String> = st
+                .step_checks
+                .iter()
+                .take(3)
+                .map(|c| c.note.clone())
+                .collect();
+            format!("时空步距安全校核：{}", summary_parts.join(" ｜ "))
+        };
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" font-size="10.0" font-weight="600" fill="#0f172a">{}</text>"##,
+            frame_x + 12.0,
+            cur_y + 22.0,
+            xml_escape(&step_txt)
+        ));
+        cur_y += step_bar_h;
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="1.0"/>"##,
+            frame_x, cur_y, frame_x + frame_w, cur_y
+        ));
     }
 
     // SECTION 4: AUTHENTIC ENGINEERING FOOTER

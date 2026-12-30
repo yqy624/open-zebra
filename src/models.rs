@@ -1,9 +1,21 @@
 //! Core data models for OpenZebra construction schedules.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::util::py_round;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct MasterBaselineAnchor {
+    pub master_project_name: String,
+    pub branch_wbs: String,
+    pub branch_name: String,
+    pub master_start_date: String,
+    pub master_end_date: String,
+    pub master_calendar_days: i32,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct HolidayRange {
@@ -68,6 +80,10 @@ pub struct ScheduleTask {
     pub note: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub resources: Vec<TaskResourceItem>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub station_start_m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub station_end_m: Option<f64>,
 }
 
 impl Default for ScheduleTask {
@@ -92,6 +108,8 @@ impl Default for ScheduleTask {
             milestone: false,
             note: String::new(),
             resources: Vec::new(),
+            station_start_m: None,
+            station_end_m: None,
         }
     }
 }
@@ -210,6 +228,9 @@ impl ScheduleTask {
             }
         }
 
+        let station_start_m = val_f64(get("station_start_m").or_else(|| get("stationStartM")));
+        let station_end_m = val_f64(get("station_end_m").or_else(|| get("stationEndM")));
+
         Self {
             seq,
             name,
@@ -230,6 +251,8 @@ impl ScheduleTask {
             milestone: ms,
             note: val_str(get("note")),
             resources,
+            station_start_m,
+            station_end_m,
         }
     }
 }
@@ -249,6 +272,12 @@ pub struct ProjectMeta {
     pub status_date: String,
     pub workweek_days: i32,
     pub holidays: Vec<HolidayRange>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub unit_caps: BTreeMap<String, f64>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub capacity_redlines: BTreeMap<String, f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub master_baseline: Option<MasterBaselineAnchor>,
 }
 
 impl Default for ProjectMeta {
@@ -267,6 +296,9 @@ impl Default for ProjectMeta {
             status_date: String::new(),
             workweek_days: 7,
             holidays: Vec::new(),
+            unit_caps: BTreeMap::new(),
+            capacity_redlines: BTreeMap::new(),
+            master_baseline: None,
         }
     }
 }
@@ -313,6 +345,39 @@ impl ProjectMeta {
             sd_raw
         };
 
+        let mut unit_caps = BTreeMap::new();
+        if let Some(Value::Object(m)) = get("unit_caps") {
+            for (k, v) in m {
+                if let Some(fv) = val_f64(Some(v)).filter(|&x| x > 0.0) {
+                    unit_caps.insert(k.trim().to_string(), fv);
+                }
+            }
+        }
+        let mut capacity_redlines = BTreeMap::new();
+        if let Some(Value::Object(m)) = get("capacity_redlines") {
+            for (k, v) in m {
+                if let Some(fv) = val_f64(Some(v)).filter(|&x| x > 0.0) {
+                    capacity_redlines.insert(k.trim().to_string(), fv);
+                }
+            }
+        }
+        let master_baseline = get("master_baseline").and_then(|v| {
+            let bm = v.as_object()?;
+            let ms = val_str(bm.get("master_start_date"));
+            let me = val_str(bm.get("master_end_date"));
+            if ms.is_empty() && me.is_empty() {
+                return None;
+            }
+            Some(MasterBaselineAnchor {
+                master_project_name: val_str(bm.get("master_project_name")),
+                branch_wbs: val_str(bm.get("branch_wbs")),
+                branch_name: val_str(bm.get("branch_name")),
+                master_start_date: ms,
+                master_end_date: me,
+                master_calendar_days: val_i64(bm.get("master_calendar_days")).unwrap_or(0) as i32,
+            })
+        });
+
         Self {
             project_name: str_or(
                 get("project_name").or_else(|| get("projName")),
@@ -333,6 +398,9 @@ impl ProjectMeta {
                 .unwrap_or(7)
                 .clamp(5, 7) as i32,
             holidays,
+            unit_caps,
+            capacity_redlines,
+            master_baseline,
         }
     }
 }

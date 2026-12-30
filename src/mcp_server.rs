@@ -8,11 +8,19 @@ use anyhow::{anyhow, Result};
 use serde_json::{json, Value};
 
 use crate::adm::build_adm_network;
-use crate::cpm::compute_schedule;
+use crate::boq_matcher::import_and_attach_boq_file;
+use crate::cpm::{compute_schedule, level_resource_intensity};
 use crate::export_dxf::export_schedule_dxf;
-use crate::importers::{export_msproject_xml, import_schedule_file, write_xlsx_schedule};
+use crate::importers::{
+    export_msproject_xml, export_open_gzp, import_schedule_file, write_xlsx_schedule,
+};
+use crate::master_subnet::extract_wbs_subproject;
 use crate::models::ScheduleProject;
-use crate::plan_bridge::{build_resource_bus_payload, generate_construction_plan_ch3_markdown};
+use crate::nl_mutator::mutate_schedule_by_instruction;
+use crate::plan_bridge::{
+    build_resource_bus_payload, generate_construction_plan_ch3_ch4_combined_markdown,
+    generate_construction_plan_ch3_markdown, generate_construction_plan_ch4_markdown,
+};
 use crate::render_svg::{export_svg_to_png, render_schedule_svg};
 use crate::templates_lib::generate_from_engineering_template;
 use crate::util::slice_chars;
@@ -78,6 +86,14 @@ pub fn export_all_deliverables(
     let svg_intensity_str = render_schedule_svg(&sched, Some(&adm), "intensity", 0);
     fs::write(&svg_intensity_path, &svg_intensity_str)?;
 
+    let svg_banana_path = out.join(format!("{}_S曲线与香蕉包络图.svg", safe_stem));
+    let svg_banana_str = render_schedule_svg(&sched, Some(&adm), "banana", 0);
+    fs::write(&svg_banana_path, &svg_banana_str)?;
+
+    let svg_spacetime_path = out.join(format!("{}_形象进度时空斜率图.svg", safe_stem));
+    let svg_spacetime_str = render_schedule_svg(&sched, Some(&adm), "spacetime", 0);
+    fs::write(&svg_spacetime_path, &svg_spacetime_str)?;
+
     let dxf_path = export_schedule_dxf(
         &sched,
         &out.join(format!("{}_CAD双图施工附图.dxf", safe_stem)),
@@ -95,11 +111,28 @@ pub fn export_all_deliverables(
         &sched,
         &out.join(format!("{}_PrimaveraP6互通.xer", safe_stem)),
     )?;
+    let gzp_path = export_open_gzp(
+        project,
+        &sched,
+        &out.join(format!("{}_斑马开放包.gzp", safe_stem)),
+    )?;
 
     let ch3_md_path = out.join(format!("{}_施工方案第3章表3.1-1.md", safe_stem));
     fs::write(
         &ch3_md_path,
         generate_construction_plan_ch3_markdown(&sched),
+    )?;
+
+    let ch4_md_path = out.join(format!("{}_施工方案第4章资源配置计划.md", safe_stem));
+    fs::write(
+        &ch4_md_path,
+        generate_construction_plan_ch4_markdown(&sched),
+    )?;
+
+    let ch34_md_path = out.join(format!("{}_施工方案第3及4章进度资源合册.md", safe_stem));
+    fs::write(
+        &ch34_md_path,
+        generate_construction_plan_ch3_ch4_combined_markdown(&sched),
     )?;
 
     let res_bus_path = out.join("resource_bus.json");
@@ -117,6 +150,14 @@ pub fn export_all_deliverables(
         "svg_intensity".into(),
         json!(svg_intensity_path.to_string_lossy()),
     );
+    files.insert(
+        "svg_banana_scurve".into(),
+        json!(svg_banana_path.to_string_lossy()),
+    );
+    files.insert(
+        "svg_spacetime_slope".into(),
+        json!(svg_spacetime_path.to_string_lossy()),
+    );
     files.insert("autocad_dxf".into(), json!(dxf_path.to_string_lossy()));
     files.insert("excel_xlsx".into(), json!(xlsx_path.to_string_lossy()));
     files.insert(
@@ -127,9 +168,18 @@ pub fn export_all_deliverables(
         "primavera_p6_xer".into(),
         json!(p6_xer_path.to_string_lossy()),
     );
+    files.insert("open_zebra_gzp".into(), json!(gzp_path.to_string_lossy()));
     files.insert(
         "plan_ch3_markdown".into(),
         json!(ch3_md_path.to_string_lossy()),
+    );
+    files.insert(
+        "plan_ch4_markdown".into(),
+        json!(ch4_md_path.to_string_lossy()),
+    );
+    files.insert(
+        "plan_ch3_ch4_combined_markdown".into(),
+        json!(ch34_md_path.to_string_lossy()),
     );
     files.insert(
         "resource_bus_json".into(),
@@ -231,6 +281,48 @@ pub fn mcp_tools_schema() -> Value {
                 },
                 "required": ["project", "out_dir"]
             }
+        },
+        {
+            "name": "zebra_mutate_schedule",
+            "description": "@数字员工 自然语言工程改图与一键削峰填谷工具：对已有进度文件 (.json/.mpp/.xer/.xlsx/.gzp) 执行中文工程指令（如『国庆停工7天』『把二衬工期压缩一半』『把开挖推迟5天』『混凝土红线设为5000并削峰填谷』『总工期压缩到210天』），自动重算 CPM、对比改前/改后工期与强度峰值，并导出全套图纸及方案第3、4章表格。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "input_file": {"type": "string", "description": "输入进度文件路径 (.json / .mpp / .xer / .xlsx / .xml / .gzp)"},
+                    "instruction": {"type": "string", "description": "中文工程改期指令（支持分号分隔多条复合指令）"},
+                    "level_category": {"type": "string", "description": "可选：额外执行一键削峰填谷的资源类别 (concrete | earthwork | rebar_steel | workers)"},
+                    "out_dir": {"type": "string", "description": "交付文件输出目录路径"}
+                },
+                "required": ["input_file", "instruction", "out_dir"]
+            }
+        },
+        {
+            "name": "zebra_extract_subschedule",
+            "description": "从全场总控进度大表（如几百道工序的 Primavera P6 .xer 或 MS Project .mpp）按 WBS 分部序号、WBS 编码或关键词一键抽取独立《专项施工方案子进度计划》，自动锁定总控开工/完工里程碑红线并导出全套附图及第3、4章表格。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "input_file": {"type": "string", "description": "总控进度计划文件路径 (.xer / .mpp / .xlsx / .xml / .json)"},
+                    "selector": {"type": "string", "description": "要抽取的 WBS 分部序号、WBS 编码（如 '2' 或 '1.2'）或分部名称关键词（如 '主洞'）"},
+                    "lock_master_milestones": {"type": "boolean", "description": "是否自动锁定总控节点死线红线（默认 true）"},
+                    "out_dir": {"type": "string", "description": "交付文件输出目录路径"}
+                },
+                "required": ["input_file", "selector", "out_dir"]
+            }
+        },
+        {
+            "name": "zebra_attach_boq",
+            "description": "将造价/预算 Excel 或 CSV《工程量清单 (BoQ)》一键智能语义匹配并批量挂载到进度计划对应工序上，自动核算月度施工强度、拌合站/机械台套数与混凝土砂石骨料月度供需平衡，导出全套图纸与第3、4章表格。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "schedule_file": {"type": "string", "description": "进度计划文件路径 (.json / .mpp / .xer / .xlsx / .xml)"},
+                    "boq_file": {"type": "string", "description": "工程量清单文件路径 (.xlsx / .csv / .tsv / .json)"},
+                    "replace_existing": {"type": "boolean", "description": "是否清空原有挂量后重新挂载（默认 false 追加合并）"},
+                    "out_dir": {"type": "string", "description": "交付文件输出目录路径"}
+                },
+                "required": ["schedule_file", "boq_file", "out_dir"]
+            }
         }
     ])
 }
@@ -291,6 +383,77 @@ pub fn handle_mcp_tool_call(name: &str, arguments: &Value) -> Result<Value> {
                 .and_then(|v| v.as_str())
                 .unwrap_or("combo");
             export_all_deliverables(&proj, out_dir, "", view, true)
+        }
+        "zebra_mutate_schedule" => {
+            let input_file = arguments
+                .get("input_file")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| anyhow!("缺少必需参数 input_file"))?;
+            let instruction = arguments
+                .get("instruction")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let (mut proj, _) = import_schedule_file(Path::new(input_file), true)?;
+            let mut_rep = if !instruction.trim().is_empty() {
+                mutate_schedule_by_instruction(&mut proj, instruction)?
+            } else {
+                json!({"ok": true, "applied_count": 0})
+            };
+            let lvl_rep = arguments
+                .get("level_category")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.trim().is_empty())
+                .map(|cat| level_resource_intensity(&mut proj, cat, None));
+            let mut res = export_all_deliverables(&proj, out_dir, "", "combo", true)?;
+            if let Some(obj) = res.as_object_mut() {
+                obj.insert("mutation_report".to_string(), mut_rep);
+                if let Some(lr) = lvl_rep {
+                    obj.insert("leveling_report".to_string(), lr);
+                }
+            }
+            Ok(res)
+        }
+        "zebra_extract_subschedule" => {
+            let input_file = arguments
+                .get("input_file")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| anyhow!("缺少必需参数 input_file"))?;
+            let selector = arguments
+                .get("selector")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| anyhow!("缺少必需参数 selector"))?;
+            let lock_ms = arguments
+                .get("lock_master_milestones")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            let (master_proj, _) = import_schedule_file(Path::new(input_file), true)?;
+            let (sub_proj, sub_rep) = extract_wbs_subproject(&master_proj, selector, lock_ms)?;
+            let mut res = export_all_deliverables(&sub_proj, out_dir, "", "combo", true)?;
+            if let Some(obj) = res.as_object_mut() {
+                obj.insert("subschedule_report".to_string(), sub_rep);
+            }
+            Ok(res)
+        }
+        "zebra_attach_boq" => {
+            let sched_file = arguments
+                .get("schedule_file")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| anyhow!("缺少必需参数 schedule_file"))?;
+            let boq_file = arguments
+                .get("boq_file")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| anyhow!("缺少必需参数 boq_file"))?;
+            let replace_ex = arguments
+                .get("replace_existing")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let (mut proj, _) = import_schedule_file(Path::new(sched_file), true)?;
+            let boq_rep = import_and_attach_boq_file(&mut proj, Path::new(boq_file), replace_ex)?;
+            let mut res = export_all_deliverables(&proj, out_dir, "", "combo", true)?;
+            if let Some(obj) = res.as_object_mut() {
+                obj.insert("boq_match_report".to_string(), boq_rep.to_json_value());
+            }
+            Ok(res)
         }
         _ => Err(anyhow!("Unknown tool: {}", name)),
     }

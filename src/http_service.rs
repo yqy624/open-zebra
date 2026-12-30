@@ -9,10 +9,12 @@ use std::thread;
 use anyhow::Result;
 use serde_json::{json, Value};
 
-use crate::cpm::compute_schedule;
+use crate::cpm::{compute_schedule, level_resource_intensity};
 use crate::importers::import_schedule_file;
+use crate::master_subnet::extract_wbs_subproject;
 use crate::mcp_server::export_all_deliverables;
 use crate::models::ScheduleProject;
+use crate::nl_mutator::mutate_schedule_by_instruction;
 use crate::render_svg::render_schedule_svg;
 use crate::templates_lib::generate_from_engineering_template;
 use crate::EMBEDDED_WORKBENCH_HTML;
@@ -236,6 +238,81 @@ fn handle_client(mut stream: TcpStream) {
             let view = body.get("view").and_then(|v| v.as_str()).unwrap_or("combo");
             match export_all_deliverables(&proj, Path::new(out_dir), "", view, true) {
                 Ok(res) => send_json(&mut stream, 200, &res),
+                Err(e) => send_json(
+                    &mut stream,
+                    400,
+                    &json!({"ok": false, "error": e.to_string()}),
+                ),
+            }
+            return;
+        }
+        if route.ends_with("/mutate") {
+            let proj_val = body.get("project").unwrap_or(&body);
+            let mut proj = ScheduleProject::from_json(proj_val);
+            let instruction = body.get("instruction").and_then(|v| v.as_str()).unwrap_or("");
+            match mutate_schedule_by_instruction(&mut proj, instruction) {
+                Ok(rep) => {
+                    let sched = compute_schedule(&proj);
+                    send_json(
+                        &mut stream,
+                        200,
+                        &json!({
+                            "ok": true,
+                            "project": proj.to_json_value(),
+                            "computed": sched.to_json_value(),
+                            "report": rep,
+                        }),
+                    );
+                }
+                Err(e) => send_json(
+                    &mut stream,
+                    400,
+                    &json!({"ok": false, "error": e.to_string()}),
+                ),
+            }
+            return;
+        }
+        if route.ends_with("/level") {
+            let proj_val = body.get("project").unwrap_or(&body);
+            let mut proj = ScheduleProject::from_json(proj_val);
+            let cat = body.get("category").and_then(|v| v.as_str()).unwrap_or("auto");
+            let rl = body.get("redline").and_then(|v| v.as_f64());
+            let rep = level_resource_intensity(&mut proj, cat, rl);
+            let sched = compute_schedule(&proj);
+            send_json(
+                &mut stream,
+                200,
+                &json!({
+                    "ok": true,
+                    "project": proj.to_json_value(),
+                    "computed": sched.to_json_value(),
+                    "report": rep,
+                }),
+            );
+            return;
+        }
+        if route.ends_with("/subnet") {
+            let proj_val = body.get("project").unwrap_or(&body);
+            let proj = ScheduleProject::from_json(proj_val);
+            let selector = body.get("selector").and_then(|v| v.as_str()).unwrap_or("1");
+            let lock_ms = body
+                .get("lock_master_milestones")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            match extract_wbs_subproject(&proj, selector, lock_ms) {
+                Ok((sub_proj, rep)) => {
+                    let sched = compute_schedule(&sub_proj);
+                    send_json(
+                        &mut stream,
+                        200,
+                        &json!({
+                            "ok": true,
+                            "project": sub_proj.to_json_value(),
+                            "computed": sched.to_json_value(),
+                            "report": rep,
+                        }),
+                    );
+                }
                 Err(e) => send_json(
                     &mut stream,
                     400,
