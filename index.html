@@ -20,7 +20,8 @@
     .badge-pill.warn {background:light-dark(#fef3c7,#482f11);color:light-dark(#b45309,#fcd34d)}
     #frontlineDialog, #auditDialog {width:min(840px,94vw);max-height:92dvh;overflow:auto}
     #periodDialog {width:min(980px,95vw);max-height:92dvh;overflow:auto}
-    #intensityDialog, #boqDialog, #subnetDialog, #roleDialog, #dlgPlanMd {width:min(1080px,96vw);max-height:92dvh;overflow:auto}
+    #intensityDialog, #boqDialog, #subnetDialog, #roleDialog, #dlgPlanMd, #domainToolkitDialog {width:min(1080px,96vw);max-height:92dvh;overflow:auto}
+    .explain-log {padding:8px 11px;border-radius:8px;background:light-dark(#eff6ff,#17253b);border:1px solid light-dark(#bfdbfe,#2b4c7e);color:light-dark(#1e3a8a,#bfdbfe);font-size:12px;line-height:1.55;margin:6px 0;max-height:14vh;overflow:auto}
     .domain-bar {display:flex;align-items:center;gap:12px;margin-top:16px;padding:7px 12px;border-radius:12px;border:1px solid var(--border);background:var(--panel);box-shadow:var(--shadow);min-width:0;max-width:100%}
     .domain-bar-lbl {font-size:12px;font-weight:700;color:var(--text-muted);white-space:nowrap;padding-inline:4px}
     .domain-switch {display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:inline proximity;flex:1;min-width:0}
@@ -763,10 +764,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           <summary class="btn"><svg class="icon" aria-hidden="true"><use href="#oz-Upload"/></svg> 导入 <svg class="icon" aria-hidden="true"><use href="#oz-ChevronDown"/></svg></summary>
           <div class="flyout">
             <button class="btn" id="chooseFile"><svg class="icon" aria-hidden="true"><use href="#oz-FolderOpen"/></svg> 打开本地文件</button>
-            <input id="fileImportInput" type="file" accept=".mpp,.xer,.gzp,.zpet,.xlsx,.csv,.tsv,.xml,.json" hidden>
-            <button class="btn" id="btnPasteExcel"><svg class="icon" aria-hidden="true"><use href="#oz-ClipboardPaste"/></svg> 粘贴 Excel 表格</button>
+            <input id="fileImportInput" type="file" accept=".mpp,.xer,.gzp,.zpet,.xlsx,.csv,.tsv,.mmd,.mermaid,.md,.txt,.xml,.json" hidden>
+            <button class="btn" id="btnPasteExcel"><svg class="icon" aria-hidden="true"><use href="#oz-ClipboardPaste"/></svg> 粘贴 Excel / Mermaid 甘特</button>
             <button class="btn" id="btnOpenBoqMenu"><svg class="icon" aria-hidden="true"><use href="#oz-BarChart3"/></svg> 导入工程量清单挂量 <small>BoQ</small></button>
-            <p>可直接拖入 Project (.mpp/.xml)、P6 (.xer)、斑马开放包 (.gzp)、Excel、CSV 或 JSON。</p>
+            <p>可直接拖入 Project (.mpp/.xml)、P6 (.xer)、斑马开放包 (.gzp)、Excel、CSV、Mermaid (.mmd) 或 JSON。</p>
             <label><input type="checkbox" id="chkAutoLink" checked> 自动推导空白前置关系</label>
           </div>
         </details>
@@ -781,6 +782,9 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
             <button class="btn" id="btnExportSvg"><svg class="icon" aria-hidden="true"><use href="#oz-PenTool"/></svg> 矢量图 <small>SVG</small></button>
             <button class="btn" id="btnExportXer"><svg class="icon" aria-hidden="true"><use href="#oz-Network"/></svg> Primavera P6 进度 <small>XER</small></button>
             <button class="btn" id="btnExportMspXml"><svg class="icon" aria-hidden="true"><use href="#oz-FileSpreadsheet"/></svg> MS Project / 斑马 <small>XML</small></button>
+            <button class="btn" id="btnExportMermaid"><svg class="icon" aria-hidden="true"><use href="#oz-GitFork"/></svg> Mermaid 甘特代码 <small>MMD</small></button>
+            <button class="btn" id="btnExportAgileCsv"><svg class="icon" aria-hidden="true"><use href="#oz-Table2"/></svg> Jira / 飞书 / 禅道敏捷表 <small>CSV</small></button>
+            <button class="btn" id="btnExportIcs"><svg class="icon" aria-hidden="true"><use href="#oz-CalendarCheck"/></svg> 日历里程碑提醒 <small>ICS</small></button>
             <button class="btn" id="btnExportPlanMd"><svg class="icon" aria-hidden="true"><use href="#oz-FileText"/></svg> 方案第3/4章全套表 <small>MD</small></button>
           </div>
         </details>
@@ -865,6 +869,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         <button type="button" class="btn" id="boqOpen" title="导入 Excel/CSV《工程量清单》自动语义匹配并批量挂载工程量"><svg class="icon" aria-hidden="true"><use href="#oz-FileSpreadsheet"/></svg> 清单挂量</button>
         <button type="button" class="btn" id="roleOpen" title="按岗位/角色核算人天与人月工时负荷、并发超载预警与一键人力错峰排期"><svg class="icon" aria-hidden="true"><use href="#oz-Users"/></svg> <span id="lblRoleOpen">排人力/工时</span> <span id="roleBadge" class="badge-pill">0岗</span></button>
         <button type="button" class="btn" id="intensityOpen" title="任务挂载资源/算力/经费/工程量、月度强度分解与零延误一键削峰填谷"><svg class="icon" aria-hidden="true"><use href="#oz-BarChart3"/></svg> <span id="lblIntensityOpen">挂量/强度</span> <span id="intensityBadge" class="badge-pill">0维</span></button>
+        <button type="button" class="btn" id="domainToolkitOpen" title="当前排期领域一线从业者高频痛点专用工具箱"><svg class="icon" aria-hidden="true"><use href="#oz-Sparkles"/></svg> <span id="lblDomainToolkitOpen">冬雨季/索赔推演</span></button>
         <button type="button" class="btn" id="auditOpen" title="依赖关系断头/悬空/冗余逻辑体检与一键收口"><svg class="icon" aria-hidden="true"><use href="#oz-ShieldCheck"/></svg> 逻辑体检 <span id="auditBadge" class="badge-pill">闭合</span></button>
         <button type="button" class="btn" id="btnPrintPdf" title="图纸设置 / PDF"><svg class="icon" aria-hidden="true"><use href="#oz-Printer"/></svg> 图纸设置</button>
       </div>
@@ -1057,11 +1062,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     </form>
   </dialog>
 
-  <!-- Native Modal 2: Paste Excel Rows -->
+  <!-- Native Modal 2: Paste Excel Rows or Mermaid Gantt Code -->
   <dialog id="dlgPaste" closedby="any" aria-labelledby="dlgPasteTitle">
-    <h1 id="dlgPasteTitle" style="margin:0 0 10px;font-size:18px;">粘贴 Excel / WPS 表格</h1>
+    <h1 id="dlgPasteTitle" style="margin:0 0 10px;font-size:18px;">粘贴 Excel / WPS 进度表 或 Mermaid 甘特代码</h1>
     <p style="margin:0 0 10px;color:var(--text-muted);font-size:12.5px;">
-      在 Excel 里框选任意进度表（含表头或不含表头均可），按 <code>Ctrl+C</code> 复制后粘贴到下方文本框：
+      可直接从 Excel/WPS 框选复制进度表粘贴，或直接粘贴 GitHub / 飞书文档 / Notion / Obsidian 中的 <code>gantt</code>（Mermaid 语法）代码块，系统将自动识别并生成逻辑网络：
     </p>
     <textarea id="txtPasteArea" rows="10" style="width:100%;font-family:monospace;margin-bottom:12px;" placeholder="序号	工序名称	工程量	工期	前置关系	人数&#10;1	施工准备与测量交桩	1项	7		12&#10;2	主洞钻爆开挖	600m	180	1	24&#10;3	初期支护平行跟进	600m	180	2SS+4	16"></textarea>
     <form method="dialog" style="display:flex;justify-content:flex-end;gap:8px;">
@@ -1218,6 +1223,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       </div>
       <button type="button" class="btn btn-sm" id="btnIntOpenBoq">从 Excel 工程量清单批量智能挂量…</button>
     </div>
+    <div id="intensityLevelLog" class="explain-log" role="status" hidden></div>
 
     <div tabindex="0" role="region" aria-label="主要工程量月度施工强度分解表" class="dlg-table-wrap" style="max-height:24vh;">
       <table class="dlg-table">
@@ -1324,6 +1330,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       <button type="button" class="btn btn-sm" id="btnCopyRoleMd" style="margin-left:auto;">复制岗位人力工时表 Markdown</button>
       <button type="button" class="btn btn-sm btn-primary" id="btnSwitchRoadmapView">在主画布查看角色泳道图</button>
     </div>
+    <div id="roleLevelLog" class="explain-log" role="status" hidden></div>
     <div tabindex="0" role="region" aria-label="按岗位角色人力工时负荷矩阵" class="dlg-table-wrap" style="max-height:38vh;">
       <table class="dlg-table">
         <thead id="roleThead"></thead>
@@ -1331,6 +1338,29 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       </table>
     </div>
     <div class="edit-tools" style="justify-content:flex-end;margin-bottom:0;">
+      <form method="dialog" style="margin:0;"><button value="close" class="btn">关闭</button></form>
+    </div>
+  </dialog>
+
+  <!-- Native Modal 11: Five-Domain Practitioner Pain-Point Dedicated Toolkit -->
+  <dialog id="domainToolkitDialog" closedby="any" aria-labelledby="domainToolkitTitle">
+    <h1 id="domainToolkitTitle" style="margin:0 0 6px;font-size:18px;">领域一线痛点专用工具箱</h1>
+    <p id="domainToolkitDesc" style="margin:0 0 10px;color:var(--text-muted);font-size:12.5px;"></p>
+    <div id="domainToolkitControls" class="intensity-card"></div>
+    <div id="domainToolkitSummary" class="dlg-summary"></div>
+    <div tabindex="0" role="region" aria-label="领域痛点专项核算与审查明细表" class="dlg-table-wrap" style="max-height:26vh;">
+      <table class="dlg-table">
+        <thead id="domainToolkitThead"></thead>
+        <tbody id="domainToolkitTbody"></tbody>
+      </table>
+    </div>
+    <details style="margin:8px 0;">
+      <summary style="font-size:12.5px;font-weight:600;color:var(--blue);">展开可直接粘入标书 / 申请书 / 索赔函 / 汇报文档的专项 Markdown 报告</summary>
+      <textarea id="txtDomainToolkitMd" rows="9" readonly style="width:100%;font-family:monospace;font-size:12px;margin-top:6px;"></textarea>
+    </details>
+    <div class="edit-tools" style="justify-content:flex-end;margin-bottom:0;">
+      <button type="button" class="btn" id="btnCopyToolkitMd">复制专项报告 Markdown</button>
+      <button type="button" class="btn btn-primary" id="btnDownloadToolkitMd">下载专项报告 .md</button>
       <form method="dialog" style="margin:0;"><button value="close" class="btn">关闭</button></form>
     </div>
   </dialog>
@@ -1419,6 +1449,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         btnPeriod: '周/月计划',
         btnSubnet: '抽专项子网',
         btnIntensity: '挂量/强度',
+        btnToolkit: '冬雨季/索赔推演',
         viewLabor: '劳动力曲线',
         viewIntensity: '施工强度图',
         exportMdMenu: '方案第3/4章全套表',
@@ -1461,6 +1492,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         btnPeriod: 'Sprint周/月报',
         btnSubnet: '拆分子模块',
         btnIntensity: '排算力/预算',
+        btnToolkit: 'PERT估时/Sprint',
         viewLabor: '人力并发曲线',
         viewIntensity: '算力/预算强度图',
         exportMdMenu: '研发进度与人天预算书',
@@ -1501,6 +1533,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         btnPeriod: '阶段周/月报',
         btnSubnet: '拆分分包计划',
         btnIntensity: '排设备/资金',
+        btnToolkit: '防废标/暗标脱敏',
         viewLabor: '驻场人力曲线',
         viewIntensity: '设备/资金分布图',
         exportMdMenu: '投标实施与驻场人力表',
@@ -1541,6 +1574,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         btnPeriod: '阶段检查计划',
         btnSubnet: '拆分子课题',
         btnIntensity: '排经费/成果',
+        btnToolkit: '人月红线/经费书',
         viewLabor: '研究人员投入曲线',
         viewIntensity: '经费与成果分布图',
         exportMdMenu: '课题进度与人月经费表',
@@ -1581,6 +1615,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         btnPeriod: '周/月执行表',
         btnSubnet: '拆分子项目',
         btnIntensity: '排产能/预算',
+        btnToolkit: '齐套/插单/倒计时',
         viewLabor: '团队人力曲线',
         viewIntensity: '产能/预算分布图',
         exportMdMenu: '项目排期与资源总表',
@@ -5351,6 +5386,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       $('lblPeriodOpen').textContent = prof.btnPeriod;
       $('lblSubnetOpen').textContent = prof.btnSubnet;
       $('lblIntensityOpen').textContent = prof.btnIntensity;
+      $('lblDomainToolkitOpen').textContent = prof.btnToolkit;
       $('lblViewLabor').textContent = prof.viewLabor;
       $('lblViewIntensity').textContent = prof.viewIntensity;
       $('frontlineOpen').hidden = !isConst;
@@ -6558,15 +6594,142 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       dlg.returnValue = '';
     });
 
+    function isMermaidGanttTextJs(raw) {
+      const s = String(raw || '').trim();
+      return /^gantt\b/i.test(s) || /^```mermaid\b/i.test(s) || s.split(/\r?\n/).some(l => l.trim().toLowerCase() === 'gantt');
+    }
+
+    function importMermaidGanttJs(raw) {
+      let title = 'Mermaid 导入项目进度计划';
+      let week = '7';
+      const tasks = [];
+      const idToSeq = new Map();
+      const pendingAfter = [];
+      let earliestStart = '';
+      let inSection = false;
+      const reDate = /^\d{4}-\d{1,2}-\d{1,2}$/;
+      const reDur = /^(\d+)\s*([dwmh]?)$/i;
+
+      for (const rawLine of String(raw || '').split(/\r?\n/)) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith('%%') || line.startsWith('```') || /^(gantt|dateformat\s|axisformat\s|tickinterval\s|todaymarker\s)/i.test(line)) continue;
+        if (/^title\s+/i.test(line)) {
+          const t = line.slice(6).trim();
+          if (t) title = t;
+          continue;
+        }
+        if (/^excludes\s+/i.test(line)) {
+          if (/weekend/i.test(line)) week = '5';
+          else if (/sunday/i.test(line)) week = '6';
+          continue;
+        }
+        if (/^section\s+/i.test(line)) {
+          const sec = line.slice(8).trim();
+          if (sec) {
+            tasks.push({
+              seq: tasks.length + 1, wbs: '', level: 1, name: sec, quantity: '',
+              duration: 0, predecessors: '', fixed_start: '', workers_per_shift: 0,
+              shifts: 1, equipment: '', progress_pct: 0, milestone: false, note: ''
+            });
+            inSection = true;
+          }
+          continue;
+        }
+        const colonIdx = line.indexOf(':');
+        if (colonIdx < 1) continue;
+        const taskName = line.slice(0, colonIdx).trim();
+        const specPart = line.slice(colonIdx + 1).trim();
+        if (!taskName) continue;
+        const toks = specPart.split(',').map(s => s.trim()).filter(Boolean);
+        let isMs = false, pct = 0;
+        const rest = [];
+        for (const tok of toks) {
+          const low = tok.toLowerCase();
+          if (low === 'crit') continue;
+          if (low === 'milestone') isMs = true;
+          else if (low === 'done') pct = 100;
+          else if (low === 'active') pct = 50;
+          else rest.push(tok);
+        }
+        let taskId = '', fixedStart = '', durDays = 5;
+        const afterIds = [];
+        for (const tok of rest) {
+          if (/^after\s+/i.test(tok)) {
+            for (const aid of tok.slice(6).trim().split(/\s+/)) if (aid) afterIds.push(aid);
+          } else if (reDate.test(tok)) {
+            const iso = fmtDateUTC(parseDateUTC(tok));
+            if (!fixedStart) {
+              fixedStart = iso;
+              if (!earliestStart || iso < earliestStart) earliestStart = iso;
+            } else {
+              durDays = Math.max(1, Math.round((parseDateUTC(iso) - parseDateUTC(fixedStart)) / MS_DAY) + 1);
+            }
+          } else {
+            const md = tok.match(reDur);
+            if (md) {
+              const n = parseInt(md[1], 10) || 0, u = (md[2] || 'd').toLowerCase();
+              const ww = Number(week) || 7;
+              durDays = u === 'w' ? Math.max(1, n * ww) : (u === 'm' ? Math.max(1, n * 22) : (u === 'h' ? Math.max(1, Math.ceil(n / 8)) : Math.max(0, n)));
+              if (durDays === 0) isMs = true;
+            } else if (!taskId) {
+              taskId = tok;
+            }
+          }
+        }
+        const seq = tasks.length + 1;
+        if (taskId) idToSeq.set(taskId, seq);
+        if (afterIds.length) pendingAfter.push([seq, afterIds]);
+        tasks.push({
+          seq, wbs: '', level: inSection ? 2 : 1, name: taskName, quantity: '',
+          duration: isMs ? 0 : Math.max(1, durDays), predecessors: '', fixed_start: fixedStart,
+          workers_per_shift: isMs ? 0 : 2, shifts: 1, equipment: '', progress_pct: pct,
+          milestone: isMs, note: ''
+        });
+      }
+      if (!tasks.length) throw new Error('未能从 Mermaid 文本识别有效任务行（示例：任务名 :t1, 2027-03-01, 5d）');
+      const projStart = earliestStart || project.meta.start_date || '2027-03-01';
+      for (const [sq, aids] of pendingAfter) {
+        const mapped = aids.map(id => idToSeq.get(id)).filter(Boolean);
+        if (mapped.length) {
+          tasks[sq - 1].predecessors = mapped.join(', ');
+          tasks[sq - 1].fixed_start = '';
+        }
+      }
+      for (const t of tasks) {
+        if (t.fixed_start === projStart && !t.predecessors) t.fixed_start = '';
+      }
+      editing = null;
+      resetStamp();
+      const targetDom = domainProfilesMap()[project.meta.domain] ? project.meta.domain : (week === '5' ? 'software' : 'general');
+      project = {
+        meta: {
+          ...project.meta,
+          domain: targetDom,
+          project_name: title,
+          start_date: projStart,
+          week,
+          workweek_days: Number(week) || 7
+        },
+        tasks
+      };
+      syncMetaInputs();
+      rebuildAll();
+      toast(`已直接导入 Mermaid 甘特代码：共 ${tasks.length} 行任务与逻辑依赖（可 Ctrl+Z 撤销）`);
+    }
+
     $('btnPasteExcel').addEventListener('click', () => $('dlgPaste').showModal());
     $('dlgPaste').addEventListener('close', () => {
       const dlg = $('dlgPaste');
       if (dlg.returnValue === 'import') {
         const raw = $('txtPasteArea').value.trim();
         if (raw) {
-          const delim = raw.includes('\t') ? '\t' : ',';
-          const rows = raw.split(/\r?\n/).map(line => line.split(delim));
-          try { importRowsMatrix(rows, ''); } catch (err) { toast(err.message); }
+          if (isMermaidGanttTextJs(raw)) {
+            try { importMermaidGanttJs(raw); } catch (err) { toast(err.message); }
+          } else {
+            const delim = raw.includes('\t') ? '\t' : ',';
+            const rows = raw.split(/\r?\n/).map(line => line.split(delim));
+            try { importRowsMatrix(rows, ''); } catch (err) { toast(err.message); }
+          }
         }
       }
       dlg.returnValue = '';
@@ -7151,10 +7314,16 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         } else if (ext === 'xlsx') {
           const rows = await parseXlsxInBrowser(await file.arrayBuffer());
           importRowsMatrix(rows, stem);
-        } else if (ext === 'csv' || ext === 'tsv') {
+        } else if (ext === 'mmd' || ext === 'mermaid') {
+          importMermaidGanttJs(await file.text());
+        } else if (ext === 'csv' || ext === 'tsv' || ext === 'md' || ext === 'txt') {
           const txt = await file.text();
-          const delim = (ext === 'tsv' || txt.split('\n')[0].includes('\t')) ? '\t' : ',';
-          importRowsMatrix(txt.split(/\r?\n/).map(l => l.split(delim)), stem);
+          if (isMermaidGanttTextJs(txt)) {
+            importMermaidGanttJs(txt);
+          } else {
+            const delim = (ext === 'tsv' || txt.split('\n')[0].includes('\t')) ? '\t' : ',';
+            importRowsMatrix(txt.split(/\r?\n/).map(l => l.split(delim)), stem);
+          }
         } else if (ext === 'xml') {
           importMsProjectXmlText(await file.text(), stem);
         } else if (ext === 'json') {
@@ -7405,6 +7574,108 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     $('btnExportMspXml').addEventListener('click', () => {
       downloadBlob(new Blob([buildMsProjectXml(sched)], { type: 'application/xml;charset=utf-8' }), `${safeStem()}_MSProject互通.xml`);
       toast('已导出 MS Project (.xml)，可直接用微软 Project 或斑马打开！');
+    });
+
+    function buildMermaidGanttJs(sc) {
+      const ww = Number(project.meta.week || project.meta.workweek_days || 7);
+      const lines = [
+        'gantt',
+        `    title ${String(project.meta.project_name || '项目进度计划').replace(/[:;#\n]/g, ' ').trim()}`,
+        '    dateFormat YYYY-MM-DD',
+        '    axisFormat %m-%d'
+      ];
+      if (ww === 5) lines.push('    excludes weekends');
+      else if (ww === 6) lines.push('    excludes sunday');
+      let hasSec = false;
+      for (const t of sc.tasks) {
+        const cleanNm = String(t.name || '').replace(/[:;,\n]/g, ' ').trim();
+        if (t.is_summary) {
+          lines.push(`    section ${cleanNm}`);
+          hasSec = true;
+          continue;
+        }
+        if (!hasSec) { lines.push('    section 项目计划'); hasSec = true; }
+        const tags = [];
+        if (t.is_critical) tags.push('crit');
+        if (t.milestone) tags.push('milestone');
+        else if (t.progress_pct >= 100) tags.push('done');
+        else if (t.progress_pct > 0) tags.push('active');
+        const tagPfx = tags.length ? `${tags.join(', ')}, ` : '';
+        const fsPreds = (t.links || []).filter(l => l.rel === 'FS' && l.lag === 0).map(l => `t${l.target_seq}`);
+        const startExpr = fsPreds.length ? `after ${fsPreds.join(' ')}` : t.start_date;
+        const durExpr = t.milestone ? '0d' : `${Math.max(1, t.duration)}d`;
+        lines.push(`    ${cleanNm} :${tagPfx}t${t.seq}, ${startExpr}, ${durExpr}`);
+      }
+      return lines.join('\n');
+    }
+
+    function buildAgileCsvJs(sc) {
+      const esc = s => {
+        const v = String(s ?? '');
+        return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+      };
+      let curPhase = '';
+      const rows = ['Issue Type,WBS,Summary,Epic/Phase,Assignee Role,Sprint,Story Points,Original Estimate (h),Headcount,Person-Days,Start Date,Due Date,Predecessors,Priority'];
+      for (const t of sc.tasks) {
+        if (t.is_summary) { if (t.level === 1) curPhase = t.name; continue; }
+        const pd = Math.max(0, t.duration) * Math.max(0, t.reg_workers || 0);
+        const sp = t.milestone ? 0 : Math.max(1, Math.ceil(pd / 2));
+        const sprintNo = Math.floor(Math.max(0, t.es) / 14) + 1;
+        rows.push([
+          t.milestone ? 'Milestone' : 'Story',
+          esc(t.wbs), esc(t.name), esc(curPhase), esc(t.role || ''),
+          `Sprint ${sprintNo}`, sp, pd * 8, t.reg_workers || 0, pd,
+          t.start_date, t.end_date, esc(t.predecessors_fmt || ''),
+          t.is_critical ? 'Highest (Critical)' : 'Medium'
+        ].join(','));
+      }
+      return '\uFEFF' + rows.join('\n');
+    }
+
+    function buildIcsCalendarJs(sc) {
+      const ymd = iso => String(iso || '').replace(/-/g, '');
+      const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//OpenZebra//Project Schedule Engine//CN',
+        'CALSCALE:GREGORIAN',
+        `X-WR-CALNAME:${String(project.meta.project_name || '项目里程碑').replace(/[\r\n]/g, ' ')}`
+      ];
+      for (const t of sc.tasks) {
+        if (t.is_summary || (!t.milestone && !t.is_critical)) continue;
+        const ds = ymd(t.start_date);
+        const de = ymd(fmtDateUTC(parseDateUTC(t.end_date) + MS_DAY));
+        const pfx = t.milestone ? '◆里程碑' : '★关键任务';
+        lines.push(
+          'BEGIN:VEVENT',
+          `UID:openzebra-${ds}-seq${t.seq}@openzebra.local`,
+          `DTSTAMP:${ds}T000000Z`,
+          `DTSTART;VALUE=DATE:${ds}`,
+          `DTEND;VALUE=DATE:${de}`,
+          `SUMMARY:[${pfx}] ${String(t.name || '').replace(/[\r\n]/g, ' ')}`,
+          `DESCRIPTION:WBS:${t.wbs} | 负责:${t.role || '—'} | 工期:${t.duration}d | 投入:${t.reg_workers || 0}人`,
+          'END:VEVENT'
+        );
+      }
+      lines.push('END:VCALENDAR');
+      return lines.join('\r\n');
+    }
+
+    $('btnExportMermaid').addEventListener('click', async () => {
+      const mmd = buildMermaidGanttJs(sched);
+      downloadBlob(new Blob([mmd], { type: 'text/plain;charset=utf-8' }), `${safeStem()}_Mermaid甘特代码.mmd`);
+      try { await navigator.clipboard.writeText('```mermaid\n' + mmd + '\n```'); } catch (_) {}
+      toast('已导出 Mermaid (.mmd) 并同步复制到剪贴板，可直接粘贴至 GitHub / 飞书 / Notion！');
+    });
+
+    $('btnExportAgileCsv').addEventListener('click', () => {
+      downloadBlob(new Blob([buildAgileCsvJs(sched)], { type: 'text/csv;charset=utf-8' }), `${safeStem()}_敏捷看板互通.csv`);
+      toast('已导出 Jira / 飞书项目 / 禅道敏捷互通表 (.csv，含 Sprint 与故事点)！');
+    });
+
+    $('btnExportIcs').addEventListener('click', () => {
+      downloadBlob(new Blob([buildIcsCalendarJs(sched)], { type: 'text/calendar;charset=utf-8' }), `${safeStem()}_里程碑日历提醒.ics`);
+      toast('已导出日历里程碑提醒 (.ics)，可一键导入飞书/Outlook/手机日历！');
     });
 
     $('btnSaveJson').addEventListener('click', () => {
@@ -8644,10 +8915,16 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       const afterSc = computeSchedule(trial);
       const afterM = getMetric(afterSc);
       let shiftedCnt = 0;
+      const explainableLog = [];
       baseSc.tasks.forEach((bt, i) => {
-        if (!bt.is_summary && bt.es !== afterSc.tasks[i].es) shiftedCnt++;
+        const at = afterSc.tasks[i];
+        if (!bt.is_summary && bt.es !== at.es) {
+          shiftedCnt++;
+          const delta = at.es - bt.es;
+          explainableLog.push(`[#${bt.seq}] ${bt.name}（${bt.role || '综合岗'}）：原 ${bt.start_date} → 新 ${at.start_date}（利用原总时差 TF=${bt.tf}d 向后错峰 ${delta > 0 ? '+' + delta : delta}d，剩余 TF=${at.tf}d，总工期零延误）`);
+        }
       });
-      return { trial, cat, beforePeak: initM.peak, afterPeak: afterM.peak, beforeOver: initM.over, afterOver: afterM.over, shiftedCnt };
+      return { trial, cat, beforePeak: initM.peak, afterPeak: afterM.peak, beforeOver: initM.over, afterOver: afterM.over, shiftedCnt, explainableLog };
     }
 
     $('btnLevelIntensity').onclick = () => {
@@ -8661,6 +8938,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       syncMetaInputs();
       rebuildAll();
       renderIntensityDialog(Number($('intTaskSelect').value) || 0);
+      const logEl = $('intensityLevelLog');
+      if (logEl) {
+        logEl.hidden = false;
+        logEl.innerHTML = `<strong>🔍 白盒可解释削峰决策日志（共平移 ${res.shiftedCnt} 项非关键任务，总工期零延误）：</strong><br>${res.explainableLog.map(escHtml).join('<br>')}`;
+      }
       toast(`⚡ 一键削峰填谷完成：平移 ${res.shiftedCnt} 道非关键工序，月峰值 ${fmtNumG(res.beforePeak)} → ${fmtNumG(res.afterPeak)}，总工期零延误（可 Ctrl+Z 撤销）`);
     };
 
@@ -9664,6 +9946,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       syncMetaInputs();
       rebuildAll();
       renderRoleDialog();
+      const logEl = $('roleLevelLog');
+      if (logEl) {
+        logEl.hidden = false;
+        logEl.innerHTML = `<strong>🔍 白盒可解释错峰决策日志（共平移 ${res.shiftedCnt} 项非关键任务，总工期零延误）：</strong><br>${res.explainableLog.map(escHtml).join('<br>')}`;
+      }
       toast(`⚡ 岗位人力错峰完成：平移 ${res.shiftedCnt} 项非关键任务，并发峰值 ${fmtNumG(res.beforePeak)} → ${fmtNumG(res.afterPeak)} 人，总工期零延误（可 Ctrl+Z 撤销）`);
     };
     $('btnCopyRoleMd').onclick = async () => {
@@ -9682,6 +9969,476 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === 'roadmap'));
       refreshVisualsOnly(sched);
       $('drawings').scrollIntoView({ behavior: 'auto', block: 'start' });
+    };
+
+    /* =====================================================================
+       9. OPENZEBRA v2.9 FIVE-DOMAIN PRACTITIONER PAIN-POINT DEDICATED TOOLKIT
+       ===================================================================== */
+    let activeToolkitSuffix = '专项痛点诊断报告';
+
+    function renderDomainToolkitDialog() {
+      const dom = domainProfilesMap()[project.meta.domain] ? project.meta.domain : 'construction';
+      const ctrl = $('domainToolkitControls');
+      const sumEl = $('domainToolkitSummary');
+      const thead = $('domainToolkitThead');
+      const tbody = $('domainToolkitTbody');
+      const txtMd = $('txtDomainToolkitMd');
+
+      if (dom === 'construction') {
+        activeToolkitSuffix = '工期索赔冲击推演与季节降效计算书';
+        $('domainToolkitTitle').textContent = '工程施工痛点工具箱 · 冬雨季工效折减 & 工期延误索赔冲击推演 (TIA)';
+        $('domainToolkitDesc').textContent = '解决监理报审“全天候乐观工期被退回”与业主图纸迟到/罕见天气导致的“工期顺延索赔无定量 CPM 举证”两大高频痛点。';
+        const leaves = sched.tasks.filter(t => !t.is_summary && !t.milestone);
+        const defCrit = leaves.find(t => t.is_critical) || leaves[0];
+        const sDef1 = fmtDateUTC(sched.baseMs + Math.min(20, Math.floor(sched.horizon * 0.2)) * MS_DAY);
+        const sDef2 = fmtDateUTC(sched.baseMs + Math.min(65, Math.floor(sched.horizon * 0.55)) * MS_DAY);
+        ctrl.innerHTML = `
+          <div class="edit-tools" style="margin-top:0;">
+            <strong style="font-size:12.5px;">① 室外冬雨季/高温降效：</strong>
+            <label style="font-size:12px;">区间 <input type="date" id="tkSeasonStart" value="${sDef1}"> ~ <input type="date" id="tkSeasonEnd" value="${sDef2}"></label>
+            <label style="font-size:12px;">折减后工效 <input type="number" id="tkSeasonEff" value="78" min="40" max="95" style="width:66px;"> %</label>
+            <button type="button" class="btn btn-sm" id="btnApplyWeatherDerate">应用室外降效折减（可撤销）</button>
+          </div>
+          <div class="edit-tools" style="margin-bottom:0;border-top:1px dashed var(--border);padding-top:8px;">
+            <strong style="font-size:12.5px;">② 工期索赔冲击推演 (TIA)：</strong>
+            <select id="tkClaimTaskSel" aria-label="受阻工序" style="max-width:220px;">
+              ${leaves.map(t => `<option value="${t.seq}" ${defCrit && t.seq === defCrit.seq ? 'selected' : ''}>[${t.seq}] ${escHtml(t.name)} (TF=${t.tf}d)</option>`).join('')}
+            </select>
+            <label style="font-size:12px;">受阻 <input type="number" id="tkClaimDays" value="12" min="1" max="365" style="width:64px;"> 天</label>
+            <select id="tkClaimCause" aria-label="责任归属">
+              <option value="发包人原因（图纸/场地移交迟延）">发包人原因（图纸/场地移交迟延）</option>
+              <option value="发包人设计变更/工程量增加">发包人设计变更/工程量增加</option>
+              <option value="罕见极端恶劣气候/不可抗力">罕见极端恶劣气候/不可抗力</option>
+              <option value="施工方自身组织原因（不可索赔对比）">施工方自身组织原因（不可索赔对比）</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-primary" id="btnRunClaimTia">推演索赔冲击</button>
+          </div>`;
+
+        const runTiaEval = () => {
+          const seq = Number($('tkClaimTaskSel')?.value) || (defCrit?.seq || 1);
+          const delay = Math.max(1, parseInt($('tkClaimDays')?.value, 10) || 12);
+          const cause = $('tkClaimCause')?.value || '发包人原因（图纸/场地移交迟延）';
+          const origT = sched.tasks[seq - 1];
+          if (!origT) return;
+          const trial = structuredClone(project);
+          const isStartBlock = /图纸|场地|移交/.test(cause);
+          if (isStartBlock) {
+            trial.tasks[seq - 1].fixed_start = fmtDateUTC(sched.baseMs + (origT.es + delay) * MS_DAY);
+          } else {
+            trial.tasks[seq - 1].duration = origT.duration + delay;
+          }
+          const impSc = computeSchedule(trial);
+          const netDelay = Math.max(0, Math.round((parseDateUTC(impSc.end_date) - parseDateUTC(sched.end_date)) / MS_DAY));
+          const absorbed = Math.min(origT.tf, delay);
+          const excusable = !cause.includes('施工方');
+          const claimable = excusable ? netDelay : 0;
+          const critMigrated = JSON.stringify(sched.critLeaves.map(x => x.seq)) !== JSON.stringify(impSc.critLeaves.map(x => x.seq));
+
+          sumEl.innerHTML = excusable && claimable > 0
+            ? `<strong style="color:var(--crit);">★ 索赔举证成立：</strong>受阻工序 [${origT.seq}]「${escHtml(origT.name)}」原总时差 <strong>TF=${origT.tf}d</strong> 消纳 <strong>${absorbed}d</strong> 后击穿关键线路，总完工日 <code>${sched.end_date}</code> → <code>${impSc.end_date}</code>，可定量申请顺延总工期 <strong>+${claimable} 个日历天</strong>${critMigrated ? '（触发关键线路动态转移！）' : ''}。`
+            : `<strong>推演结论：</strong>受阻 ${delay}d 后总工期顺延 ${netDelay}d，可索赔工期 <strong>${claimable} 天</strong>（${!excusable ? '属承包人自身原因须自行赶工消纳' : `原总时差 TF=${origT.tf}d 完全吸收本次延误`}）。`;
+
+          thead.innerHTML = '<tr><th>核算指标</th><th>审批基准计划（受阻前）</th><th>TIA 冲击推演网（受阻后）</th><th>定量举证差值 / 结论</th></tr>';
+          tbody.innerHTML = `
+            <tr><td>计划总日历工期</td><td>${sched.horizon} 日历天</td><td><strong>${impSc.horizon} 日历天</strong></td><td class="${netDelay > 0 ? 'peak-cell' : ''}">+${netDelay} 日历天</td></tr>
+            <tr><td>计划竣工日期</td><td>${sched.end_date}</td><td><strong>${impSc.end_date}</strong></td><td>顺延 ${netDelay} 天（可索赔 ${claimable} 天）</td></tr>
+            <tr><td>受阻工序时差消纳</td><td>原 TF = ${origT.tf}d</td><td>时差消纳 ${absorbed}d</td><td>净溢出关键延误 ${Math.max(0, delay - absorbed)}d</td></tr>
+            <tr><td>关键线路状态</td><td>${sched.critLeaves.length} 道关键工序</td><td>${impSc.critLeaves.length} 道关键工序</td><td>${critMigrated ? '⚠ 发生关键线路转移' : '仍在原主关键线路'}</td></tr>`;
+
+          txtMd.value = [
+            `# 《${project.meta.project_name}》工期延误冲击推演（TIA）与索赔举证计算书`,
+            '',
+            `- **责任事件类别**：${cause}｜**受阻工序**：[${origT.seq}] ${origT.name}（原起止 ${origT.start_date}~${origT.end_date}，原工期 ${origT.duration}d，原总时差 TF=${origT.tf}d）`,
+            `- **直接受阻工作天数**：+${delay} 天｜**总时差消纳**：${absorbed} 天｜**申请顺延总工期**：**+${claimable} 个日历天**（新竣工日 ${impSc.end_date}）`,
+            '',
+            '| 核算指标 | 审批基准计划 | TIA冲击推演网 | 举证结论 |',
+            '| --- | --- | --- | --- |',
+            `| 总日历工期 | ${sched.horizon}d | ${impSc.horizon}d | +${netDelay}d |`,
+            `| 计划竣工日 | ${sched.end_date} | ${impSc.end_date} | 可索赔 +${claimable}d |`,
+            `| 原关键线路 | ${sched.critLeaves.map(t => t.name).join(' → ')} | ${impSc.critLeaves.map(t => t.name).join(' → ')} | ${critMigrated ? '关键线路转移' : '主关键线路一致'} |`,
+            '',
+            '> 合同签证时效提醒：请于索赔事件发生后 28 天内向监理机构递交《索赔意向通知书》及本 CPM 前后网络对比表。'
+          ].join('\n');
+        };
+
+        $('btnRunClaimTia').onclick = runTiaEval;
+        $('tkClaimTaskSel').onchange = runTiaEval;
+        $('tkClaimCause').onchange = runTiaEval;
+        $('btnApplyWeatherDerate').onclick = () => {
+          const s1 = parseDateUTC($('tkSeasonStart').value), s2 = Math.max(s1, parseDateUTC($('tkSeasonEnd').value));
+          const eff = Math.min(0.95, Math.max(0.40, (Number($('tkSeasonEff').value) || 78) / 100));
+          const beforeEnd = sched.end_date;
+          let cnt = 0;
+          for (const ct of sched.tasks) {
+            if (ct.is_summary || ct.milestone || ct.duration <= 0 || /洞内|主洞|室内|精装|联调/.test(ct.name)) continue;
+            const ts = parseDateUTC(ct.start_date), te = parseDateUTC(ct.end_date);
+            if (te < s1 || ts > s2) continue;
+            const ovDays = Math.max(1, Math.round((Math.min(te, s2) - Math.max(ts, s1)) / MS_DAY) + 1);
+            const extra = Math.max(1, Math.ceil(ovDays * (1 / eff - 1) * 0.7));
+            project.tasks[ct.seq - 1].duration += extra;
+            cnt++;
+          }
+          if (!cnt) return toast('所选季节区间内无重叠的露天作业工序');
+          editing = null;
+          rebuildAll();
+          renderDomainToolkitDialog();
+          toast(`已对 ${cnt} 道跨冬雨季露天工序按 ${Math.round(eff * 100)}% 工效折减工期（竣工日 ${beforeEnd} → ${sched.end_date}，可 Ctrl+Z 撤销）`);
+        };
+        runTiaEval();
+      } else if (dom === 'software') {
+        activeToolkitSuffix = 'PERT三点估时与Sprint容量规划书';
+        $('domainToolkitTitle').textContent = '软件/AI研发痛点工具箱 · PERT 三点估时校准 · P85 上线承诺日 & 双周 Sprint 容量';
+        $('domainToolkitDesc').textContent = '克服程序员“只估纯写代码时间、漏算站会/Code Review/联调排障与大模型探索不确定性”导致的上线跳票痛点。';
+        ctrl.innerHTML = `
+          <div class="edit-tools" style="margin:0;">
+            <label style="font-size:12.5px;">技术不确定性
+              <select id="tkPertUnc">
+                <option value="medium" selected>常规研发波动 (P=1.65M)</option>
+                <option value="high">AI大模型探索/老系统重构 (P=2.10M)</option>
+                <option value="low">成熟业务确定性需求 (P=1.35M)</option>
+              </select>
+            </label>
+            <label style="font-size:12.5px;">研发专注度系数 <input type="number" id="tkPertFocus" value="80" min="50" max="100" style="width:66px;"> %</label>
+            <label style="font-size:12.5px;">Sprint周期 <input type="number" id="tkSprintDays" value="14" min="7" max="28" style="width:64px;"> 日历天</label>
+            <button type="button" class="btn btn-sm" id="btnPreviewPert">重算 P85 与 Sprint</button>
+            <button type="button" class="btn btn-sm btn-primary" id="btnApplyPert">将 PERT 校准工期写入排期表（可撤销）</button>
+          </div>`;
+
+        const computePertState = () => {
+          const unc = $('tkPertUnc')?.value || 'medium';
+          const ff = Math.min(1, Math.max(0.5, (Number($('tkPertFocus')?.value) || 80) / 100));
+          const spCal = Math.max(7, parseInt($('tkSprintDays')?.value, 10) || 14);
+          const pBase = unc === 'high' ? 2.10 : (unc === 'low' ? 1.35 : 1.65);
+          let sumVarCrit = 0;
+          const pertMap = new Map();
+          for (const t of sched.tasks) {
+            if (t.is_summary || t.milestone || t.duration <= 0) continue;
+            const highRisk = /算法|微调|RAG|联调|重构|Agent/i.test(t.name);
+            const opt = Math.max(1, t.duration * 0.8);
+            const ml = t.duration / ff;
+            const pess = ml * (highRisk ? pBase + 0.3 : pBase);
+            const expD = Math.max(1, Math.ceil((opt + 4 * ml + pess) / 6));
+            const sd = (pess - opt) / 6;
+            if (t.is_critical) sumVarCrit += sd * sd;
+            pertMap.set(t.seq, { opt, ml, pess, expD, sd });
+          }
+          const critSd = Math.sqrt(sumVarCrit);
+          const p85BufCal = Math.max(1, Math.ceil(1.04 * critSd * 1.4));
+          const p85Date = fmtDateUTC(parseDateUTC(sched.end_date) + p85BufCal * MS_DAY);
+
+          const nSprints = Math.max(1, Math.ceil(sched.horizon / spCal));
+          const sprints = [];
+          for (let i = 0; i < nSprints; i++) {
+            const d0 = i * spCal, d1 = Math.min(sched.horizon, (i + 1) * spCal);
+            const sIso = fmtDateUTC(sched.baseMs + d0 * MS_DAY);
+            const eIso = fmtDateUTC(sched.baseMs + Math.max(d0, d1 - 1) * MS_DAY);
+            const rolePd = {};
+            const mods = [];
+            for (const t of sched.tasks) {
+              if (t.is_summary || t.milestone || t.duration <= 0) continue;
+              const ovCal = Math.max(0, Math.min(t.ef, d1) - Math.max(t.es, d0));
+              if (ovCal > 0) {
+                const spanCal = Math.max(1, t.ef - t.es);
+                const pd = Math.max(1, Math.round((ovCal / spanCal) * t.duration * Math.max(1, t.reg_workers || 1)));
+                const r = t.role || '研发岗';
+                rolePd[r] = (rolePd[r] || 0) + pd;
+                if (mods.length < 3) mods.push(t.name);
+              }
+            }
+            const totPd = Object.values(rolePd).reduce((a, b) => a + b, 0);
+            sprints.push({
+              name: `Sprint ${i + 1}`, range: `${sIso} ~ ${eIso}`, totPd, sp: Math.ceil(totPd / 2),
+              roleStr: Object.entries(rolePd).map(([k, v]) => `${k}:${v}d`).join('、') || '—',
+              modsStr: mods.join('；') || '里程碑收口'
+            });
+          }
+          sumEl.innerHTML = `<strong>P50 基准完工日：</strong><code>${sched.end_date}</code>（${sched.horizon} 日历天） ｜ <strong style="color:var(--blue);">P85 高置信度对外承诺上线日：<code>${p85Date}</code></strong>（含关键路径标准差 σ=${critSd.toFixed(1)}d 风险缓冲 +${p85BufCal} 日历天） ｜ 共划分 <strong>${sprints.length} 个敏捷 Sprint</strong>。`;
+          thead.innerHTML = '<tr><th>敏捷迭代</th><th>迭代起止日期</th><th>投入工时(人天)</th><th>折合故事点(SP)</th><th>各研发岗位人天分布</th><th>本期推进核心模块</th></tr>';
+          tbody.innerHTML = sprints.map(sp => `<tr><td><strong>${sp.name}</strong></td><td>${sp.range}</td><td><strong>${sp.totPd} 人天</strong></td><td>${sp.sp} SP</td><td>${escHtml(sp.roleStr)}</td><td>${escHtml(sp.modsStr)}</td></tr>`).join('');
+          txtMd.value = [
+            `# 《${project.meta.project_name}》PERT 三点估时校准与双周 Sprint 容量规划书`,
+            '',
+            `- **专注度系数**：${Math.round(ff * 100)}%｜**P50 完工日**：${sched.end_date}｜**P85 高置信承诺上线日**：**${p85Date}**`,
+            '',
+            '| 迭代周期 | 起止日期 | 投入工时(人天) | 故事点(SP) | 各岗位人天分布 | 核心交付模块 |',
+            '| --- | --- | --- | --- | --- | --- |',
+            ...sprints.map(sp => `| **${sp.name}** | ${sp.range} | ${sp.totPd} 人天 | ${sp.sp} SP | ${sp.roleStr} | ${sp.modsStr} |`)
+          ].join('\n');
+          return pertMap;
+        };
+
+        $('btnPreviewPert').onclick = computePertState;
+        $('tkPertUnc').onchange = computePertState;
+        $('btnApplyPert').onclick = () => {
+          const mp = computePertState();
+          const beforeEnd = sched.end_date;
+          for (const [seq, info] of mp.entries()) project.tasks[seq - 1].duration = info.expD;
+          editing = null;
+          rebuildAll();
+          renderDomainToolkitDialog();
+          toast(`已按 PERT 三点期望工期校准全表任务（完工日 ${beforeEnd} → ${sched.end_date}，可 Ctrl+Z 撤销）`);
+        };
+        computePertState();
+      } else if (dom === 'integration') {
+        activeToolkitSuffix = '技术标防废标审查与拟派项目组资质社保总表';
+        $('domainToolkitTitle').textContent = '政企招投标痛点工具箱 · ★废标红线体检 · 一键暗标无痕脱敏 & 资质社保联动表';
+        $('domainToolkitDesc').textContent = '严防技术标“总工期超★实质性上限、试运行期过短被扣分、暗标残留公司名直接废标、进度表人数与拟派团队社保表前后打架”。';
+        const defLimit = Number(project.meta.contract_limit_days) || sched.horizon;
+        ctrl.innerHTML = `
+          <div class="edit-tools" style="margin:0;">
+            <label style="font-size:12.5px;">招标★总工期上限 <input type="number" id="tkBidMaxDays" value="${defLimit}" min="10" style="width:74px;"> 日历天</label>
+            <label style="font-size:12.5px;">要求最低试运行 <input type="number" id="tkBidMinTrial" value="15" min="0" style="width:62px;"> 天</label>
+            <label style="font-size:12.5px;display:inline-flex;align-items:center;gap:5px;"><input type="checkbox" id="tkBidBlindMode" checked> 启用暗标无痕严查</label>
+            <button type="button" class="btn btn-sm" id="btnRunBidAudit">重新体检</button>
+            <button type="button" class="btn btn-sm btn-primary" id="btnApplyBlindBid">🛡️ 一键暗标无痕脱敏（可撤销）</button>
+          </div>`;
+
+        const runBidAuditJs = () => {
+          const maxD = Math.max(1, parseInt($('tkBidMaxDays')?.value, 10) || sched.horizon);
+          const minTr = Math.max(0, parseInt($('tkBidMinTrial')?.value, 10) || 15);
+          const blind = !!$('tkBidBlindMode')?.checked;
+          const trialDays = sched.tasks.filter(t => !t.is_summary && /试运行|试运转/.test(t.name)).reduce((a, t) => a + Math.max(t.duration, t.ef - t.es), 0);
+          const metaStr = `${project.meta.project_name || ''} ${project.meta.owner_unit || ''} ${project.meta.builder_unit || ''} ${project.meta.author || ''} ${project.meta.approver || ''}`;
+          const hasLeak = /(有限公司|有限责任公司|股份公司|集团|工程局|设计院|研究院)/.test(metaStr);
+          const checks = [];
+          let fatals = 0, warns = 0;
+          if (sched.horizon > maxD) { fatals++; checks.push(['★废标红线', '招标实质性总工期响应', `当前排期 ${sched.horizon} 日历天 > 招标上限 ${maxD} 天（超期 ${sched.horizon - maxD} 天），触发实质性负偏离废标！`]); }
+          else checks.push(['✓合规通过', '招标实质性总工期响应', `当前总工期 ${sched.horizon} 日历天 ≤ 招标上限 ${maxD} 天（安全余量 ${maxD - sched.horizon} 天）`]);
+          if (minTr > 0 && trialDays < minTr) { warns++; checks.push(['⚠高危扣分', '系统试运行考核期', `当前试运行仅 ${trialDays} 天 < 建议 ${minTr} 天，易被评委判定“盲目赶工、试运行走过场”扣分`]); }
+          else checks.push(['✓合规通过', '系统试运行考核期', `已排定系统稳定试运行期 ${trialDays} 天（满足 ≥${minTr} 天要求）`]);
+          if (blind && hasLeak) { fatals++; checks.push(['★废标红线', '技术标暗标无痕审查', '图签/单位字段含企业特征词（如“有限公司/集团/研究院”），暗标评审将按亮标直接废标！请点「一键暗标无痕脱敏」']); }
+          else checks.push(['✓合规通过', '技术标暗标无痕审查', blind ? '暗标安全口径通过：图签与单位字段无企业敏感亮标特征词' : '当前按明标口径检查']);
+
+          const certFor = r => /PMO|经理/.test(r) ? ['信息系统项目管理师(高项) + PMP', '100%全周期常驻', '近6个月社保证明+高项官网截图+签字承诺函']
+            : (/架构/.test(r) ? ['系统架构设计师(高级) / TOGAF', '勘察深化及联调驻场', '近6个月社保证明+高级证书及学信网截图']
+            : (/安全|等保|测试/.test(r) ? ['CISP注册信息安全专家 + 软件评测师', '测试及等保期驻场', '近6个月社保证明+CISP有效期证书扫描件']
+            : (/硬件|网络/.test(r) ? ['HCIE / CCNP网络工程师', '上架部署期100%驻场', '近6个月社保证明+原厂认证有效期截图']
+            : ['软件设计师(中级) / ITSS运维认证', '开发联调及试运行驻场', '近6个月社保证明+职称学历扫描件'])));
+
+          sumEl.innerHTML = fatals > 0
+            ? `<strong style="color:var(--crit);">🚨 检出 ${fatals} 项废标红线、${warns} 项扣分风险！</strong> ${escHtml(checks.find(c => c[0].includes('废标'))?.[2] || '')}`
+            : `<strong style="color:var(--green);">✓ 零废标红线通过！</strong>（扣分提示 ${warns} 项）下方《拟派项目组驻场人天、资质证书与社保佐证总表》已与进度横道图 100% 闭合。`;
+
+          const roles = sched.roleWorkloads?.roles || [];
+          thead.innerHTML = '<tr><th>项目组岗位</th><th>峰值人数</th><th>驻场投入(人天/人月)</th><th>驻场承诺</th><th>冲刺满分建议资质证书</th><th>防废标必备社保/佐证清单</th></tr>';
+          tbody.innerHTML = roles.map(rw => {
+            const [cert, mode, proof] = certFor(rw.role);
+            return `<tr><td><strong>${escHtml(rw.role)}</strong></td><td>${rw.peak_concurrent} 人</td><td><strong>${rw.person_days} 人天</strong> (${fmtNumG(rw.person_months)}人月)</td><td>${mode}</td><td>${cert}</td><td>${proof}</td></tr>`;
+          }).join('');
+
+          txtMd.value = [
+            `# 《${project.meta.project_name}》技术标防废标审查与拟派项目组资质社保联动总表`,
+            '',
+            ...checks.map(c => `- **${c[0]} · ${c[1]}**：${c[2]}`),
+            '',
+            '| 序号 | 项目组岗位 | 拟配峰值 | 累计投入(人天) | 驻场承诺 | 建议匹配资质证书 | 必备社保与证书核对项 |',
+            '| --- | --- | --- | --- | --- | --- | --- |',
+            ...roles.map((rw, i) => { const [cert, mode, proof] = certFor(rw.role); return `| ${i + 1} | **${rw.role}** | ${rw.peak_concurrent}人 | ${rw.person_days}人天(${fmtNumG(rw.person_months)}人月) | ${mode} | ${cert} | ${proof} |`; })
+          ].join('\n');
+        };
+
+        $('btnRunBidAudit').onclick = runBidAuditJs;
+        $('tkBidMaxDays').onchange = runBidAuditJs;
+        $('tkBidMinTrial').onchange = runBidAuditJs;
+        $('tkBidBlindMode').onchange = runBidAuditJs;
+        $('btnApplyBlindBid').onclick = () => {
+          editing = null;
+          project.meta.owner_unit = '采购人';
+          project.meta.supervision_unit = '监理机构';
+          project.meta.builder_unit = '投标人';
+          project.meta.author = '拟派技术负责人';
+          project.meta.checker = '拟派质量负责人';
+          project.meta.reviewer = '拟派安全负责人';
+          project.meta.approver = '拟派项目经理';
+          project.meta.drawing_no = '技术标-进度-01';
+          project.meta.project_name = String(project.meta.project_name || '').replace(/[^\s·]*(有限公司|有限责任公司|股份公司|集团|研究院)/g, '投标项目');
+          syncMetaInputs();
+          rebuildAll();
+          runBidAuditJs();
+          toast('🛡️ 已完成一键暗标无痕脱敏：图签与单位企业名称已全部替换为标准暗标中性称谓（可 Ctrl+Z 撤销）');
+        };
+        runBidAuditJs();
+      } else if (dom === 'research') {
+        activeToolkitSuffix = '基金申报年度人月形审与目标相关性经费说明书';
+        $('domainToolkitTitle').textContent = '科研立项痛点工具箱 · 基金“年均12人月形审红线”校验 & 目标相关性预算说明书';
+        $('domainToolkitDesc').textContent = '严防国自然/纵向课题“高级职称或成员年投入累计超12个月被形式审查初筛淘汰、PI投入过低被质疑挂名、预算说明写空泛耗材一批被砍经费”。';
+        ctrl.innerHTML = `
+          <div class="edit-tools" style="margin:0;">
+            <label style="font-size:12.5px;">目标直接经费总额 <input type="number" id="tkResBudgetWan" value="55" min="5" step="1" style="width:74px;"> 万元</label>
+            <label style="font-size:12.5px;">设备费占比预警线 <input type="number" id="tkResEquipCap" value="30" min="10" max="50" style="width:64px;"> %</label>
+            <button type="button" class="btn btn-sm btn-primary" id="btnRunResAudit">执行形审校验并生成预算依据说明书</button>
+          </div>`;
+
+        const runResAuditJs = () => {
+          const targetWan = Math.max(5, Number($('tkResBudgetWan')?.value) || 55);
+          const eqCap = Math.max(10, Number($('tkResEquipCap')?.value) || 30);
+          const years = Math.max(1, sched.horizon / 365);
+          const roles = sched.roleWorkloads?.roles || [];
+          let redlines = 0;
+          const roleRows = roles.map(rw => {
+            const perPersonTotalPm = rw.peak_concurrent > 0 ? rw.person_months / rw.peak_concurrent : rw.person_months;
+            const annPm = Math.round((perPersonTotalPm / years) * 10) / 10;
+            const isPi = /PI|负责人/.test(rw.role);
+            let st = '✓ 符合基金规范';
+            if (annPm > 12) { redlines++; st = '★ 超12月/年形审红线！'; }
+            else if (isPi && annPm < 3) { st = '⚠ PI投入偏低(<3月/年)'; }
+            return { role: rw.role, hc: rw.peak_concurrent, totPm: rw.person_months, annPm, st };
+          });
+
+          let equipWan = 0, testWan = 0;
+          const traces = [];
+          for (const t of sched.tasks) {
+            if (t.is_summary) continue;
+            for (const r of (t.resources || [])) {
+              if (r.unit === '万元') {
+                if (r.category === 'equip_fund' || /设备|仪器/.test(r.name)) equipWan += r.quantity;
+                else testWan += r.quantity;
+                traces.push([r.name, t.name, `${t.start_date}~${t.end_date}`, r.quantity]);
+              }
+            }
+          }
+          const gradPm = roles.filter(r => /博士|硕士|助理/.test(r.role)).reduce((a, r) => a + r.person_months, 0);
+          const laborWan = Math.round(gradPm * 0.30 * 10) / 10;
+          const denom = Math.max(targetWan, Math.round((equipWan + testWan + laborWan) * 10) / 10, 1);
+          const eqPct = Math.round((equipWan / denom) * 1000) / 10;
+
+          sumEl.innerHTML = redlines > 0
+            ? `<strong style="color:var(--crit);">🚨 形式审查红线预警：</strong>检出 ${redlines} 个角色人均年投入超出法定 <strong>12 个月/年</strong>硬上限！`
+            : `<strong style="color:var(--green);">✓ 人员年度人月投入全部符合 ≤12 个月/年形审红线！</strong>（折合研究周期 ${years.toFixed(1)} 年｜直接经费测算 <strong>${fmtNumG(denom)} 万元</strong>，设备费占比 ${eqPct}%${eqPct > eqCap ? ' ⚠超预警线' : ' ✓结构合理'}）`;
+
+          thead.innerHTML = '<tr><th>课题组角色</th><th>拟投入人数</th><th>全周期总人月</th><th>人均年投入 (月/年)</th><th>基金形式审查与函评合理性结论</th></tr>';
+          tbody.innerHTML = roleRows.map(r => `<tr><td><strong>${escHtml(r.role)}</strong></td><td>${r.hc} 人</td><td>${fmtNumG(r.totPm)} 人月</td><td class="${r.annPm > 12 ? 'peak-cell' : ''}"><strong>${fmtNumG(r.annPm)} 月/年</strong></td><td>${escHtml(r.st)}</td></tr>`).join('');
+
+          txtMd.value = [
+            `# 《${project.meta.project_name}》主要参与者人月合规审查与目标相关性经费预算说明书`,
+            '',
+            `- **研究周期**：${sched.start_date} ~ ${sched.end_date}（约 ${years.toFixed(1)} 年度）｜**直接经费总额**：**${fmtNumG(denom)} 万元**（设备费 ${fmtNumG(equipWan)} 万元 / ${eqPct}%、测试化验加工与算力费 ${fmtNumG(testWan)} 万元、研究生劳务费 ${fmtNumG(laborWan)} 万元）`,
+            '',
+            '## 一、主要参与者年度投入人月数核查表（防超 12 月/年形审初筛红线）',
+            '',
+            '| 课题组角色 | 投入人数 | 全周期总人月 | 人均年投入(月/年) | 形审与函评结论 |',
+            '| --- | --- | --- | --- | --- |',
+            ...roleRows.map(r => `| **${r.role}** | ${r.hc}人 | ${fmtNumG(r.totPm)} | **${fmtNumG(r.annPm)} 月/年** | ${r.st} |`),
+            '',
+            '## 二、紧扣“目标相关性”的直接经费分项测算依据（可直接粘入申请书预算说明栏）',
+            '',
+            '| 预算支出分项 | 对应支撑研究子课题/实验任务（拒绝空泛描述） | 计划执行期 | 测算金额(万元) |',
+            '| --- | --- | --- | --- |',
+            ...traces.map(tr => `| **${tr[0]}** | 直接支撑「${tr[1]}」实验验证与数据采集 | ${tr[2]} | **${fmtNumG(tr[3])}** |`),
+            `| **硕博研究生科研劳务费** | 按排期实际投入研究生共 ${fmtNumG(gradPm)} 人月 × 0.30 万元/人月据实测算 | 全研究周期 | **${fmtNumG(laborWan)}** |`
+          ].join('\n');
+        };
+
+        $('btnRunResAudit').onclick = runResAuditJs;
+        $('tkResBudgetWan').onchange = runResAuditJs;
+        $('tkResEquipCap').onchange = runResAuditJs;
+        runResAuditJs();
+      } else {
+        activeToolkitSuffix = 'BOM齐套门禁死线与T-N倒计时作战表';
+        $('domainToolkitTitle').textContent = '通用/制造/运营痛点工具箱 · BOM齐套门禁死线 · 紧急插单冲击沙盘 & T-N 倒计时表';
+        $('domainToolkitDesc').textContent = '解决制造排产“缺一颗料全线停工待料、销售紧急插单拍脑袋答应交期导致违约”以及大型活动“需要 T-30/T-7/T-0 倒计时贴墙作战单”的核心需求。';
+        const leaves = sched.tasks.filter(t => !t.is_summary && !t.milestone);
+        const lastWork = leaves[leaves.length - 1] || sched.tasks[0];
+        ctrl.innerHTML = `
+          <div class="edit-tools" style="margin:0;">
+            <label style="font-size:12px;">前置齐套提前期 <input type="number" id="tkGenLeadDays" value="7" min="1" max="30" style="width:56px;"> 天</label>
+            <label style="font-size:12px;">紧急插单名称 <input type="text" id="tkRushName" value="VIP客户加急定制订单" style="width:155px;"></label>
+            <label style="font-size:12px;">工期 <input type="number" id="tkRushDur" value="8" min="1" max="120" style="width:56px;"> 天</label>
+            <label style="font-size:12px;">衔接在
+              <select id="tkRushPredSel" style="max-width:175px;">
+                ${leaves.map(t => `<option value="${t.seq}" ${lastWork && t.seq === lastWork.seq ? 'selected' : ''}>[${t.seq}] ${escHtml(t.name)}</option>`).join('')}
+              </select> 后
+            </label>
+            <button type="button" class="btn btn-sm" id="btnSimRushOrder">沙盘推演冲击</button>
+            <button type="button" class="btn btn-sm btn-primary" id="btnCommitRushOrder">确认插入排期表（可撤销）</button>
+          </div>`;
+
+        const buildRushTrial = () => {
+          const rName = ($('tkRushName')?.value || '').trim() || '紧急插单任务';
+          const rDur = Math.max(1, parseInt($('tkRushDur')?.value, 10) || 8);
+          const predSeq = Number($('tkRushPredSel')?.value) || (lastWork?.seq || 0);
+          const trial = structuredClone(project);
+          const newSeq = trial.tasks.length + 1;
+          trial.tasks.push({
+            seq: newSeq, wbs: '', level: trial.tasks[trial.tasks.length - 1]?.level || 1,
+            name: `【急单插单】${rName}`, quantity: '1批', duration: rDur,
+            predecessors: predSeq > 0 ? String(predSeq) : '', fixed_start: '',
+            workers_per_shift: 3, shifts: 1, equipment: '', progress_pct: 0, milestone: false, note: '紧急插单'
+          });
+          const lastTask = trial.tasks[newSeq - 2];
+          if (lastTask && lastTask.milestone) {
+            lastTask.predecessors = lastTask.predecessors ? `${lastTask.predecessors}, ${newSeq}` : String(newSeq);
+          }
+          return { trial, rName, rDur };
+        };
+
+        const runGenSimJs = () => {
+          const lead = Math.max(1, parseInt($('tkGenLeadDays')?.value, 10) || 7);
+          const { trial, rName, rDur } = buildRushTrial();
+          const afterSc = computeSchedule(trial);
+          const delayCal = Math.round((parseDateUTC(afterSc.end_date) - parseDateUTC(sched.end_date)) / MS_DAY);
+          const endMs = parseDateUTC(sched.end_date);
+
+          sumEl.innerHTML = `<strong>🎯 D-Day 总交付目标日：<code>${sched.end_date}</code></strong>（前置物料/审批齐套锁单提前期 <strong>${lead} 天</strong>） ｜ <strong>⚡ 紧急插单沙盘：</strong>若插入「${escHtml(rName)} (${rDur}d)」，总交付日将变为 <code>${afterSc.end_date}</code>（<strong style="color:${delayCal > 0 ? 'var(--crit)' : 'var(--green)'};">${delayCal > 0 ? `整体交期顺延 +${delayCal} 天！` : '零延误，原交期可吸收'}</strong>）。`;
+
+          const sorted = sched.tasks.filter(t => !t.is_summary).sort((a, b) => a.es - b.es || a.seq - b.seq);
+          thead.innerHTML = '<tr><th>T-N 倒计时牌</th><th>最晚齐套锁单日</th><th>计划启动 ~ 完成</th><th>任务名称</th><th>责任部门/岗位</th><th>前置齐套门禁要求</th><th>关键卡控</th></tr>';
+          tbody.innerHTML = sorted.map(t => {
+            const tMinus = Math.max(0, Math.round((endMs - parseDateUTC(t.start_date)) / MS_DAY));
+            const lockIso = t.milestone ? '—' : fmtDateUTC(parseDateUTC(t.start_date) - lead * MS_DAY);
+            const kit = (t.resources && t.resources.length) ? t.resources.map(r => `${r.name}(${fmtNumG(r.quantity)}${r.unit})`).join('、') : (t.quantity || '前置条件签字齐套');
+            const badge = t.milestone && tMinus === 0 ? 'T-0 (D-Day)' : `T-${tMinus}d`;
+            return `<tr><td><strong>${badge}</strong></td><td class="${!t.milestone && t.is_critical ? 'peak-cell' : ''}">${lockIso}</td><td>${t.start_date} ~ ${t.end_date}</td><td>${t.milestone ? '◆ ' : ''}${escHtml(t.name)}</td><td>${escHtml(t.role || '—')}</td><td>${escHtml(kit)}</td><td>${t.is_critical ? '★关键卡脖子' : `TF=${t.tf}d`}</td></tr>`;
+          }).join('');
+
+          txtMd.value = [
+            `# 《${project.meta.project_name}》BOM齐套门禁死线与 T-N 倒计时作战推进表`,
+            '',
+            `- **最终交付 D-Day (T-0)**：**${sched.end_date}**｜**紧急插单沙盘评估**：插入「${rName}(${rDur}d)」预计总交期变化 **${delayCal > 0 ? '+' + delayCal + '天' : '0天'}**（${sched.end_date} → ${afterSc.end_date}）`,
+            '',
+            '| 倒计时牌 | 最晚齐套锁单日 | 任务起止日期 | 工作任务 | 责任岗位 | 齐套门禁物项 | 关键属性 |',
+            '| --- | --- | --- | --- | --- | --- | --- |',
+            ...sorted.map(t => {
+              const tm = Math.max(0, Math.round((endMs - parseDateUTC(t.start_date)) / MS_DAY));
+              const lk = t.milestone ? '—' : fmtDateUTC(parseDateUTC(t.start_date) - lead * MS_DAY);
+              return `| **${t.milestone && tm === 0 ? 'T-0(D-Day)' : 'T-' + tm + 'd'}** | ${lk} | ${t.start_date}~${t.end_date} | ${t.name} | ${t.role || '—'} | ${t.quantity || '前置齐套确认'} | ${t.is_critical ? '★关键' : '可浮动'} |`;
+            })
+          ].join('\n');
+        };
+
+        $('btnSimRushOrder').onclick = runGenSimJs;
+        $('tkGenLeadDays').onchange = runGenSimJs;
+        $('btnCommitRushOrder').onclick = () => {
+          const { trial, rName, rDur } = buildRushTrial();
+          const beforeEnd = sched.end_date;
+          editing = null;
+          project = trial;
+          syncMetaInputs();
+          rebuildAll();
+          renderDomainToolkitDialog();
+          toast(`已将急单「${rName} (${rDur}d)」正式插入排期表（交付日 ${beforeEnd} → ${sched.end_date}，可 Ctrl+Z 撤销）`);
+        };
+        runGenSimJs();
+      }
+    }
+
+    $('domainToolkitOpen').onclick = () => {
+      renderDomainToolkitDialog();
+      $('domainToolkitDialog').showModal();
+    };
+    $('btnCopyToolkitMd').onclick = async () => {
+      const md = $('txtDomainToolkitMd').value;
+      try {
+        await navigator.clipboard.writeText(md);
+        toast(`已复制《${activeToolkitSuffix}》Markdown！`);
+      } catch {
+        downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), `${safeStem()}_${activeToolkitSuffix}.md`);
+        toast(`已下载《${activeToolkitSuffix}》(.md)`);
+      }
+    };
+    $('btnDownloadToolkitMd').onclick = () => {
+      downloadBlob(new Blob([$('txtDomainToolkitMd').value], { type: 'text/markdown;charset=utf-8' }), `${safeStem()}_${activeToolkitSuffix}.md`);
+      toast(`已下载《${activeToolkitSuffix}》(.md)！`);
     };
 
     function switchParallelDomain(dom, seedTemplate = true) {
