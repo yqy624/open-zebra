@@ -363,6 +363,7 @@ pub fn render_schedule_svg(
     let mut include_intensity = matches!(base_view, "intensity" | "combo_intensity");
     let include_banana = base_view == "banana";
     let include_spacetime = base_view == "spacetime";
+    let include_roadmap = base_view == "roadmap";
     if base_view == "labor" {
         include_gantt = false;
         include_network = false;
@@ -373,7 +374,7 @@ pub fn render_schedule_svg(
         include_network = false;
         include_labor = false;
         include_intensity = true;
-    } else if include_banana || include_spacetime {
+    } else if include_banana || include_spacetime || include_roadmap {
         include_gantt = false;
         include_network = false;
         include_labor = false;
@@ -446,6 +447,8 @@ pub fn render_schedule_svg(
     let gantt_table_w: f64 = cols_def.iter().map(|c| c.1).sum();
     let left_w = if include_gantt {
         gantt_table_w
+    } else if include_roadmap {
+        156.0
     } else if include_spacetime {
         98.0
     } else if include_banana {
@@ -503,6 +506,66 @@ pub fn render_schedule_svg(
     } else {
         0.0
     };
+    type RoadmapLaneEntry = (String, i32, f64, i32, usize, Vec<(usize, usize)>);
+    // Pre-pack role swimlane sub-rows when `roadmap` view is active
+    let mut roadmap_lanes: Vec<RoadmapLaneEntry> = Vec::new();
+    if include_roadmap {
+        let mut role_order: Vec<String> = sched
+            .role_workloads
+            .roles
+            .iter()
+            .map(|r| r.role.clone())
+            .collect();
+        for t in &sched.tasks {
+            if !t.is_summary && !t.milestone && !t.role.is_empty() && !role_order.contains(&t.role) {
+                role_order.push(t.role.clone());
+            }
+        }
+        if role_order.is_empty() {
+            role_order.push("项目执行团队".to_string());
+        }
+        for r_name in role_order {
+            let mut r_tasks: Vec<&crate::cpm::ComputedTask> = sched
+                .tasks
+                .iter()
+                .filter(|t| {
+                    !t.is_summary
+                        && !t.milestone
+                        && (t.role == r_name || (t.role.is_empty() && r_name == "项目执行团队"))
+                })
+                .collect();
+            if r_tasks.is_empty() {
+                continue;
+            }
+            r_tasks.sort_by_key(|t| (t.es, t.ef, t.seq));
+            let mut track_ends: Vec<i32> = Vec::new();
+            let mut placed: Vec<(usize, usize)> = Vec::with_capacity(r_tasks.len());
+            for t in r_tasks {
+                let mut chosen = None;
+                for (ti, end_v) in track_ends.iter_mut().enumerate() {
+                    if t.es > *end_v {
+                        *end_v = t.ef;
+                        chosen = Some(ti);
+                        break;
+                    }
+                }
+                let trk = match chosen {
+                    Some(ti) => ti,
+                    None => {
+                        track_ends.push(t.ef);
+                        track_ends.len() - 1
+                    }
+                };
+                placed.push((t.seq, trk));
+            }
+            let rw_opt = sched.role_workloads.roles.iter().find(|x| x.role == r_name);
+            let pd = rw_opt.map(|x| x.person_days).unwrap_or(0);
+            let pm = rw_opt.map(|x| x.person_months).unwrap_or(0.0);
+            let pk = rw_opt.map(|x| x.peak_concurrent).unwrap_or(0);
+            roadmap_lanes.push((r_name, pd, pm, pk, track_ends.len().max(1), placed));
+        }
+    }
+
     let banana_h = if include_banana {
         ruler_h + 286.0
     } else {
@@ -513,7 +576,19 @@ pub fn render_schedule_svg(
     } else {
         0.0
     };
-    let footer_h = if include_gantt && !include_network && !include_labor && !include_intensity {
+    let roadmap_sub_h = 34.0_f64;
+    let roadmap_ms_h = 44.0_f64;
+    let roadmap_sum_h = 34.0_f64;
+    let roadmap_lanes_h: f64 = roadmap_lanes
+        .iter()
+        .map(|(_, _, _, _, trks, _)| (*trks as f64) * roadmap_sub_h + 14.0)
+        .sum();
+    let roadmap_h = if include_roadmap {
+        ruler_h + roadmap_ms_h + roadmap_lanes_h.max(96.0) + roadmap_sum_h
+    } else {
+        0.0
+    };
+    let footer_h = if (include_gantt || include_roadmap) && !include_network && !include_labor && !include_intensity {
         28.0
     } else {
         58.0
@@ -528,6 +603,7 @@ pub fn render_schedule_svg(
         + intensity_h
         + banana_h
         + spacetime_h
+        + roadmap_h
         + footer_h;
     let total_h = frame_h + 2.0 * margin;
 
@@ -2196,6 +2272,246 @@ pub fn render_schedule_svg(
             xml_escape(&step_txt)
         ));
         cur_y += step_bar_h;
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="1.0"/>"##,
+            frame_x, cur_y, frame_x + frame_w, cur_y
+        ));
+    }
+
+    // SECTION 3E: CROSS-DOMAIN STAGE ROADMAP & ROLE SWIMLANE VIEW (`角色泳道路线图`)
+    if include_roadmap {
+        let prof = crate::domain_profiles::get_domain_profile(&sched.meta.domain);
+        draw_2tier_ruler(
+            &mut out,
+            frame_x,
+            chart_x0,
+            chart_w,
+            cur_y,
+            ruler_row_h,
+            px_per_day,
+            &top_spans,
+            &bot_cells,
+            &top_unit,
+            &bot_unit,
+            false,
+            false,
+        );
+        out.push(format!(
+            r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="#f8fafc" stroke="#000000" stroke-width="0.9"/>"##,
+            frame_x, cur_y, left_w, ruler_h
+        ));
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">{}</text>"##,
+            frame_x + left_w * 0.5,
+            cur_y + 21.5,
+            xml_escape(prof.role_label)
+        ));
+        cur_y += ruler_h;
+
+        // Milestone ribbon row
+        out.push(format!(
+            r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="#fffbeb" stroke="#000000" stroke-width="0.8"/>"##,
+            frame_x, cur_y, frame_w, roadmap_ms_h
+        ));
+        out.push(format!(
+            r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="0.8"/>"##,
+            chart_x0,
+            cur_y,
+            chart_x0,
+            cur_y + roadmap_ms_h
+        ));
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#92400e">◆ 核心里程碑节点</text>"##,
+            frame_x + left_w * 0.5,
+            cur_y + 26.0
+        ));
+        let ms_tasks: Vec<&crate::cpm::ComputedTask> =
+            sched.tasks.iter().filter(|t| t.milestone).collect();
+        for (mi, mt) in ms_tasks.iter().enumerate() {
+            let mx = x_at(mt.es as f64);
+            let my = cur_y + if mi % 2 == 0 { 16.0 } else { 29.0 };
+            let mc = if mt.is_critical { "#dc2626" } else { "#b45309" };
+            out.push(format!(
+                r##"<polygon class="roadmap-milestone" points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="{}"/>"##,
+                mx,
+                my - 5.5,
+                mx + 5.5,
+                my,
+                mx,
+                my + 5.5,
+                mx - 5.5,
+                my,
+                mc
+            ));
+            let clean_mn = mt
+                .name
+                .replace("（里程碑）", "")
+                .replace("(里程碑)", "");
+            let lbl = format!("{} ({})", slice_chars(&clean_mn, 11), &mt.start_date[5..]);
+            let right_space = (frame_x + frame_w) - mx;
+            if right_space < 135.0 {
+                out.push(format!(
+                    r##"<text x="{:.1}" y="{:.1}" text-anchor="end" font-size="9.2" font-weight="700" fill="{}">{}</text>"##,
+                    mx - 8.0,
+                    my + 3.4,
+                    mc,
+                    xml_escape(&lbl)
+                ));
+            } else {
+                out.push(format!(
+                    r##"<text x="{:.1}" y="{:.1}" font-size="9.2" font-weight="700" fill="{}">{}</text>"##,
+                    mx + 8.0,
+                    my + 3.4,
+                    mc,
+                    xml_escape(&lbl)
+                ));
+            }
+        }
+        cur_y += roadmap_ms_h;
+
+        let palette = [
+            ("#eff6ff", "#1d4ed8"),
+            ("#ecfdf5", "#047857"),
+            ("#f5f3ff", "#6d28d9"),
+            ("#fff7ed", "#c2410c"),
+            ("#ecfeff", "#0e7490"),
+            ("#fdf2f8", "#be185d"),
+            ("#f8fafc", "#334155"),
+        ];
+        for (li, (r_name, pd, pm, pk, trks, placed)) in roadmap_lanes.iter().enumerate() {
+            let lh = (*trks as f64) * roadmap_sub_h + 14.0;
+            let (bg_tint, accent) = palette[li % palette.len()];
+            let lane_fill = if li % 2 == 0 { "#ffffff" } else { "#f8fafc" };
+            out.push(format!(
+                r##"<rect class="roadmap-swimlane" x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="{}" stroke="#cbd5e1" stroke-width="0.7"/>"##,
+                frame_x, cur_y, frame_w, lh, lane_fill
+            ));
+            out.push(format!(
+                r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="{}" stroke="#94a3b8" stroke-width="0.8"/>"##,
+                frame_x, cur_y, left_w, lh, bg_tint
+            ));
+            out.push(format!(
+                r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="10.8" font-weight="700" fill="{}">{}</text>"##,
+                frame_x + left_w * 0.5,
+                cur_y + lh * 0.5 - 3.0,
+                accent,
+                xml_escape(&slice_chars(r_name, 12))
+            ));
+            let sub_meta = format!("峰值{}人 · {}人天({}人月)", pk, pd, fmt_g(*pm));
+            out.push(format!(
+                r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="8.8" fill="#475569">{}</text>"##,
+                frame_x + left_w * 0.5,
+                cur_y + lh * 0.5 + 11.5,
+                xml_escape(&sub_meta)
+            ));
+
+            // Monthly vertical grid lines inside lane
+            for mb in &sched.intensity_months {
+                let gx = x_at(mb.start_offset as f64);
+                out.push(format!(
+                    r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#e2e8f0" stroke-width="0.7" stroke-dasharray="3,3"/>"##,
+                    gx,
+                    cur_y,
+                    gx,
+                    cur_y + lh
+                ));
+            }
+
+            for &(t_seq, trk) in placed {
+                let ct = &sched.tasks[t_seq - 1];
+                let bx = x_at(ct.es as f64);
+                let bw = ((ct.ef - ct.es).max(1) as f64 * px_per_day).max(18.0);
+                let by = cur_y + 7.0 + (trk as f64) * roadmap_sub_h;
+                let bh = 24.0;
+                let border_c = if ct.is_critical { "#dc2626" } else { accent };
+                let card_fill = if ct.is_critical { "#fef2f2" } else { bg_tint };
+                let op = op_of(ct.seq);
+                out.push(format!(
+                    r##"<g class="roadmap-card svg-task-hit" data-task-seq="{}" opacity="{:.2}">"##,
+                    ct.seq, op
+                ));
+                out.push(format!(
+                    "<title>[{}] {}｜{}｜{}~{} ({}d)｜投入{}人</title>",
+                    ct.seq,
+                    xml_escape(&ct.name),
+                    xml_escape(r_name),
+                    ct.start_date,
+                    ct.end_date,
+                    ct.duration,
+                    ct.total_registered_workers
+                ));
+                out.push(format!(
+                    r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="5" fill="{}" stroke="{}" stroke-width="{}"/>"##,
+                    bx,
+                    by,
+                    bw,
+                    bh,
+                    card_fill,
+                    border_c,
+                    if ct.is_critical { "1.8" } else { "1.2" }
+                ));
+                let card_txt = if ct.total_registered_workers > 0 {
+                    format!(
+                        "{} ({}d·{}人)",
+                        slice_chars(&ct.name, 14),
+                        ct.duration,
+                        ct.total_registered_workers
+                    )
+                } else {
+                    format!("{} ({}d)", slice_chars(&ct.name, 15), ct.duration)
+                };
+                if bw >= 96.0 {
+                    let max_ch = ((bw - 14.0) / 10.6).floor().max(4.0) as usize;
+                    out.push(format!(
+                        r##"<text x="{:.1}" y="{:.1}" font-size="9.4" font-weight="700" fill="#0f172a">{}</text>"##,
+                        bx + 6.0,
+                        by + 15.5,
+                        xml_escape(&slice_chars(&card_txt, max_ch))
+                    ));
+                } else {
+                    let right_room = (frame_x + frame_w) - (bx + bw);
+                    let short_t = slice_chars(&ct.name, 9);
+                    if right_room >= 98.0 {
+                        out.push(format!(
+                            r##"<text x="{:.1}" y="{:.1}" font-size="9.0" font-weight="600" fill="#0f172a">{}</text>"##,
+                            bx + bw + 5.0,
+                            by + 15.5,
+                            xml_escape(&short_t)
+                        ));
+                    } else {
+                        out.push(format!(
+                            r##"<text x="{:.1}" y="{:.1}" text-anchor="end" font-size="9.0" font-weight="600" fill="#0f172a">{}</text>"##,
+                            bx - 5.0,
+                            by + 15.5,
+                            xml_escape(&short_t)
+                        ));
+                    }
+                }
+                out.push("</g>".to_string());
+            }
+            cur_y += lh;
+        }
+
+        out.push(format!(
+            r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="#f1f5f9" stroke="#000000" stroke-width="0.8"/>"##,
+            frame_x, cur_y, frame_w, roadmap_sum_h
+        ));
+        let sum_line = format!(
+            "人力与工时总览：共 {} 个{}协同推进 ｜ 累计投入 {} 人天（折合 {} 人月）｜ 全周期最高并发 {} 人（峰值日 {}）",
+            roadmap_lanes.len(),
+            prof.role_label,
+            sched.role_workloads.total_person_days,
+            fmt_g(sched.role_workloads.total_person_months),
+            sched.peak_registered_workers,
+            sched.peak_worker_date
+        );
+        out.push(format!(
+            r##"<text x="{:.1}" y="{:.1}" font-size="10.0" font-weight="700" fill="#0f172a">{}</text>"##,
+            frame_x + 12.0,
+            cur_y + 21.0,
+            xml_escape(&sum_line)
+        ));
+        cur_y += roadmap_sum_h;
         out.push(format!(
             r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#000000" stroke-width="1.0"/>"##,
             frame_x, cur_y, frame_x + frame_w, cur_y

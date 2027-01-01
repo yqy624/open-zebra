@@ -127,7 +127,12 @@ fn match_target_task_seqs(project: &ScheduleProject, target_expr: &str) -> Vec<u
     sched
         .tasks
         .iter()
-        .filter(|t| !t.is_summary && kws.iter().any(|k| !k.is_empty() && t.name.contains(k)))
+        .filter(|t| {
+            !t.is_summary
+                && kws
+                    .iter()
+                    .any(|k| !k.is_empty() && (t.name.contains(k) || t.role.contains(k)))
+        })
         .map(|t| t.seq)
         .collect()
 }
@@ -194,7 +199,7 @@ pub fn mutate_schedule_by_instruction(
         Regex::new(r"(?:从\s*)?(\d{4}[/-]\d{1,2}[/-]\d{1,2})\s*起?\s*([^\d]{0,6}?(?:停工|放假))\s*(\d+)\s*天").unwrap()
     });
     let re_fest_stop = RE_FEST_STOP.get_or_init(|| {
-        Regex::new(r"(春节|过年|国庆|五一|雨季|汛期|高温|冬施|全线|项目)?\s*(?:全线)?(?:停工|放假|休假)\s*(\d+)\s*天").unwrap()
+        Regex::new(r"(春节|过年|国庆|五一|寒假|暑假|雨季|汛期|高温|冬施|全员|全线|项目)?\s*(?:全员|全线)?(?:停工|放假|休假|休整)\s*(\d+)\s*天").unwrap()
     });
     let re_start_set = RE_START_SET.get_or_init(|| {
         Regex::new(r"(?:开工(?:日期|时间)?|项目起点)\s*(?:改为|设为|调整为|定为)\s*(\d{4}[/-]\d{1,2}[/-]\d{1,2})").unwrap()
@@ -212,10 +217,10 @@ pub fn mutate_schedule_by_instruction(
         Regex::new(r"总工期\s*(?:压缩|缩短|减少|提前)\s*(\d+)\s*(?:日历)?天").unwrap()
     });
     let re_redline = RE_REDLINE.get_or_init(|| {
-        Regex::new(r"(混凝土|砼|土石方|土方|钢筋|钢构|水泥|灌浆)?\s*(?:月)?(?:产能)?红线\s*(?:设为|改为|定为|上限)?\s*(\d+(?:\.\d+)?)").unwrap()
+        Regex::new(r"(混凝土|砼|土石方|土方|钢筋|钢构|水泥|灌浆|算力|GPU|预算|经费|产线|机台)?\s*(?:月)?(?:产能|预算)?红线\s*(?:设为|改为|定为|上限)?\s*(\d+(?:\.\d+)?)").unwrap()
     });
     let re_add_task = RE_ADD_TASK.get_or_init(|| {
-        Regex::new(r"(?:新增|添加|插入)(?:一道)?工序\s*[「“]?([^\s」”，,]+)[」”]?(?:.*?工期\s*(\d+)\s*天)?(?:.*?(?:紧前|前置)\s*([0-9A-Za-z+,\-\s]+))?").unwrap()
+        Regex::new(r"(?:新增|添加|插入)(?:一道|一项)?(?:工序|任务|模块)?\s*[「“]?([^\s」”，,]+)[」”]?(?:.*?工期\s*(\d+)\s*天)?(?:.*?(?:紧前|前置)\s*([0-9A-Za-z+,\-\s]+))?").unwrap()
     });
     let re_del_task = RE_DEL_TASK.get_or_init(|| {
         Regex::new(r"^(?:删除|移除|去掉)(?:工序|任务)?\s*(.+)$").unwrap()
@@ -419,7 +424,37 @@ pub fn mutate_schedule_by_instruction(
             continue;
         }
 
-        // 6. Capacity redline & 1-click peak-shaving resource leveling
+        // 6. Capacity redline, role concurrency cap & 1-click peak-shaving resource leveling
+        static RE_ROLE_CAP: OnceLock<Regex> = OnceLock::new();
+        let re_role_cap = RE_ROLE_CAP.get_or_init(|| {
+            Regex::new(r"^([^\s，；;]{2,12}?)\s*(?:岗位|角色)?(?:并发|同时)?(?:人数)?上限\s*(?:设为|改为|定为|限制在)?\s*(\d+)\s*人?").unwrap()
+        });
+        let mut target_role_for_level: Option<String> = None;
+        if let Some(rc) = re_role_cap.captures(c) {
+            let r_kw = clean_target_keyword(&rc[1]);
+            let cap_n = rc[2].parse::<f64>().unwrap_or(0.0);
+            if cap_n > 0.0 && !r_kw.is_empty() {
+                let sc_now = compute_schedule(project);
+                let matched_role = sc_now
+                    .role_workloads
+                    .roles
+                    .iter()
+                    .find(|rw| rw.role.contains(&r_kw) || r_kw.contains(&rw.role))
+                    .map(|rw| rw.role.clone())
+                    .unwrap_or(r_kw);
+                project
+                    .meta
+                    .capacity_redlines
+                    .insert(format!("role:{}", matched_role), cap_n);
+                applied_actions.push(format!(
+                    "已设岗位「{}」并发人数上限为 {} 人",
+                    matched_role,
+                    fmt_g(cap_n)
+                ));
+                target_role_for_level = Some(format!("role:{}", matched_role));
+                matched_this = true;
+            }
+        }
         if let Some(caps) = re_redline.captures(c) {
             let kind = caps.get(1).map(|m| m.as_str()).unwrap_or("混凝土");
             let val = caps[2].parse::<f64>().unwrap_or(0.0);
@@ -430,30 +465,51 @@ pub fn mutate_schedule_by_instruction(
                     "rebar_steel"
                 } else if kind.contains("水泥") || kind.contains("灌浆") {
                     "cement_grout"
+                } else if kind.contains("算力") || kind.eq_ignore_ascii_case("gpu") {
+                    "gpu_hours"
+                } else if kind.contains("预算") || kind.contains("经费") {
+                    if project.meta.domain == "research" {
+                        "compute_test_fund"
+                    } else if project.meta.domain == "software" {
+                        "rd_budget"
+                    } else {
+                        "op_budget"
+                    }
+                } else if kind.contains("产线") || kind.contains("机台") {
+                    "machine_hours"
                 } else {
                     "concrete"
                 };
                 project.meta.capacity_redlines.insert(cat.to_string(), val);
-                applied_actions.push(format!("已将{}月产能红线设为 {}", kind, fmt_g(val)));
+                applied_actions.push(format!("已将{}月红线设为 {}", kind, fmt_g(val)));
                 matched_this = true;
             }
         }
-        if c.contains("削峰") || c.contains("资源平滑") || c.contains("平滑强度") {
-            let cat = if c.contains("土") {
-                "earthwork"
+        if c.contains("削峰")
+            || c.contains("错峰")
+            || c.contains("资源平滑")
+            || c.contains("人力平滑")
+            || c.contains("平滑强度")
+        {
+            let cat_owned = if let Some(rk) = target_role_for_level {
+                rk
+            } else if c.contains("岗位") || c.contains("角色") || c.contains("错峰") || c.contains("人力") {
+                "roles".to_string()
+            } else if c.contains("土") {
+                "earthwork".to_string()
             } else if c.contains("钢") {
-                "rebar_steel"
+                "rebar_steel".to_string()
             } else if c.contains("人") || c.contains("劳务") {
-                "workers"
+                "workers".to_string()
             } else {
-                "auto"
+                "auto".to_string()
             };
-            let rep = level_resource_intensity(project, cat, None);
+            let rep = level_resource_intensity(project, &cat_owned, None);
             let b_pk = rep["before_peak"].as_f64().unwrap_or(0.0);
             let a_pk = rep["after_peak"].as_f64().unwrap_or(0.0);
             let cnt = rep["shifted_count"].as_u64().unwrap_or(0);
             applied_actions.push(format!(
-                "已执行一键削峰填谷（平移 {} 道非关键工序，月峰值 {} → {}，总工期零延误）",
+                "已执行零延误一键错峰/削峰平滑（平移 {} 项非关键任务，峰值 {} → {}，总工期不变）",
                 cnt,
                 fmt_g(b_pk),
                 fmt_g(a_pk)

@@ -1352,3 +1352,89 @@ fn test_zebra_v27_gzp_boq_leveling_subnet_spacetime_banana_nl_and_ch4() {
     let mut z4 = zip::ZipArchive::new(File::open(&xlsx4_p).unwrap()).unwrap();
     assert!(z4.by_name("xl/worksheets/sheet4.xml").is_ok());
 }
+
+#[test]
+fn test_zebra_v28_five_parallel_domains_role_workloads_and_roadmap() {
+    use open_zebra::mcp_server::handle_mcp_tool_call;
+    use open_zebra::nl_mutator::mutate_schedule_by_instruction;
+    use open_zebra::plan_bridge::generate_construction_plan_ch3_ch4_combined_markdown;
+    let td = tempdir().unwrap();
+
+    // 1. Verify all 5 parallel domains generate valid schedules, roles, resources & domain reports
+    for (dom, tid, expected_ww) in [
+        ("construction", "tunnel", 7),
+        ("software", "ai_agent", 5),
+        ("integration", "smart_campus", 6),
+        ("research", "nsfc_topic", 5),
+        ("general", "mfg_order", 6),
+    ] {
+        let proj = generate_from_engineering_template(tid, "", "2027-03-01", 600.0, 0, false);
+        assert_eq!(proj.meta.domain, dom);
+        assert_eq!(proj.meta.workweek_days, expected_ww);
+        let sc = compute_schedule(&proj);
+        assert!(sc.total_calendar_days >= sc.total_work_days);
+        assert!(sc.role_workloads.total_person_days > 0);
+        assert!(sc.role_workloads.roles.len() >= 4);
+        assert!(!sc.intensity_series.is_empty());
+
+        let svg_rm = render_schedule_svg(&sc, None, "roadmap", 0);
+        assert!(svg_rm.contains("class=\"roadmap-swimlane\""));
+        assert!(svg_rm.contains("class=\"roadmap-card"));
+
+        let md = generate_construction_plan_ch3_ch4_combined_markdown(&sc);
+        if dom == "construction" {
+            assert!(md.contains("表3.1-1") && md.contains("表4.1-1"));
+        } else {
+            assert!(md.contains("项目总体进度排期与里程碑节点表"));
+            assert!(md.contains("累计工时(人天)") && md.contains("折合人月"));
+        }
+    }
+
+    // 2. Role concurrency redline & zero-delay 1-click role manpower peak-shaving
+    let mut sw_proj = open_zebra::models::ScheduleProject::from_json(&serde_json::json!({
+        "meta": { "domain": "software", "project_name": "AI中台排期", "start_date": "2027-03-01", "workweek_days": 5 },
+        "tasks": [
+            { "name": "核心网关开发A", "duration": 10, "role": "后端架构", "workers": 4 },
+            { "name": "核心联调发布B", "duration": 10, "predecessors": "1", "role": "后端架构", "workers": 2 },
+            { "name": "非关键数据导入工具", "duration": 6, "role": "后端架构", "workers": 3 }
+        ]
+    }));
+    let sc_before = compute_schedule(&sw_proj);
+    let be_role = sc_before
+        .role_workloads
+        .roles
+        .iter()
+        .find(|r| r.role == "后端架构")
+        .unwrap();
+    assert_eq!(be_role.peak_concurrent, 7); // 4 + 3 colliding at start!
+
+    let mut_rep = mutate_schedule_by_instruction(
+        &mut sw_proj,
+        "后端架构并发上限设为5人；人力一键错峰平滑",
+    )
+    .unwrap();
+    assert_eq!(mut_rep["applied_count"].as_u64(), Some(2));
+    let sc_after = compute_schedule(&sw_proj);
+    assert_eq!(sc_after.total_work_days, sc_before.total_work_days); // Zero delay!
+    let af_role = sc_after
+        .role_workloads
+        .roles
+        .iter()
+        .find(|r| r.role == "后端架构")
+        .unwrap();
+    assert_eq!(af_role.peak_concurrent, 5); // Shifted task 3 behind task 1 (2 + 3 = 5 <= 5)!
+    assert_eq!(af_role.over_cap_days, 0);
+
+    // 3. MCP tool call with `domain: "software"`
+    let mcp_out = td.path().join("mcp_sw");
+    let res = handle_mcp_tool_call(
+        "zebra_generate_from_template",
+        &serde_json::json!({
+            "domain": "software",
+            "template_id": "ai_agent",
+            "out_dir": mcp_out.to_string_lossy()
+        }),
+    )
+    .unwrap();
+    assert!(res["files"]["svg_role_roadmap"].as_str().is_some());
+}

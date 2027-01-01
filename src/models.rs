@@ -72,6 +72,8 @@ pub struct ScheduleTask {
     pub auto_duration: bool,
     pub predecessors: String,
     pub fixed_start: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub role: String,
     pub workers_per_shift: i32,
     pub shifts: i32,
     pub equipment: String,
@@ -101,6 +103,7 @@ impl Default for ScheduleTask {
             auto_duration: false,
             predecessors: String::new(),
             fixed_start: String::new(),
+            role: String::new(),
             workers_per_shift: 0,
             shifts: 1,
             equipment: String::new(),
@@ -244,6 +247,7 @@ impl ScheduleTask {
             auto_duration,
             predecessors: val_str(get("predecessors").or_else(|| get("pred"))),
             fixed_start: val_str(get("fixed_start").or_else(|| get("fixedStart"))),
+            role: val_str(get("role").or_else(|| get("owner_role")).or_else(|| get("team"))),
             workers_per_shift: wps,
             shifts,
             equipment: val_str(get("equipment")),
@@ -257,8 +261,14 @@ impl ScheduleTask {
     }
 }
 
+fn default_domain_str() -> String {
+    "construction".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ProjectMeta {
+    #[serde(default = "default_domain_str")]
+    pub domain: String,
     pub project_name: String,
     pub owner_unit: String,
     pub supervision_unit: String,
@@ -283,6 +293,7 @@ pub struct ProjectMeta {
 impl Default for ProjectMeta {
     fn default() -> Self {
         Self {
+            domain: "construction".to_string(),
             project_name: "新建工程施工总进度计划".to_string(),
             owner_unit: "建设单位".to_string(),
             supervision_unit: "监理单位".to_string(),
@@ -378,7 +389,11 @@ impl ProjectMeta {
             })
         });
 
+        let domain = crate::domain_profiles::normalize_domain(&val_str(get("domain"))).to_string();
+        let def_ww = crate::domain_profiles::get_domain_profile(&domain).default_workweek as i64;
+
         Self {
+            domain,
             project_name: str_or(
                 get("project_name").or_else(|| get("projName")),
                 "新建工程施工总进度计划",
@@ -395,7 +410,7 @@ impl ProjectMeta {
             status_date: str_or(get("status_date"), ""),
             workweek_days: val_i64(get("workweek_days"))
                 .filter(|&x| x > 0)
-                .unwrap_or(7)
+                .unwrap_or(def_ww)
                 .clamp(5, 7) as i32,
             holidays,
             unit_caps,

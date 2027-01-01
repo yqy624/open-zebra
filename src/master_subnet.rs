@@ -271,6 +271,7 @@ pub fn extract_wbs_subproject(
             auto_duration: raw_t.auto_duration,
             predecessors: pred_str,
             fixed_start: fixed_s,
+            role: raw_t.role.clone(),
             workers_per_shift: raw_t.workers_per_shift,
             shifts: raw_t.shifts,
             equipment: raw_t.equipment.clone(),
@@ -505,6 +506,7 @@ pub fn refine_task_into_substeps(
                 String::new()
             },
             workers_per_shift: raw_orig.workers_per_shift,
+            role: raw_orig.role.clone(),
             shifts: raw_orig.shifts,
             equipment: raw_orig.equipment.clone(),
             milestone: false,

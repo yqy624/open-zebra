@@ -477,8 +477,65 @@ const path = require('node:path');
     assert.match(await p.inputValue('#txtPlanMd'), /混凝土配套机制砂\/细骨料/);
     await p.keyboard.press('Escape');
 
-    // Mobile 375px check with new toolbar controls & NL command bar
+    // === Verify v2.8.0 Five Parallel Project Scheduling Domains, Role Manpower Matrix & Role Swimlane Roadmap ===
+    for (const [dom, expectedTitleRe] of [
+      ['software', /智能体.*RAG/],
+      ['integration', /智慧园区/],
+      ['research', /科研课题/],
+      ['general', /制造业定制装备/],
+      ['construction', /抽水蓄能.*隧洞/]
+    ]) {
+      await p.click(`.domain-tab[data-domain="${dom}"]`);
+      assert.equal(await p.getAttribute(`.domain-tab[data-domain="${dom}"]`, 'aria-pressed'), 'true');
+      assert.match(await p.innerText('#projectName'), expectedTitleRe);
+      if (dom !== 'construction') {
+        assert.ok(await p.locator('#svgViewport .roadmap-swimlane').count() >= 4);
+        assert.ok(await p.locator('#svgViewport .roadmap-card').count() >= 6);
+        assert.ok(!(await p.isVisible('#frontlineOpen')));
+        assert.match(await p.innerText('#kpiPeakWorkers'), /人天/);
+      } else {
+        assert.ok(await p.isVisible('#frontlineOpen'));
+      }
+    }
+
+    // Switch to Software/AI domain, test Role Manpower Workload Dialog + 1-Click Role Peak-Shaving + Software Report MD
+    await p.click('.domain-tab[data-domain="software"]');
+    await p.click('#roleOpen');
+    assert.ok(await p.isVisible('#roleDialog[open]'));
+    assert.ok(await p.locator('#roleTbody tr').count() >= 5);
+    assert.match(await p.textContent('#roleSummary'), /人天.*人月/);
+    await p.keyboard.press('Escape');
+
+    // Test zero-delay role concurrency peak-shaving via NL command bar in Software domain
+    await p.setInputFiles('#fileImportInput', {
+      name: 'sw_role_test.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({
+        meta: { domain: 'software', project_name: 'AI平台排期测试', start_date: '2027-03-01', week: '5', workweek_days: 5 },
+        tasks: [
+          { name: '核心网关开发A', duration: 10, role: '后端架构', workers_per_shift: 4 },
+          { name: '核心联调发布B', duration: 10, predecessors: '1', role: '后端架构', workers_per_shift: 2 },
+          { name: '非关键数据迁移工具', duration: 6, role: '后端架构', workers_per_shift: 3 }
+        ]
+      }))
+    });
+    await p.waitForFunction(() => document.querySelectorAll('#gridTbody tr').length === 3);
+    const swDaysBefore = await days();
+    await p.fill('#nlCommandInput', '后端架构并发上限设为5人；人力一键错峰平滑');
+    await p.click('#btnNlApply');
+    assert.equal(await days(), swDaysBefore); // Zero delay!
+    await p.click('#roleOpen');
+    assert.match(await p.textContent('#roleSummary'), /负荷受控/);
+    await p.keyboard.press('Escape');
+
+    await p.evaluate(() => document.getElementById('btnExportPlanMd').click());
+    assert.ok(await p.isVisible('#dlgPlanMd[open]'));
+    assert.match(await p.inputValue('#txtPlanMd'), /项目总体进度排期与里程碑节点表[\s\S]*累计工时\(人天\)[\s\S]*折合人月/);
+    await p.keyboard.press('Escape');
+
+    // Mobile 375px check with 5-domain switcher bar, toolbar controls & NL command bar
     await p.setViewportSize({ width: 375, height: 812 });
+    assert.ok(await p.locator('.domain-bar').evaluate(el => el.clientWidth <= 375));
     assert.ok(await p.locator('.table-wrapper').evaluate(el => el.scrollWidth <= el.clientWidth));
     assert.ok(await p.locator('.nl-command-bar').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     await p.setViewportSize({ width: 1500, height: 900 });

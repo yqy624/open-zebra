@@ -781,12 +781,213 @@ pub fn generate_construction_plan_ch4_markdown(sched: &ComputedSchedule) -> Stri
     lines.join("\n")
 }
 
-pub fn generate_construction_plan_ch3_ch4_combined_markdown(sched: &ComputedSchedule) -> String {
+pub fn generate_domain_project_plan_markdown(sched: &ComputedSchedule) -> String {
+    let dom = crate::domain_profiles::normalize_domain(&sched.meta.domain);
+    if dom == "construction" {
+        return generate_construction_plan_ch3_ch4_combined_markdown_inner(sched);
+    }
+    let prof = crate::domain_profiles::get_domain_profile(dom);
+    let clean = |s: &str| s.replace('|', "｜").replace('\n', " ");
+    let mut lines = vec![
+        format!("# {} · {}", clean(&sched.meta.project_name), prof.report_title),
+        String::new(),
+        format!(
+            "- **项目排期模式**：{}（每周 {} 个工作日）｜**计划周期**：{} 至 {}（共 **{} 个日历天 / {} 个有效工作日**）",
+            prof.full_title,
+            sched.meta.workweek_days,
+            sched.start_date,
+            sched.end_date,
+            sched.total_calendar_days,
+            sched.total_work_days
+        ),
+        format!(
+            "- **总人力工时投入**：累计 **{} 人天**（按 {} 人天/人月折算共 **{} 人月**），最高同时投入峰值 **{} 人**（出现于 {}）",
+            sched.role_workloads.total_person_days,
+            fmt_g(sched.role_workloads.std_person_month_days),
+            fmt_g(sched.role_workloads.total_person_months),
+            sched.peak_registered_workers,
+            sched.peak_worker_date
+        ),
+        format!(
+            "- **主关键路径（{} 项关键任务）**：{}",
+            sched.critical_leaf_seqs.len(),
+            if sched.critical_path_names.is_empty() {
+                "—".to_string()
+            } else {
+                sched.critical_path_names.join(" → ")
+            }
+        ),
+        String::new(),
+        "## 一、项目总体进度排期与里程碑节点表".to_string(),
+        String::new(),
+        format!(
+            "| 序号 | WBS | {}名称 | {} | {} | 工期(工作日) | 计划开始 | 计划完成 | 前置依赖 | 投入人数 | 关键节点 |",
+            prof.task_noun, prof.role_label, prof.qty_label
+        ),
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |".to_string(),
+    ];
+
+    for t in &sched.tasks {
+        let nm = if t.is_summary {
+            format!("**{}**", clean(&t.name))
+        } else if t.milestone {
+            format!("◆ {}", clean(&t.name))
+        } else {
+            format!(
+                "{}{}",
+                "　".repeat(t.level.saturating_sub(1)),
+                clean(&t.name)
+            )
+        };
+        let pred = if t.links.is_empty() {
+            "—".to_string()
+        } else {
+            t.links
+                .iter()
+                .map(|l| l.format_code())
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let crit_tag = if t.milestone {
+            "里程碑".to_string()
+        } else if t.is_summary {
+            "阶段汇总".to_string()
+        } else if t.is_critical {
+            "★关键".to_string()
+        } else {
+            format!("TF={}d", t.tf)
+        };
+        lines.push(format!(
+            "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
+            t.seq,
+            t.wbs,
+            nm,
+            if t.is_summary || t.role.is_empty() {
+                "—".to_string()
+            } else {
+                clean(&t.role)
+            },
+            if t.quantity.is_empty() {
+                "—".to_string()
+            } else {
+                clean(&t.quantity)
+            },
+            if t.milestone {
+                "0(节点)".to_string()
+            } else {
+                format!("{}d", t.duration)
+            },
+            t.start_date,
+            t.end_date,
+            pred,
+            if t.is_summary || t.total_registered_workers <= 0 {
+                "—".to_string()
+            } else {
+                format!("{}人", t.total_registered_workers)
+            },
+            crit_tag
+        ));
+    }
+
+    lines.extend([
+        String::new(),
+        format!("## 二、按{}分月人力负荷与工时（人天 / 人月）投入矩阵", prof.role_label),
+        String::new(),
+    ]);
+    let m_hdrs: Vec<String> = sched
+        .intensity_months
+        .iter()
+        .map(|m| format!("{}峰值/人天", m.month))
+        .collect();
+    lines.push(format!(
+        "| {} | 承担任务数 | 累计工时(人天) | 折合人月 | 并发峰值(人) | {} | 核心负责任务 |",
+        prof.role_label,
+        if m_hdrs.is_empty() {
+            "分月投入".to_string()
+        } else {
+            m_hdrs.join(" | ")
+        }
+    ));
+    let sep_cols = vec!["---"; 6 + m_hdrs.len().max(1)];
+    lines.push(format!("| {} |", sep_cols.join(" | ")));
+    for rw in &sched.role_workloads.roles {
+        let m_cells = if sched.intensity_months.is_empty() {
+            "—".to_string()
+        } else {
+            rw.monthly_peaks
+                .iter()
+                .zip(rw.monthly_person_days.iter())
+                .map(|(&pk, &pd)| {
+                    if pd <= 0 {
+                        "—".to_string()
+                    } else {
+                        format!("{}人/{}人天", pk, pd)
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(" | ")
+        };
+        lines.push(format!(
+            "| **{}** | {}项 | **{}** | {} | {}人 | {} | {} |",
+            clean(&rw.role),
+            rw.task_count,
+            rw.person_days,
+            fmt_g(rw.person_months),
+            rw.peak_concurrent,
+            m_cells,
+            clean(&rw.sample_tasks.join("、"))
+        ));
+    }
+
+    lines.extend([
+        String::new(),
+        format!("## 三、{}分月投入计划表", prof.resource_section_title),
+        String::new(),
+    ]);
+    if sched.intensity_series.is_empty() {
+        lines.push("当前计划暂未挂载专项算力、设备或预算分项。".to_string());
+    } else {
+        let m_only: Vec<String> = sched.intensity_months.iter().map(|m| m.month.clone()).collect();
+        lines.push(format!(
+            "| 资源/预算维度 | 单位 | 总投入量 | 高峰月份 | 高峰月用量 | {} | 资源保障与配置说明 |",
+            m_only.join(" | ")
+        ));
+        let sep_r = vec!["---"; 6 + m_only.len()];
+        lines.push(format!("| {} |", sep_r.join(" | ")));
+        for s in &sched.intensity_series {
+            let mv_str = s
+                .monthly_values
+                .iter()
+                .map(|&v| if v <= 0.0 { "—".to_string() } else { fmt_g(v) })
+                .collect::<Vec<_>>()
+                .join(" | ");
+            lines.push(format!(
+                "| **{}** | {} | **{}** | {} | {} | {} | {} |",
+                clean(&s.label),
+                clean(&s.unit),
+                fmt_g(s.total_qty),
+                s.peak_month,
+                fmt_g(s.peak_value),
+                mv_str,
+                clean(&s.equipment_sizing_hint)
+            ));
+        }
+    }
+
+    lines.push(String::new());
+    lines.join("\n")
+}
+
+fn generate_construction_plan_ch3_ch4_combined_markdown_inner(sched: &ComputedSchedule) -> String {
     format!(
         "# 第3章 施工进度计划\n\n{}\n\n{}",
         generate_construction_plan_ch3_markdown(sched),
         generate_construction_plan_ch4_markdown(sched)
     )
+}
+
+pub fn generate_construction_plan_ch3_ch4_combined_markdown(sched: &ComputedSchedule) -> String {
+    generate_domain_project_plan_markdown(sched)
 }
 
 pub fn build_resource_bus_payload(sched: &ComputedSchedule) -> Value {
@@ -801,6 +1002,7 @@ pub fn build_resource_bus_payload(sched: &ComputedSchedule) -> Value {
     let avg_rounded = (sched.avg_single_shift_workers * 10.0).round_ties_even() / 10.0;
     let ch4 = build_chapter4_resource_plan(sched);
     json!({
+        "domain": sched.meta.domain,
         "project_name": sched.meta.project_name,
         "start_date": sched.start_date,
         "end_date": sched.end_date,
@@ -812,6 +1014,7 @@ pub fn build_resource_bus_payload(sched: &ComputedSchedule) -> Value {
         "peak_two_shift_registered_workers": sched.peak_registered_workers,
         "average_single_shift_workers": avg_rounded,
         "peak_worker_date": sched.peak_worker_date,
+        "role_workloads": sched.role_workloads,
         "primary_equipment_tags": equip_list,
         "monthly_intensity": {
             "months": sched.intensity_months,

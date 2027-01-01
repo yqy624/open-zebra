@@ -94,6 +94,10 @@ pub fn export_all_deliverables(
     let svg_spacetime_str = render_schedule_svg(&sched, Some(&adm), "spacetime", 0);
     fs::write(&svg_spacetime_path, &svg_spacetime_str)?;
 
+    let svg_roadmap_path = out.join(format!("{}_角色泳道路线图.svg", safe_stem));
+    let svg_roadmap_str = render_schedule_svg(&sched, Some(&adm), "roadmap", 0);
+    fs::write(&svg_roadmap_path, &svg_roadmap_str)?;
+
     let dxf_path = export_schedule_dxf(
         &sched,
         &out.join(format!("{}_CAD双图施工附图.dxf", safe_stem)),
@@ -157,6 +161,10 @@ pub fn export_all_deliverables(
     files.insert(
         "svg_spacetime_slope".into(),
         json!(svg_spacetime_path.to_string_lossy()),
+    );
+    files.insert(
+        "svg_role_roadmap".into(),
+        json!(svg_roadmap_path.to_string_lossy()),
     );
     files.insert("autocad_dxf".into(), json!(dxf_path.to_string_lossy()));
     files.insert("excel_xlsx".into(), json!(xlsx_path.to_string_lossy()));
@@ -240,9 +248,13 @@ pub fn mcp_tools_schema() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
+                    "domain": {
+                        "type": "string",
+                        "description": "并列项目排期模式: construction (工程横道图) | software (软件/AI研发) | integration (政企招投标集成) | research (科研课题立项) | general (通用项目/制造运营)"
+                    },
                     "template_id": {
                         "type": "string",
-                        "description": "工艺母板类型: tunnel | pit | building | steel | road"
+                        "description": "行业母板ID: 工程(tunnel|pit|building|steel|road) | 软件(ai_agent|saas_product|mobile_app) | 政企(smart_campus|xinchuang_mig|data_gov) | 科研(nsfc_topic|univ_ent_joint|thesis_capstone) | 通用(mfg_order|product_launch|org_rollout)"
                     },
                     "project_name": {"type": "string", "description": "工程进度计划正式名称"},
                     "start_date": {"type": "string", "description": "计划开工日期 YYYY-MM-DD"},
@@ -336,10 +348,22 @@ pub fn handle_mcp_tool_call(name: &str, arguments: &Value) -> Result<Value> {
 
     match name {
         "zebra_generate_from_template" => {
+            let dom_hint = arguments
+                .get("domain")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let default_tid = match crate::domain_profiles::normalize_domain(dom_hint) {
+                "software" => "ai_agent",
+                "integration" => "smart_campus",
+                "research" => "nsfc_topic",
+                "general" => "mfg_order",
+                _ => "tunnel",
+            };
             let tid = arguments
                 .get("template_id")
                 .and_then(|v| v.as_str())
-                .unwrap_or("tunnel");
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or(default_tid);
             let pname = arguments
                 .get("project_name")
                 .and_then(|v| v.as_str())
@@ -356,8 +380,18 @@ pub fn handle_mcp_tool_call(name: &str, arguments: &Value) -> Result<Value> {
                 .get("contract_limit_days")
                 .and_then(|v| v.as_i64())
                 .unwrap_or(0) as i32;
-            let proj = generate_from_engineering_template(tid, pname, sdate, len_m, limit, false);
-            export_all_deliverables(&proj, out_dir, "", "combo", true)
+            let mut proj =
+                generate_from_engineering_template(tid, pname, sdate, len_m, limit, false);
+            if !dom_hint.trim().is_empty() {
+                proj.meta.domain =
+                    crate::domain_profiles::normalize_domain(dom_hint).to_string();
+            }
+            let primary_view = if proj.meta.domain == "construction" {
+                "combo"
+            } else {
+                "roadmap"
+            };
+            export_all_deliverables(&proj, out_dir, "", primary_view, true)
         }
         "zebra_import_and_convert" => {
             let input_file = arguments

@@ -36,8 +36,10 @@ enum Commands {
         #[arg(long, default_value = "A3", value_parser = ["A0","A1","A2","A3","A4"])]
         paper: String,
     },
-    /// 按工程专业工艺母板自动生成全套进度图与 CAD/Word 交付包
+    /// 按五大并列项目域（工程横道图/软件AI/政企招投标/科研课题/通用排期）母板自动生成全套进度、人力与资源交付包
     Template {
+        #[arg(long, default_value = "")]
+        domain: String,
         #[arg(long = "type", default_value = "tunnel")]
         template_type: String,
         #[arg(long, default_value = "")]
@@ -147,6 +149,7 @@ fn main() -> Result<()> {
             serve_http(&host, port)?;
         }
         Some(Commands::Template {
+            domain,
             template_type,
             name,
             start,
@@ -155,7 +158,7 @@ fn main() -> Result<()> {
             out_dir,
             no_png,
         }) => {
-            let proj = generate_from_engineering_template(
+            let mut proj = generate_from_engineering_template(
                 &template_type,
                 &name,
                 &start,
@@ -163,7 +166,16 @@ fn main() -> Result<()> {
                 limit,
                 false,
             );
-            let res = export_all_deliverables(&proj, &out_dir, "", "combo", !no_png)?;
+            if !domain.trim().is_empty() {
+                proj.meta.domain =
+                    open_zebra::domain_profiles::normalize_domain(&domain).to_string();
+            }
+            let primary_view = if proj.meta.domain == "construction" {
+                "combo"
+            } else {
+                "roadmap"
+            };
+            let res = export_all_deliverables(&proj, &out_dir, "", primary_view, !no_png)?;
             println!("{}", serde_json::to_string_pretty(&res)?);
         }
         Some(Commands::Import {

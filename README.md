@@ -1,7 +1,7 @@
 # 🦓 OpenZebra
 
 <p align="center">
-  <b>Pure-Rust Construction Engineering Schedule, JGJ/T 121 Dual-Code Time-Scaled Network & AutoCAD DXF Engine</b><br>
+  <b>Pure-Rust Multi-Domain Project Timeline, Manpower & Resource Scheduling Engine + JGJ/T 121 Dual-Code Network & AutoCAD DXF</b><br>
   <b>English</b> · <a href="./README_ZH.md">简体中文</a> · <a href="https://yqy666.online/zebra/"><b>🚀 CN Cloud .mpp/Excel → CAD/PDF Converter</b></a> · <a href="https://yqy624.github.io/open-zebra/"><b>🌐 Live Interactive Workbench</b></a> · <a href="https://github.com/yqy624/open-zebra/releases"><b>📦 Prebuilt Binaries</b></a>
 </p>
 
@@ -41,6 +41,8 @@
 | ![Dual-Code Network](./docs/showcase_network.png) | ![AutoCAD DXF](./docs/showcase_cad_dxf.png) |
 
 ![OpenZebra Interactive Workbench](./docs/showcase_workbench.png)
+
+![OpenZebra Multi-Domain Role Swimlane Roadmap](./docs/showcase_multi_domain_roadmap.png)
 
 ---
 
@@ -87,6 +89,10 @@ Open [web/open-zebra.html](./web/open-zebra.html) (or try the [Live GitHub Pages
 - **Auto-Draft & 100-Step Undo/Redo**: Drafts persist automatically in `localStorage`; press `Ctrl+Z` / `Ctrl+Y` to undo/redo up to 100 edits, and paste multi-row ranges directly from Excel into the grid.
 - **Direct Canvas Bar & Dependency Dragging**: Drag any Gantt bar horizontally to adjust earliest start dates, drag left/right handles to resize duration, or toggle **Connect Tasks (`连接工序`)** to visually drag `FS / SS / FF / SF` links between bars.
 - **Project Calendars, Productivity Sizing & Baseline Tracking**: Configure custom non-working intervals (`2027-03-03~2027-03-04`) and makeup workdays (`+2027-03-06`), compute durations from equipment productivity, and snapshot **Baselines** (gray baseline bars vs. green actual bars with status-date variance and per-shift labor ceiling checks).
+- **Five Parallel Project Scheduling Domains, Role Manpower Matrix & Role Swimlane Roadmap (v2.8)**:
+  - **5 Top-Level Parallel Scheduling Modes (`工程施工横道图 | 软件/AI研发排期 | 政企招投标与集成 | 科研课题与立项 | 通用项目/制造运营`)**: One deterministic CPM/leveling core driving 5 isolated domain workspaces with 17 industry templates, domain-native terminology, workweek calendars (`5d / 6d / 7d`), `@数字员工` quick commands, and URL deep-linking (`?domain=software|integration|research|general`);
+  - **Role Manpower Workload Matrix & Zero-Delay Role Peak-Shaving (`排人力/工时 & 岗位一键错峰`)**: Computes per-role Man-Days (`人天`), standardized FTE Person-Months (`折合人月`), and monthly concurrency peaks; supports per-role headcount redline caps and 1-click zero-delay role concurrency smoothing across non-critical slack (`TF > 0`);
+  - **Cross-Domain Role Swimlane Roadmap (`角色泳道图`) & Multi-Table Project Deliverables**: Renders milestone ribbons + non-overlapping role swimlane cards (`svg_role_roadmap`) and exports domain-authentic 3-chapter Schedule + Manpower Matrix + Resource/Compute/Grant Budget Markdown reports alongside Construction Chapters 3 & 4.
 - **Chief-Engineer Flagship Suite (v2.7 — Six New Engineering Subsystems)**:
   - **`.gzp` / `.zpet` Open Container Round-Trip & Bill of Quantities (BoQ) Smart Matcher (`导入/导出 .gzp` & `清单智能挂量`)**: Native open `.gzp`/`.zpet` package import/export (ZIP/GZIP/ZLIB/SQLite + Glodon DRM v2 envelope header diagnostics) plus 16-domain semantic matching that automatically maps Excel/CSV Bill of Quantities items (`项目编码/项目名称/计量单位/工程量`) onto schedule tasks;
   - **1-Click Peak-Shaving Resource Leveling & Concrete/Aggregate Supply Balance (`一键削峰填谷 & 骨料平衡核算`)**: Zero-delay coordinate-descent resource leveling shifting non-critical tasks within Total Float (`TF > 0`), monthly batching-plant capacity redline alerts, and derived concrete cementitious/manufactured-sand/crushed-stone/raw-quarry tonnage balance;

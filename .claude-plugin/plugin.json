@@ -1,6 +1,6 @@
 {
   "name": "open-zebra",
-  "version": "2.7.0",
-  "description": "Pure-Rust construction schedule engine (v2.7): MS Project (.mpp/.xml), Primavera P6 (.xer), Zebra (.gzp) & Excel/BoQ (.xlsx) to 1:1 WBS Gantt + JGJ/T 121 Dual-Code Network + Spacetime Slope + Banana S-Curve + Resource Peak-Shaving + NL Mutator + Ch3/Ch4 Plan Tables + AutoCAD DXF + 6 MCP tools.",
+  "version": "2.8.0",
+  "description": "Pure-Rust multi-domain project timeline, manpower & resource scheduling engine (v2.8): 5 parallel domains (Construction Gantt/JGJ/T 121 Network/AutoCAD DXF, Software/AI R&D, Gov/Enterprise Bidding & Integration, Scientific Research, General/Manufacturing) + Role Person-Day/Month Matrix + Zero-Delay Peak-Shaving + NL Mutator + 6 MCP tools.",
   "mcpServers": "./mcp.json"
 }

@@ -362,6 +362,9 @@ pub struct SpacetimeChartModel {
 }
 
 pub fn canonical_intensity_meta(category: &str, fallback_unit: &str) -> (String, String, f64, &'static str) {
+    if let Some(dm) = crate::domain_profiles::domain_resource_meta(category, fallback_unit) {
+        return dm;
+    }
     match category {
         "concrete" => (
             "混凝土浇筑强度".to_string(),
@@ -592,6 +595,7 @@ pub struct ComputedTask {
     pub is_critical: bool,
     pub start_date: String,
     pub end_date: String,
+    pub role: String,
     pub workers_per_shift: i32,
     pub shifts: i32,
     pub total_registered_workers: i32,
@@ -650,6 +654,7 @@ impl ComputedTask {
             "is_critical": self.is_critical,
             "start_date": self.start_date,
             "end_date": self.end_date,
+            "role": self.role,
             "workers_per_shift": self.workers_per_shift,
             "shifts": self.shifts,
             "total_registered_workers": self.total_registered_workers,
@@ -683,6 +688,7 @@ pub struct ComputedSchedule {
     pub peak_worker_date: String,
     pub intensity_months: Vec<IntensityMonthBucket>,
     pub intensity_series: Vec<IntensityDimensionSeries>,
+    pub role_workloads: crate::domain_profiles::RoleWorkloadSummary,
     pub banana_curve: BananaCurveSummary,
     pub spacetime: SpacetimeChartModel,
     pub warnings: Vec<String>,
@@ -722,6 +728,7 @@ impl ComputedSchedule {
                 "months": self.intensity_months,
                 "series": self.intensity_series,
             },
+            "role_workloads": self.role_workloads,
             "banana_curve": self.banana_curve,
             "spacetime": self.spacetime,
             "warnings": self.warnings,
@@ -839,6 +846,7 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
             peak_worker_date: s_str,
             intensity_months: Vec::new(),
             intensity_series: Vec::new(),
+            role_workloads: crate::domain_profiles::RoleWorkloadSummary::default(),
             banana_curve: BananaCurveSummary::default(),
             spacetime: SpacetimeChartModel::default(),
             warnings,
@@ -1171,6 +1179,12 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
             resolve_task_resources(t)
         };
 
+        let resolved_role = if summary {
+            String::new()
+        } else {
+            crate::domain_profiles::infer_task_role(&meta.domain, &t.role, &t.name)
+        };
+
         computed_tasks.push(ComputedTask {
             seq: s,
             wbs: wbs_codes[idx].clone(),
@@ -1195,6 +1209,7 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
             is_critical: is_crit,
             start_date: s_date.format("%Y-%m-%d").to_string(),
             end_date: e_date.format("%Y-%m-%d").to_string(),
+            role: resolved_role,
             workers_per_shift: if summary { 0 } else { t.workers_per_shift },
             shifts: if summary { 1 } else { t.shifts },
             total_registered_workers: reg_workers,
@@ -1645,6 +1660,22 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
         }
     }
 
+    let role_workloads = crate::domain_profiles::compute_role_workloads(
+        &meta.domain,
+        &computed_tasks,
+        project_horizon,
+        &intensity_months,
+        &meta.capacity_redlines,
+    );
+    for rw in &role_workloads.roles {
+        if rw.redline_cap > 0 && rw.over_cap_days > 0 {
+            warnings.push(format!(
+                "岗位人力并发超载预警：角色「{}」最高同时需 {} 人，超出设定并发上限 {} 人（共 {} 个工作日超载），建议执行「按岗位人力一键错峰排期」！",
+                rw.role, rw.peak_concurrent, rw.redline_cap, rw.over_cap_days
+            ));
+        }
+    }
+
     let banana_curve = build_banana_curve(
         &computed_tasks,
         project_horizon,
@@ -1673,6 +1704,7 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
         peak_worker_date: peak_date_str,
         intensity_months,
         intensity_series,
+        role_workloads,
         banana_curve,
         spacetime,
         warnings,
@@ -2007,7 +2039,7 @@ pub fn level_resource_intensity(
     };
 
     if let Some(rl) = custom_redline.filter(|&v| v > 0.0) {
-        if active_cat != "workers" {
+        if active_cat != "workers" && active_cat != "roles" {
             project
                 .meta
                 .capacity_redlines
@@ -2021,7 +2053,53 @@ pub fn level_resource_intensity(
         EngineeringCalendar::new(base_dt, project.meta.workweek_days, &project.meta.holidays);
 
     let get_metric = |sc: &ComputedSchedule| -> (f64, usize, f64) {
-        if active_cat == "workers" {
+        if active_cat == "roles" {
+            let max_pk = sc
+                .role_workloads
+                .roles
+                .iter()
+                .map(|r| r.peak_concurrent)
+                .max()
+                .unwrap_or(0) as f64;
+            let over_days: usize = sc.role_workloads.roles.iter().map(|r| r.over_cap_days).sum();
+            let sq_peaks: f64 = sc
+                .role_workloads
+                .roles
+                .iter()
+                .map(|r| (r.peak_concurrent as f64) * (r.peak_concurrent as f64))
+                .sum();
+            let worker_sq: f64 = sc
+                .daily_registered_workers
+                .iter()
+                .map(|&w| (w as f64) * (w as f64))
+                .sum();
+            (
+                max_pk,
+                over_days,
+                4000.0 * (over_days as f64) + 500.0 * max_pk + 40.0 * sq_peaks + 0.02 * worker_sq,
+            )
+        } else if let Some(role_name) = active_cat.strip_prefix("role:") {
+            if let Some(rw) = sc.role_workloads.roles.iter().find(|r| r.role == role_name) {
+                let pk = rw.peak_concurrent as f64;
+                let excess = if rw.redline_cap > 0 {
+                    (pk - (rw.redline_cap as f64)).max(0.0)
+                } else {
+                    0.0
+                };
+                let m_sq: f64 = rw
+                    .monthly_peaks
+                    .iter()
+                    .map(|&v| (v as f64) * (v as f64))
+                    .sum();
+                (
+                    pk,
+                    rw.over_cap_days,
+                    6000.0 * excess + 400.0 * (rw.over_cap_days as f64) + 1000.0 * pk + m_sq,
+                )
+            } else {
+                (0.0, 0, 0.0)
+            }
+        } else if active_cat == "workers" {
             let pk = sc.peak_single_shift_workers as f64;
             let sq: f64 = sc
                 .daily_single_shift_workers
@@ -2055,8 +2133,14 @@ pub fn level_resource_intensity(
         .iter()
         .filter(|t| !t.is_summary && !t.milestone && t.duration > 0 && t.tf > 0)
         .map(|t| {
-            let weight = if active_cat == "workers" {
-                (t.workers_per_shift * t.duration) as f64
+            let weight = if active_cat == "workers" || active_cat == "roles" {
+                (t.total_registered_workers * t.duration) as f64
+            } else if let Some(role_name) = active_cat.strip_prefix("role:") {
+                if t.role == role_name {
+                    (t.total_registered_workers * t.duration) as f64
+                } else {
+                    0.0
+                }
             } else {
                 let direct: f64 = t
                     .resources
