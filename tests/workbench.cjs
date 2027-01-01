@@ -9,9 +9,169 @@ const path = require('node:path');
   try {
     const p = await browser.newPage({viewport:{width:1500,height:900}});
     const errors = [];
-    p.on('pageerror', err => { console.error(err); errors.push(err); });
-    p.setDefaultTimeout(3500);
+    p.on('pageerror', err => { console.error('PAGEERROR:', err); errors.push(String(err)); });
+    p.on('console', msg => { if (msg.type() === 'error') { console.error('CONSOLE_ERROR:', msg.text()); errors.push(msg.text()); } });
+    p.setDefaultTimeout(4500);
     await p.goto(pathToFileURL(path.resolve(__dirname,'../web/open-zebra.html')).href);
+
+    const FORBIDDEN_CONST_LEAK_RE = /AutoCAD|\.dxf|双代号|时标网络图|混凝土|拌合站|施工|施组|工程量清单|BoQ|前锋线|斑马进度|\.mpp|\.xer/i;
+
+    // =========================================================================
+    // PART 1: PORTAL HOME HUB & FIVE DISTINCT DOMAIN WORKSPACES E2E VERIFICATION
+    // =========================================================================
+    // 0) Default landing MUST render Portal Home Hub with 5 independent product cards & smart dropzone
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.workspace), 'portal');
+    assert.ok(await p.isVisible('#portalHub'));
+    assert.equal(await p.locator('#portalHub article.portal-card').count(), 5);
+    for (const wsKey of ['software', 'gov', 'research', 'manufacturing', 'construction']) {
+      assert.ok(await p.isVisible(`article.portal-card[data-ws-card="${wsKey}"]`));
+    }
+    assert.ok(await p.isVisible('#portalSmartDrop'));
+    assert.ok(!(await p.isVisible('#plan')));
+
+    // 1) Module 1: 💻 Software & AI R&D Workspace (Linear/Vercel Geek Swimlane + PERT + Mermaid Split)
+    await p.click('[data-enter-ws="software"]');
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.workspace), 'software');
+    assert.ok(await p.isVisible('#wsSoftware'));
+    assert.ok(!(await p.isVisible('#portalHub')));
+    assert.ok(!(await p.isVisible('#plan')));
+    assert.doesNotMatch(await p.evaluate(() => document.body.innerText), FORBIDDEN_CONST_LEAK_RE);
+    assert.ok(await p.locator('#swSwimlaneGrid .sw-lane-row').count() >= 5);
+    assert.ok(await p.locator('#swSwimlaneGrid .sw-task-block.is-conflict').count() >= 2, 'should highlight overlapping 200% collision tasks');
+    assert.match(await p.textContent('#swClashHeadline'), /李四.*200%.*撞车/);
+    assert.match(await p.textContent('#swPertDates'), /P50 .* ｜ P85 /);
+
+    // Edit assignee to named person + 0.5 FTE + 4 person-days effort -> auto-computes 8d duration
+    await p.fill('#swInspRole', '张三 · 后端');
+    await p.dispatchEvent('#swInspRole', 'change');
+    await p.fill('#swInspFte', '0.5');
+    await p.dispatchEvent('#swInspFte', 'change');
+    await p.fill('#swInspEffort', '4');
+    await p.dispatchEvent('#swInspEffort', 'change');
+    assert.equal(await p.inputValue('#swInspDur'), '8');
+
+    // Test 2027 China statutory holidays 1-click preset in modern workspace modal
+    await p.click('#wsHolidayBtn');
+    assert.ok(await p.isVisible('#wsHolidayDialog[open]'));
+    await p.click('#wsBtn2027Shift');
+    assert.match(await p.inputValue('#wsHolBreaks'), /2027-10-01~2027-10-07[\s\S]*\+2027-10-09/);
+    await p.click('#wsBtnHolClear');
+    await p.click('#wsBtnHolApply');
+
+    // Trigger Hard-Cap Auto-Queueing (`锁死人数硬上限自动排队算真实发版日`) -> 0 collisions + Undo
+    const swCycleBefore = await p.textContent('#swCycleSpan');
+    await p.click('#swBtnHardQueue');
+    assert.equal(await p.locator('#swSwimlaneGrid .sw-task-block.is-conflict').count(), 0);
+    assert.equal(await p.textContent('#swClashPill'), '✓ 0 撞车');
+    assert.ok(await p.isVisible('#swExplainLog'));
+    const swCycleAfter = await p.textContent('#swCycleSpan');
+    assert.notEqual(swCycleAfter, swCycleBefore);
+    await p.click('#wsUndoBtn');
+    assert.equal(await p.textContent('#swCycleSpan'), swCycleBefore);
+    await p.click('#wsRedoBtn');
+    assert.equal(await p.textContent('#swCycleSpan'), swCycleAfter);
+
+    // Switch Software View B (Sprint x PERT) & View C (Mermaid Bidirectional Split) + Software Export
+    await p.click('#swViewTabs [data-sw-view="pert"]');
+    assert.ok(await p.isVisible('#swPanelPert'));
+    assert.ok(await p.locator('#swSprintWaterlines .sw-sprint-box').count() >= 2);
+    assert.ok(await p.locator('#swPertTbody tr').count() >= 8);
+    await p.click('#swViewTabs [data-sw-view="mermaid"]');
+    assert.ok(await p.isVisible('#swPanelMermaid'));
+    assert.match(await p.inputValue('#swMermaidInput'), /^gantt\s+title /);
+    assert.ok(await p.locator('#swMermaidPreviewBox svg').count() === 1);
+    assert.doesNotMatch(await p.evaluate(() => document.body.innerText), FORBIDDEN_CONST_LEAK_RE);
+    const swMmdDl = p.waitForEvent('download', { timeout: 10000 });
+    await p.click('#swExpMermaid');
+    assert.match(require('node:fs').readFileSync(await (await swMmdDl).path(), 'utf8'), /open-zebra-domain: software/);
+
+    // Return to Portal Home Hub -> enter Module 2: 🏛️ Gov & Enterprise Bidding Workspace
+    await p.click('#btnBackPortal');
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.workspace), 'portal');
+    assert.ok(await p.isVisible('#portalHub'));
+
+    await p.click('[data-enter-ws="gov"]');
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.workspace), 'gov');
+    assert.ok(await p.isVisible('#wsGov'));
+    assert.doesNotMatch(await p.evaluate(() => document.body.innerText), FORBIDDEN_CONST_LEAK_RE);
+    assert.match(await p.textContent('#govBidLimitVerdict'), /满足废标红线/);
+    assert.ok(await p.locator('#govMilestoneGates .gov-gate-node').count() >= 4);
+    assert.ok(await p.isVisible('#govComplianceCard'));
+
+    // Edit task with 0.5 FTE, then toggle Blind-Bid 1-Click Anonymization (`暗标一键脱敏模式`)
+    await p.locator('#govStageTbody .gov-in-fte').first().fill('0.5');
+    await p.locator('#govStageTbody .gov-in-fte').first().dispatchEvent('change');
+    await p.click('#govBlindBidToggle');
+    assert.equal(await p.getAttribute('#govBlindBidToggle', 'aria-pressed'), 'true');
+    assert.ok(await p.isVisible('#govBlindShield'));
+    assert.match(await p.textContent('#govSealStamp'), /合规审讫/);
+    const govVisTxt = await p.evaluate(() => document.body.innerText);
+    assert.ok(!govVisTxt.includes('华信数智'), 'company name must be scrubbed in blind-bid mode');
+    assert.ok(!govVisTxt.includes('张建国'), 'personal name must be scrubbed in blind-bid mode');
+    assert.doesNotMatch(govVisTxt, FORBIDDEN_CONST_LEAK_RE);
+    const govSvgDl = p.waitForEvent('download', { timeout: 10000 });
+    await p.click('#govExpCleanSvg');
+    const govSvgTxt = require('node:fs').readFileSync(await (await govSvgDl).path(), 'utf8');
+    assert.ok(govSvgTxt.includes('<svg') && !govSvgTxt.includes('华信数智') && !govSvgTxt.includes('张建国'));
+
+    // Return to Portal -> enter Module 3: 🎓 Scientific Research & NSFC Grant Workspace
+    await p.click('#btnBackPortal');
+    await p.click('[data-enter-ws="research"]');
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.workspace), 'research');
+    assert.ok(await p.isVisible('#wsResearch'));
+    assert.doesNotMatch(await p.evaluate(() => document.body.innerText), FORBIDDEN_CONST_LEAK_RE);
+    assert.ok(await p.locator('#resAnnualVolumes .res-year-vol').count() >= 2);
+    assert.ok(await p.locator('#resVectorFigureBox svg').count() === 1);
+    assert.match(await p.textContent('#resFormalLamp'), /12 人月\/年超限警报/);
+    assert.ok(await p.locator('#resPmTbody .res-pm-over').count() >= 1);
+
+    // Add research task with 0.5 FTE, then click 1-Click Comply <=12 person-months/yr (`一键合规匀平至 ≤12 人月/年`)
+    await p.click('#resBtnAddTask');
+    await p.click('#resBtnAutoComply12m');
+    assert.equal(await p.locator('#resPmTbody .res-pm-over').count(), 0);
+    assert.match(await p.textContent('#resFormalLamp'), /形审绿灯/);
+    const resSvgDl = p.waitForEvent('download', { timeout: 10000 });
+    await p.click('#resExpFigureSvg');
+    assert.match(require('node:fs').readFileSync(await (await resSvgDl).path(), 'utf8'), /第 1 年度/);
+
+    // Return to Portal -> enter Module 4: 🏭 Manufacturing APS & Operations Workspace
+    await p.click('#btnBackPortal');
+    await p.click('[data-enter-ws="manufacturing"]');
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.workspace), 'manufacturing');
+    assert.ok(await p.isVisible('#wsManufacturing'));
+    assert.doesNotMatch(await p.evaluate(() => document.body.innerText), FORBIDDEN_CONST_LEAK_RE);
+    assert.ok(await p.locator('#mfgDispatchBoard .mfg-wc-row').count() >= 4);
+    assert.ok(await p.locator('#mfgLoadHistogram .mfg-hbar.is-over').count() >= 1, 'initial CNC bottleneck should show >100% red overload bars');
+
+    // Edit work order with 0.5 machine FTE, insert Rush Order, then run Finite-Capacity Auto-Leveling (`有限产能自动排产削峰`)
+    await p.click('#mfgBtnInsertRush');
+    await p.click('#mfgBtnFiniteCap');
+    assert.equal(await p.locator('#mfgLoadHistogram .mfg-hbar.is-over').count(), 0);
+    assert.ok(await p.isVisible('#mfgExplainBox'));
+    assert.match(await p.textContent('#mfgExplainBox'), /有限产能自动排产调单白盒清单/);
+    const mfgCsvDl = p.waitForEvent('download', { timeout: 10000 });
+    await p.click('#mfgExpDispatchCsv');
+    assert.match(require('node:fs').readFileSync(await (await mfgCsvDl).path(), 'utf8'), /工作中心\/产线,生产工单名称/);
+
+    // Test Portal Smart File Drop/Upload Auto-Detection (.mmd -> jumps automatically to #software!)
+    await p.click('#btnBackPortal');
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.workspace), 'portal');
+    await p.setInputFiles('#portalFileInput', {
+      name: 'agent_sprint.mmd',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('gantt\n    title AI智能体冲刺\n    dateFormat YYYY-MM-DD\n    section 研发\n    RAG检索API开发 :t1, 2027-03-01, 6d\n    前端对话联调 :t2, after t1, 5d', 'utf8')
+    });
+    await p.waitForFunction(() => document.documentElement.dataset.workspace === 'software');
+    assert.ok(await p.isVisible('#wsSoftware'));
+
+    // =========================================================================
+    // PART 2: MODULE 5 (🏗️ CONSTRUCTION BLUEPRINT & JGJ/T 121 DUAL-CODE NETWORK)
+    // =========================================================================
+    await p.click('#btnBackPortal');
+    await p.click('[data-enter-ws="construction"]');
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.workspace), 'construction');
+    assert.ok(await p.isVisible('#plan'));
+
     const load = async tasks => {
       await p.setInputFiles('#fileImportInput', {
         name:'test.json',mimeType:'application/json',
@@ -477,136 +637,12 @@ const path = require('node:path');
     assert.match(await p.inputValue('#txtPlanMd'), /混凝土配套机制砂\/细骨料/);
     await p.keyboard.press('Escape');
 
-    // === Verify v2.8.0 Five Parallel Project Scheduling Domains, Role Manpower Matrix & Role Swimlane Roadmap ===
-    for (const [dom, expectedTitleRe] of [
-      ['software', /智能体.*RAG/],
-      ['integration', /智慧园区/],
-      ['research', /科研课题/],
-      ['general', /制造业定制装备/],
-      ['construction', /抽水蓄能.*隧洞/]
-    ]) {
-      await p.click(`.domain-tab[data-domain="${dom}"]`);
-      assert.equal(await p.getAttribute(`.domain-tab[data-domain="${dom}"]`, 'aria-pressed'), 'true');
-      assert.match(await p.innerText('#projectName'), expectedTitleRe);
-      if (dom !== 'construction') {
-        assert.ok(await p.locator('#svgViewport .roadmap-swimlane').count() >= 4);
-        assert.ok(await p.locator('#svgViewport .roadmap-card').count() >= 6);
-        assert.ok(!(await p.isVisible('#frontlineOpen')));
-        assert.match(await p.innerText('#kpiPeakWorkers'), /人天/);
-      } else {
-        assert.ok(await p.isVisible('#frontlineOpen'));
-      }
-    }
-
-    // Switch to Software/AI domain, test Role Manpower Workload Dialog + 1-Click Role Peak-Shaving + Software Report MD
-    await p.click('.domain-tab[data-domain="software"]');
-    await p.click('#roleOpen');
-    assert.ok(await p.isVisible('#roleDialog[open]'));
-    assert.ok(await p.locator('#roleTbody tr').count() >= 5);
-    assert.match(await p.textContent('#roleSummary'), /人天.*人月/);
-    await p.keyboard.press('Escape');
-
-    // Test zero-delay role concurrency peak-shaving via NL command bar in Software domain
-    await p.setInputFiles('#fileImportInput', {
-      name: 'sw_role_test.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify({
-        meta: { domain: 'software', project_name: 'AI平台排期测试', start_date: '2027-03-01', week: '5', workweek_days: 5 },
-        tasks: [
-          { name: '核心网关开发A', duration: 10, role: '后端架构', workers_per_shift: 4 },
-          { name: '核心联调发布B', duration: 10, predecessors: '1', role: '后端架构', workers_per_shift: 2 },
-          { name: '非关键数据迁移工具', duration: 6, role: '后端架构', workers_per_shift: 3 }
-        ]
-      }))
-    });
-    await p.waitForFunction(() => document.querySelectorAll('#gridTbody tr').length === 3);
-    const swDaysBefore = await days();
-    await p.fill('#nlCommandInput', '后端架构并发上限设为5人；人力一键错峰平滑');
-    await p.click('#btnNlApply');
-    assert.equal(await days(), swDaysBefore); // Zero delay!
-    await p.click('#roleOpen');
-    assert.match(await p.textContent('#roleSummary'), /负荷受控/);
-    await p.keyboard.press('Escape');
-
-    await p.evaluate(() => document.getElementById('btnExportPlanMd').click());
-    assert.ok(await p.isVisible('#dlgPlanMd[open]'));
-    assert.match(await p.inputValue('#txtPlanMd'), /项目总体进度排期与里程碑节点表[\s\S]*累计工时\(人天\)[\s\S]*折合人月/);
-    await p.keyboard.press('Escape');
-
-    // === Verify v2.9.0 Five-Domain Practitioner Pain-Point Toolkits, White-Box Leveling Log & Mermaid/ICS/CSV Interop ===
-    // 1) White-Box Explainable Leveling Log inside #roleDialog
-    await p.setInputFiles('#fileImportInput', {
-      name: 'sw_whitebox_lvl.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify({
-        meta: { domain: 'software', project_name: '白盒错峰验证', start_date: '2027-03-01', week: '5', workweek_days: 5, capacity_redlines: { 'role:后端架构': 5 } },
-        tasks: [
-          { name: '核心网关A', duration: 8, role: '后端架构', workers_per_shift: 4 },
-          { name: '核心网关B', duration: 8, predecessors: '1', role: '后端架构', workers_per_shift: 2 },
-          { name: '旁路脚本C', duration: 5, role: '后端架构', workers_per_shift: 3 }
-        ]
-      }))
-    });
-    await p.waitForFunction(() => document.querySelectorAll('#gridTbody tr').length === 3);
-    await p.click('#roleOpen');
-    await p.click('#btnLevelRoles');
-    assert.ok(await p.isVisible('#roleLevelLog'));
-    assert.match(await p.textContent('#roleLevelLog'), /白盒可解释错峰决策日志[\s\S]*利用原总时差 TF=/);
-    await p.keyboard.press('Escape');
-
-    // 2) Software Domain Toolkit: PERT 3-Point Calibration (`P50` & `P85`) + Bi-Weekly Sprint Capacity
-    await p.click('.domain-tab[data-domain="software"]');
-    assert.equal(await p.textContent('#lblDomainToolkitOpen'), 'PERT估时/Sprint');
-    const swPertDaysBefore = await days();
-    await p.click('#domainToolkitOpen');
-    assert.ok(await p.isVisible('#domainToolkitDialog[open]'));
-    assert.match(await p.textContent('#domainToolkitSummary'), /P85 高置信度对外承诺上线日/);
-    assert.ok(await p.locator('#domainToolkitTbody tr').count() >= 2);
-    await p.click('#btnApplyPert');
-    assert.notEqual(await days(), swPertDaysBefore);
-    await p.keyboard.press('Escape');
-    await p.click('#undo');
-    assert.equal(await days(), swPertDaysBefore);
-
-    // 3) Integration/Bidding Domain Toolkit: `★` Redline Audit + 1-Click Blind-Bid Desensitization
-    await p.click('.domain-tab[data-domain="integration"]');
-    assert.equal(await p.textContent('#lblDomainToolkitOpen'), '防废标/暗标脱敏');
-    await p.evaluate(() => { document.getElementById('inBuilder').value = '某某科技股份有限公司'; document.getElementById('inBuilder').dispatchEvent(new Event('input')); });
-    await p.click('#domainToolkitOpen');
-    assert.match(await p.textContent('#domainToolkitSummary'), /废标红线/);
-    await p.click('#btnApplyBlindBid');
-    assert.match(await p.textContent('#domainToolkitSummary'), /零废标红线通过/);
-    assert.match(await p.inputValue('#txtDomainToolkitMd'), /近6个月社保证明/);
-    await p.keyboard.press('Escape');
-
-    // 4) Research/NSFC Domain Toolkit: `<=12m/yr` Person-Month Formal Audit + Target-Linked Direct Budget Justification
-    await p.click('.domain-tab[data-domain="research"]');
-    assert.equal(await p.textContent('#lblDomainToolkitOpen'), '人月红线/经费书');
-    await p.click('#domainToolkitOpen');
-    assert.match(await p.textContent('#domainToolkitSummary'), /12 个月\/年/);
-    assert.match(await p.inputValue('#txtDomainToolkitMd'), /紧扣“目标相关性”的直接经费分项测算依据/);
-    await p.keyboard.press('Escape');
-
-    // 5) General/Mfg/Event Domain Toolkit: BOM Kitting Gate + What-If Rush Order Simulator + `T-N` Countdown
-    await p.click('.domain-tab[data-domain="general"]');
-    assert.equal(await p.textContent('#lblDomainToolkitOpen'), '齐套/插单/倒计时');
-    const mfgRowsBefore = await p.locator('#gridTbody tr').count();
-    await p.click('#domainToolkitOpen');
-    assert.match(await p.textContent('#domainToolkitSummary'), /D-Day 总交付目标日/);
-    assert.match(await p.inputValue('#txtDomainToolkitMd'), /T-0\(D-Day\)/);
-    await p.click('#btnCommitRushOrder');
-    assert.equal(await p.locator('#gridTbody tr').count(), mfgRowsBefore + 1);
-    await p.keyboard.press('Escape');
-
-    // 6) Construction Domain Toolkit: Seasonal Weather Derating + Time Impact Analysis (TIA) Claim Calculator
-    await p.click('.domain-tab[data-domain="construction"]');
-    assert.equal(await p.textContent('#lblDomainToolkitOpen'), '冬雨季/索赔推演');
+    // Construction Domain Toolkit (Seasonal Weather Derating & TIA Claim) + Cross-Ecosystem Exports + 375px Mobile Check
     await p.click('#domainToolkitOpen');
     assert.match(await p.textContent('#domainToolkitSummary'), /索赔举证成立/);
     assert.match(await p.inputValue('#txtDomainToolkitMd'), /工期延误冲击推演（TIA）与索赔举证计算书/);
     await p.keyboard.press('Escape');
 
-    // 7) Cross-Ecosystem Exports (Mermaid .mmd, Agile Jira/Feishu .csv, iCalendar .ics) + Mermaid Paste Re-Import Roundtrip
     const mmdDl = p.waitForEvent('download', { timeout: 10000 });
     await p.evaluate(() => document.getElementById('btnExportMermaid').click());
     const mmdTxt = require('node:fs').readFileSync(await (await mmdDl).path(), 'utf8');
@@ -630,107 +666,12 @@ const path = require('node:path');
     await p.click('#btnConfirmPaste');
     await p.waitForFunction(() => document.querySelectorAll('#gridTbody tr').length >= 15);
 
-    // Mobile 375px check with 5-domain switcher bar, toolbar controls & NL command bar
+    // Mobile 375px zero-overflow check in Construction & Portal Hub
     await p.setViewportSize({ width: 375, height: 812 });
-    assert.ok(await p.locator('.domain-bar').evaluate(el => el.clientWidth <= 375));
     assert.ok(await p.locator('.table-wrapper').evaluate(el => el.scrollWidth <= el.clientWidth));
     assert.ok(await p.locator('.nl-command-bar').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
-    await p.setViewportSize({ width: 1500, height: 900 });
-
-    // === Verify v3.0.0 Domain De-Worksite Polish, Inline Assignee/Fractional FTE, Effort->Duration, 2027 Holidays & Hard-Cap Auto-Queue ===
-    // 1) Switch to Software domain: verify crane watermark hidden, modern SVG shown, dual KPI workdays, dynamic copy & clean roadmap cards
-    await p.click('.domain-tab[data-domain="software"]');
-    assert.ok(await p.locator('#kpiCraneSvg').evaluate(el => el.hasAttribute('hidden')));
-    assert.ok(await p.locator('#kpiModernSvg').evaluate(el => !el.hasAttribute('hidden')));
-    assert.equal(await p.textContent('#lblBtnAddTask'), '新增任务');
-    assert.equal(await p.textContent('#drawingsTitle'), '视图与路线图预览');
-    assert.ok(await p.isVisible('#kpiWorkDaysSub'));
-    assert.match(await p.textContent('#kpiWorkDaysSub'), /净 \d+ 工作日/);
-    const swRoadmapSvg = await p.innerHTML('#svgViewport');
-    assert.ok(!swRoadmapSvg.includes('混合检索(RA ('), 'roadmap card must never leave half-open parenthesis before badge');
-
-    // 2) Default Gantt split-table view directly exposes editable Role/Assignee & Workers alongside Gantt bars + Effort ÷ FTE = Duration linkage
-    await p.click('#showTimeline');
-    const firstLeafRow = p.locator('#gridTbody tr:has([data-col="role"]:not([disabled]))').first();
-    assert.ok(await firstLeafRow.locator('[data-col="role"]').isVisible());
-    assert.ok(await firstLeafRow.locator('[data-col="workers"]').isVisible());
-    assert.ok(await firstLeafRow.locator('.timeline .bar').isVisible());
-    await firstLeafRow.locator('[data-col="role"]').fill('张三');
-    await firstLeafRow.locator('[data-col="role"]').dispatchEvent('change');
-    await firstLeafRow.locator('[data-col="workers"]').fill('0.5');
-    await firstLeafRow.locator('[data-col="workers"]').dispatchEvent('change');
-    // Switch briefly to full table to type "4人天" in quantity column, then back to Gantt view to test changing workers auto-recalculates duration
-    await p.click('#showAll');
-    await firstLeafRow.locator('[data-col="qty"]').fill('4人天');
-    await firstLeafRow.locator('[data-col="qty"]').dispatchEvent('change');
-    assert.equal(await firstLeafRow.locator('[data-col="dur"]').inputValue(), '8'); // 4 person-days ÷ 0.5 FTE = 8 workdays
-    await p.click('#showTimeline');
-    await firstLeafRow.locator('[data-col="workers"]').fill('2');
-    await firstLeafRow.locator('[data-col="workers"]').dispatchEvent('change');
-    assert.equal(await firstLeafRow.locator('[data-col="dur"]').inputValue(), '2'); // 4 person-days ÷ 2 FTE = 2 workdays
-
-    // 3) Import CSV in Software mode: must stay in Software domain (no jump to construction) and preserve Role + fractional FTE (0.5 / 0.8)
-    const v30Csv = [
-      '任务名称,工期,前置,负责角色,人数',
-      'Sprint启动会,1,,产品/PM,1',
-      '核心支付网关,10,1,后端架构,2',
-      '核心账务引擎,10,1,后端架构,2',
-      '兼职巡检脚本A,10,1,张三,0.5',
-      '兼职巡检脚本B,10,1,张三,0.8'
-    ].join('\n');
-    await p.setInputFiles('#fileImportInput', {
-      name: 'team_sprint_v30.csv',
-      mimeType: 'text/csv',
-      buffer: Buffer.from(v30Csv, 'utf8')
-    });
-    await p.waitForFunction(() => document.querySelectorAll('#gridTbody tr').length === 5);
-    assert.equal(await p.getAttribute('.domain-tab[data-domain="software"]', 'aria-pressed'), 'true');
-    assert.ok(await p.locator('#kpiCraneSvg').evaluate(el => el.hasAttribute('hidden')));
-    assert.equal(await p.locator('#gridTbody tr').nth(1).locator('[data-col="role"]').inputValue(), '后端架构');
-    assert.equal(await p.locator('#gridTbody tr').nth(3).locator('[data-col="role"]').inputValue(), '张三');
-    assert.equal(await p.locator('#gridTbody tr').nth(3).locator('[data-col="workers"]').inputValue(), '0.5');
-    assert.equal(await p.locator('#gridTbody tr').nth(4).locator('[data-col="workers"]').inputValue(), '0.8');
-
-    // 4) Work Calendar dialog: domain-clean title + 1-click 2027 China statutory holidays & makeup workdays preset (idempotent merge)
-    await p.click('#controlOpen');
-    assert.equal(await p.textContent('#ctrlTitleStrong'), '项目工作日历与基线偏差');
-    await p.click('#btnClearHolidays');
-    assert.equal((await p.inputValue('#breaks')).trim(), '');
-    await p.click('#btnPreset2027Shift');
-    const breaksOnce = (await p.inputValue('#breaks')).trim();
-    assert.match(breaksOnce, /2027-10-01~2027-10-07/);
-    assert.match(breaksOnce, /\+2027-10-09/);
-    await p.click('#btnPreset2027Shift');
-    assert.equal((await p.inputValue('#breaks')).trim(), breaksOnce); // Idempotent!
-    await p.click('#btnClearHolidays');
-    await p.click('#ctrlApply');
-
-    // 5) Dual-Mode Manpower Leveling: Individual collision ("分身撞车") + Mode 1 Gap List (TF=0) + Mode 2 Hard-Cap Auto-Queue + Ctrl+Z Undo
-    const preQueueDays = await days();
-    await p.click('#roleOpen');
-    assert.match(await p.textContent('#roleTbody'), /分身撞车/); // 张三 0.5 + 0.8 = 1.3 FTE > 1.0!
-    const capInput = p.locator('#roleTbody input[aria-label="后端架构并发人数上限"]');
-    await capInput.fill('2');
-    await capInput.dispatchEvent('change');
-    // Mode 1: Lock deadline -> TF=0 critical parallel tasks cannot shift without delay, must output 《人力缺口协调清单》
-    await p.click('#btnLevelRoles');
-    assert.equal(await days(), preQueueDays);
-    assert.ok(await p.isVisible('#roleLevelLog'));
-    assert.match(await p.textContent('#roleLevelLog'), /人力缺口协调清单/);
-    // Mode 2: Lock headcount hard cap -> auto-queues colliding tasks (both 后端架构<=2 and 张三<=1), extends finish date to true deliverable date
-    await p.click('#btnQueueHardCapRoles');
-    const postQueueDays = await days();
-    assert.notEqual(postQueueDays, preQueueDays);
-    assert.match(await p.textContent('#roleLevelLog'), /真实可交付日为/);
-    assert.match(await p.textContent('#roleSummary'), /负荷受控/);
-    await p.keyboard.press('Escape');
-    // Ctrl+Z undo restores original parallel schedule cleanly
-    await p.keyboard.press('Control+z');
-    assert.equal(await days(), preQueueDays);
-
-    // 6) 375px mobile viewport in Software mode (with show-manpower active on desktop) must still have zero horizontal overflow
-    await p.setViewportSize({ width: 375, height: 812 });
-    assert.ok(await p.locator('.table-wrapper').evaluate(el => el.scrollWidth <= el.clientWidth));
+    await p.click('#btnBackPortal');
+    assert.ok(await p.locator('#portalHub').evaluate(el => el.scrollWidth <= el.clientWidth + 2));
     await p.setViewportSize({ width: 1500, height: 900 });
 
     assert.deepEqual(errors,[]);

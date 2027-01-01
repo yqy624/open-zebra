@@ -24,13 +24,13 @@ pub fn normalize_domain(raw: &str) -> &'static str {
         "software" | "it" | "ai" | "rd" | "saas" | "dev" | "软件" | "软件研发" | "ai项目" => {
             "software"
         }
-        "integration" | "bid" | "bidding" | "tog" | "delivery" | "招投标" | "政企" | "集成" => {
+        "integration" | "gov" | "government" | "bid" | "bidding" | "tog" | "delivery" | "招投标" | "政企" | "集成" => {
             "integration"
         }
         "research" | "academic" | "grant" | "nsfc" | "lab" | "科研" | "课题" | "立项" => {
             "research"
         }
-        "general" | "manufacturing" | "operations" | "ops" | "event" | "通用" | "制造" | "运营" => {
+        "general" | "manufacturing" | "mes" | "aps" | "operations" | "ops" | "event" | "通用" | "制造" | "运营" => {
             "general"
         }
         _ => "construction",
