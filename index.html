@@ -630,6 +630,414 @@
       .svg-viewport svg { width: 100% !important; height: auto !important; }
     }
   </style>
+  <style id="ozPortalAndWorkspacesCss">
+    /* =====================================================================
+       v3.0 FIVE-WORKSPACE ARCHITECTURE & SCOPED DOMAIN DESIGN SYSTEMS
+       ===================================================================== */
+    html[data-workspace="portal"] .hide-on-portal { display: none !important; }
+    html:not([data-workspace="construction"]) .only-construction { display: none !important; }
+    html:is([data-workspace="portal"], [data-workspace="construction"]) .only-modern-ws { display: none !important; }
+    html[data-workspace="construction"] .domain-bar { display: none !important; }
+
+    /* Topbar Back-to-Portal & Quick Switcher */
+    .ws-nav-cluster { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+    .btn-back-portal {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 11px;
+      border-radius: 8px; border: 1px solid var(--border-strong); background: var(--panel-muted);
+      color: var(--text); font-size: 12.5px; font-weight: 650; white-space: nowrap;
+    }
+    .btn-back-portal:hover { background: var(--border); }
+    .ws-quick-select {
+      min-height: 34px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border-strong);
+      background: var(--panel); color: var(--text); font-size: 13px; font-weight: 650; max-width: 220px;
+    }
+
+    /* ---------------- 0. PORTAL HOME HUB (#portalHub) ---------------- */
+    .portal-hub {
+      max-width: 1640px; margin: 0 auto; padding: clamp(20px, 2.6vw, 36px) var(--gutter) 48px;
+      display: flex; flex-direction: column; gap: 24px;
+    }
+    .portal-hero {
+      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px;
+      padding-bottom: 18px; border-bottom: 1px solid var(--border);
+    }
+    .portal-hero h1 { font-size: clamp(24px, 2.6vw, 34px); font-weight: 800; letter-spacing: -.7px; line-height: 1.2; }
+    .portal-hero p { margin: 8px 0 0; color: var(--text-muted); font-size: 14.5px; max-width: 780px; }
+    .portal-hero-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .portal-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 99px;
+      font-size: 12px; font-weight: 650; background: var(--panel); border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .portal-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(min(256px, 100%), 1fr)); gap: 15px;
+    }
+    @media (min-width: 1360px) {
+      .portal-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+    }
+    article.portal-card {
+      container-type: inline-size;
+      position: relative; display: flex; flex-direction: column; gap: 12px;
+      padding: 18px; border-radius: 14px; background: var(--panel);
+      border: 1.5px solid var(--border); box-shadow: 0 2px 10px rgb(15 23 42 / 5%);
+      transition: transform .16s, border-color .16s, box-shadow .16s;
+    }
+    article.portal-card:hover {
+      transform: translateY(-2px); border-color: var(--card-accent, var(--blue));
+      box-shadow: 0 12px 28px rgb(15 23 42 / 10%);
+    }
+    article.portal-card[data-ws-card="software"] { --card-accent: light-dark(#4f46e5, #818cf8); --card-btn: #4f46e5; --card-soft: light-dark(#eef2ff, #1e1b4b); }
+    article.portal-card[data-ws-card="gov"] { --card-accent: light-dark(#1e3a8a, #93c5fd); --card-btn: #1e3a8a; --card-soft: light-dark(#eff6ff, #172554); }
+    article.portal-card[data-ws-card="research"] { --card-accent: light-dark(#0f766e, #5eead4); --card-btn: #0f766e; --card-soft: light-dark(#f0fdfa, #134e4a); }
+    article.portal-card[data-ws-card="manufacturing"] { --card-accent: light-dark(#b45309, #fbbf24); --card-btn: #d97706; --card-soft: light-dark(#fffbeb, #451a03); }
+    article.portal-card[data-ws-card="construction"] { --card-accent: light-dark(#b91c1c, #fca5a5); --card-btn: #b91c1c; --card-soft: light-dark(#fef2f2, #450a0a); }
+    .portal-thumb {
+      width: 100%; height: 94px; border-radius: 10px; background: var(--card-soft);
+      border: 1px solid color-mix(in srgb, var(--card-accent) 24%, transparent); display: block;
+    }
+    .portal-card header { display: flex; flex-direction: column; gap: 4px; }
+    .portal-eyebrow {
+      display: inline-flex; align-items: center; gap: 5px; width: fit-content;
+      padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700;
+      background: var(--card-soft); color: var(--card-accent);
+    }
+    .portal-card h2 { margin: 2px 0 0; font-size: 17.5px; font-weight: 750; letter-spacing: -.3px; }
+    .portal-persona { margin: 0; font-size: 12px; color: var(--text-muted); font-weight: 600; }
+    .portal-pains {
+      margin: 0; padding-left: 16px; font-size: 12.5px; color: var(--ink); line-height: 1.55;
+      display: flex; flex-direction: column; gap: 4px; flex: 1;
+    }
+    .portal-tpl-box {
+      display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; border-top: 1px dashed var(--border);
+    }
+    .portal-tpl-chip {
+      padding: 3px 9px; border-radius: 6px; font-size: 11.5px; font-weight: 600;
+      background: var(--panel-muted); border: 1px solid var(--border-strong); color: var(--ink);
+    }
+    .portal-tpl-chip:hover { border-color: var(--card-accent); color: var(--card-accent); }
+    .portal-card footer { margin-top: auto; padding-top: 4px; }
+    .portal-enter-btn {
+      width: 100%; min-height: 38px; border-radius: 9px; font-size: 13px; font-weight: 700;
+      background: var(--card-btn, var(--card-accent)); color: #ffffff; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .portal-enter-btn:hover { filter: brightness(1.08); }
+    .portal-dropzone {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 18px 22px; border-radius: 14px; border: 2px dashed var(--border-strong);
+      background: var(--panel); transition: border-color .15s, background .15s;
+    }
+    .portal-dropzone:hover, .portal-dropzone.is-dragover {
+      border-color: var(--blue); background: color-mix(in srgb, var(--blue) 6%, var(--panel));
+    }
+
+    /* Shared structural helpers for Modules 1-4 */
+    .ws-shell { max-width: 1920px; margin: 0 auto; padding: 18px var(--gutter) 40px; display: flex; flex-direction: column; gap: 16px; }
+    .ws-delivery-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel);
+    }
+    .ws-delivery-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    /* ---------------- 1. SOFTWARE & AI R&D (Linear / Vercel Geek Theme) ---------------- */
+    html[data-workspace="software"] {
+      --bg: light-dark(#f4f5fa, #0b0d14);
+      --panel: light-dark(#ffffff, #121622);
+      --panel-muted: light-dark(#eef0f8, #191f2e);
+      --border: light-dark(#dfe3f0, #262e42);
+      --border-strong: light-dark(#c7cee3, #36415c);
+      --brand: light-dark(#4f46e5, #6366f1);
+      --on-brand: #ffffff;
+      --blue: light-dark(#4f46e5, #818cf8);
+    }
+    .ws-software { font-family: Inter, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .sw-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .sw-top-band {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px;
+    }
+    .sw-stat-card {
+      padding: 13px 16px; border-radius: 11px; background: var(--panel); border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .sw-stat-lbl { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between; }
+    .sw-stat-val { font-size: 19px; font-weight: 750; letter-spacing: -.4px; }
+    .sw-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 700; }
+    .sw-pill.indigo { background: light-dark(#e0e7ff, #26245c); color: light-dark(#3730a3, #a5b4fc); }
+    .sw-pill.clash { background: light-dark(#ffe4e6, #4c1120); color: light-dark(#be123c, #fda4af); }
+    .sw-pill.ok { background: light-dark(#dcfce7, #113a28); color: light-dark(#15803d, #86efac); }
+    .sw-mode-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px; border-radius: 11px; background: var(--panel); border: 1px solid var(--border);
+    }
+    .sw-tablist {
+      display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none;
+    }
+    .sw-tab {
+      position: relative; padding: 7px 14px; border-radius: 7px; font-size: 13px; font-weight: 600; color: var(--text-muted); white-space: nowrap;
+    }
+    .sw-tab[aria-selected="true"] { color: var(--blue); background: var(--panel-muted); }
+    .sw-tab[aria-selected="true"]::after {
+      content: ""; position: absolute; inset: auto 10px 0; border-block-end: 2.5px solid var(--blue);
+    }
+    .sw-board-card {
+      border-radius: 12px; border: 1px solid var(--border); background: var(--panel); overflow: hidden;
+    }
+    .sw-board-scroll { overflow-x: auto; max-width: 100%; }
+    .sw-lane-grid { min-width: 860px; display: flex; flex-direction: column; }
+    .sw-lane-head, .sw-lane-row {
+      display: grid; grid-template-columns: 230px minmax(0, 1fr); border-bottom: 1px solid var(--border);
+    }
+    .sw-lane-head { background: var(--panel-muted); font-size: 12px; font-weight: 700; color: var(--text-muted); }
+    .sw-lane-who {
+      padding: 10px 12px; border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; justify-content: center;
+    }
+    .sw-lane-track {
+      position: relative; min-height: 64px; background-image: repeating-linear-gradient(to right, transparent 0 calc(10% - 1px), color-mix(in srgb, var(--border) 60%, transparent) calc(10% - 1px) 10%);
+    }
+    .sw-task-block {
+      position: absolute; height: 26px; border-radius: 6px; padding: 0 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 12px; font-weight: 650; color: #ffffff; background: #4f46e5;
+      border: 1px solid rgba(255,255,255,.22); cursor: pointer; overflow: hidden; white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(15,23,42,.18); transition: left .22s ease, width .22s ease, top .22s ease;
+    }
+    .sw-task-block.is-crit { background: #7c3aed; }
+    .sw-task-block.is-conflict {
+      background: repeating-linear-gradient(-45deg, #e11d48 0 8px, #be123c 8px 16px) !important;
+      border: 1.5px solid #fecdd3; box-shadow: 0 0 0 2px rgba(225,29,72,.28);
+    }
+    .sw-task-block.is-active { outline: 2.5px solid #22d3ee; outline-offset: 1px; z-index: 3; }
+    .sw-inspector {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr)); gap: 10px;
+      padding: 13px 16px; background: var(--panel-muted); border-top: 1px solid var(--border); align-items: end;
+    }
+    .sw-inspector label { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; font-weight: 650; color: var(--text-muted); }
+    .sw-inspector input {
+      height: 33px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--panel); font-size: 12.5px;
+    }
+    .sw-sprint-bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; padding: 14px; border-bottom: 1px solid var(--border); }
+    .sw-sprint-box { padding: 10px 12px; border-radius: 9px; background: var(--panel-muted); border: 1px solid var(--border); }
+    .sw-meter { height: 7px; border-radius: 99px; background: var(--border); overflow: hidden; margin-top: 6px; }
+    .sw-meter > i { display: block; height: 100%; border-radius: 99px; background: var(--blue); }
+    .sw-mermaid-split {
+      display: grid; grid-template-columns: minmax(280px, 0.92fr) minmax(320px, 1.08fr); gap: 14px; padding: 14px;
+    }
+    @media (max-width: 900px) { .sw-mermaid-split { grid-template-columns: 1fr; } }
+    .sw-code-pane textarea {
+      width: 100%; min-height: 340px; padding: 12px; border-radius: 9px; border: 1px solid #2b354f;
+      background: #0d111a; color: #e2e8f0; font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; resize: vertical;
+    }
+    .sw-preview-pane {
+      border-radius: 9px; border: 1px solid var(--border); background: #ffffff; padding: 8px; overflow: auto; max-height: 430px;
+    }
+    .sw-preview-pane svg { display: block; max-width: 100%; height: auto; }
+
+    /* ---------------- 2. GOV / ENTERPRISE BIDDING (Navy + Ivory + Vermilion Seal) ---------------- */
+    html[data-workspace="gov"] {
+      --bg: light-dark(#f3f1ea, #121722);
+      --panel: light-dark(#fffefb, #1a2130);
+      --panel-muted: light-dark(#f6f3eb, #232c3f);
+      --border: light-dark(#dcd6c8, #334059);
+      --border-strong: light-dark(#c2baa8, #48597a);
+      --brand: light-dark(#0f2942, #3b82f6);
+      --on-brand: #ffffff;
+    }
+    .gov-redline-banner {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 18px; border-radius: 12px; background: linear-gradient(135deg, #0f2942, #173b5e);
+      color: #f8fafc; box-shadow: 0 4px 16px rgba(15,41,66,.18);
+    }
+    .gov-blind-btn {
+      display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 7px 16px;
+      border-radius: 9px; font-size: 13.5px; font-weight: 750;
+      background: #fffbeb; color: #9a3412; border: 2px solid #f59e0b;
+    }
+    .gov-blind-btn[aria-pressed="true"] {
+      background: #065f46; color: #ecfdf5; border-color: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,.28);
+    }
+    .gov-shield-pill {
+      display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px;
+      font-size: 12px; font-weight: 700; background: #064e3b; color: #6ee7b7; border: 1px solid #10b981;
+    }
+    .gov-desk-grid {
+      display: grid; grid-template-columns: minmax(0, 1.82fr) minmax(296px, 0.84fr); gap: 16px; align-items: start;
+    }
+    @media (max-width: 1024px) { .gov-desk-grid { grid-template-columns: 1fr; } }
+    .gov-gates-card, .gov-table-card, .gov-compliance-paper {
+      border-radius: 12px; border: 1px solid var(--border); background: var(--panel); padding: 16px;
+    }
+    .gov-gate-rail {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 10px; padding: 12px 0 4px;
+    }
+    .gov-gate-node {
+      min-width: 0; position: relative; padding: 11px 12px; border-radius: 10px;
+      background: var(--panel-muted); border: 1px solid var(--border-strong);
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .gov-stage-table th, .gov-stage-table td { padding: 6px 5px; vertical-align: middle; }
+    .gov-stage-table input { min-width: 0; width: 100%; box-sizing: border-box; font-size: 12px; height: 28px; }
+    .gov-gate-node.is-mile { border-color: #c81e1e; background: light-dark(#fff5f5, #331820); }
+    .gov-diamond {
+      width: 13px; height: 13px; background: #c81e1e; transform: rotate(45deg); display: inline-block; margin-right: 4px;
+    }
+    .gov-compliance-paper {
+      position: sticky; top: 78px; border-top: 4px solid #0f2942;
+      box-shadow: 0 8px 24px rgba(15,41,66,.08);
+    }
+    .gov-seal-stamp {
+      position: absolute; top: 14px; right: 16px; padding: 4px 10px;
+      border: 2.5px double #c81e1e; border-radius: 6px; color: #c81e1e;
+      font-size: 12px; font-weight: 800; letter-spacing: 1px; transform: rotate(-7deg);
+      background: rgba(200,30,30,.05); pointer-events: none;
+    }
+    .gov-seal-stamp.is-pass { border-color: #047857; color: #047857; background: rgba(4,120,87,.06); }
+    .gov-check-list { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+    .gov-check-item { padding: 8px 10px; border-radius: 8px; background: var(--panel-muted); border-left: 3.5px solid #047857; }
+    .gov-check-item.is-fail { border-left-color: #c81e1e; background: light-dark(#fef2f2, #3b181e); }
+
+    /* ---------------- 3. SCIENTIFIC RESEARCH & NSFC GRANT (Academic Paper / LaTeX) ---------------- */
+    html[data-workspace="research"] {
+      --bg: light-dark(#f9f7f1, #111716);
+      --panel: light-dark(#ffffff, #182120);
+      --panel-muted: light-dark(#f2efe6, #212d2b);
+      --border: light-dark(#dfd9cb, #324340);
+      --border-strong: light-dark(#c5beae, #475e5a);
+      --brand: light-dark(#0f5132, #14b8a6);
+      --on-brand: #ffffff;
+    }
+    .res-serif { font-family: "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", Georgia, "Times New Roman", serif; }
+    .res-status-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 18px; border-radius: 12px; background: var(--panel);
+      border: 1px solid var(--border); border-left: 5px solid #0f5132;
+    }
+    .res-lamp {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 99px;
+      font-size: 12.5px; font-weight: 750;
+    }
+    .res-lamp.is-alert { background: light-dark(#fee2e2, #451217); color: light-dark(#991b1b, #fca5a5); border: 1px solid #ef4444; }
+    .res-lamp.is-ok { background: light-dark(#dcfce7, #103826); color: light-dark(#065f46, #6ee7b7); border: 1px solid #10b981; }
+    .res-upper-grid {
+      display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.85fr); gap: 16px; align-items: start;
+    }
+    @media (max-width: 1080px) { .res-upper-grid { grid-template-columns: 1fr; } }
+    .res-paper-card {
+      border-radius: 12px; border: 1px solid var(--border); background: var(--panel); padding: 18px;
+    }
+    #resVectorFigureBox svg { display: block; width: 100%; max-width: 100%; height: auto; }
+    .res-year-vol {
+      border-left: 3px solid #0f5132; padding-left: 14px; margin-bottom: 16px;
+    }
+    .res-year-vol:last-child { margin-bottom: 0; }
+    .res-year-head {
+      font-size: 15px; font-weight: 750; color: light-dark(#0f5132, #5eead4); margin-bottom: 8px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .res-task-item {
+      display: grid; grid-template-columns: minmax(170px, 1.5fr) 130px 72px 72px minmax(170px, 1.2fr) auto;
+      gap: 7px; align-items: center; padding: 7px 9px; border-radius: 8px;
+      background: var(--panel-muted); margin-bottom: 6px; font-size: 12.5px;
+    }
+    @media (max-width: 820px) { .res-task-item { grid-template-columns: 1fr 1fr; } }
+    .res-task-item input {
+      min-width: 0; width: 100%; height: 29px; padding: 3px 6px; border-radius: 5px;
+      border: 1px solid var(--border-strong); background: var(--panel); font-size: 12px;
+    }
+    .res-capsule {
+      display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px;
+      font-size: 11.5px; font-weight: 650; background: light-dark(#e6f4ea, #143d2b); color: light-dark(#0f5132, #86efac);
+      border: 1px solid color-mix(in srgb, #0f5132 25%, transparent);
+    }
+    /* LaTeX Three-Line Academic Table */
+    .res-latex-table {
+      width: 100%; min-width: 620px; border-collapse: collapse; font-size: 13px;
+      border-top: 2.2px solid var(--text); border-bottom: 2.2px solid var(--text);
+    }
+    .res-latex-table thead th {
+      padding: 9px 10px; border-bottom: 1.2px solid var(--text); text-align: center; font-weight: 700;
+    }
+    .res-latex-table thead th:first-child, .res-latex-table tbody td:first-child { text-align: left; }
+    .res-latex-table tbody td { padding: 8px 10px; text-align: center; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+    .res-latex-table tfoot td { padding: 8px 10px; text-align: center; border-top: 1.2px solid var(--text); font-weight: 700; }
+    .res-pm-over { background: light-dark(#fee2e2, #4c141b) !important; color: light-dark(#b91c1c, #fca5a5); font-weight: 800; }
+    .res-pm-safe { background: light-dark(#f0fdf4, #102e20); color: light-dark(#166534, #86efac); font-weight: 650; }
+
+    /* ---------------- 4. MANUFACTURING APS / MES (Industrial Titanium & Capacity Lamps) ---------------- */
+    html[data-workspace="manufacturing"] {
+      --bg: light-dark(#e9eef4, #0f141b);
+      --panel: light-dark(#ffffff, #171f2a);
+      --panel-muted: light-dark(#f1f5f9, #1f2a38);
+      --border: light-dark(#cbd5e1, #2e3c50);
+      --border-strong: light-dark(#94a3b8, #455873);
+      --brand: light-dark(#d97706, #f59e0b);
+      --on-brand: #ffffff;
+    }
+    .mfg-telemetry {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 10px;
+      padding: 12px 14px; border-radius: 12px; background: #131b26; color: #f1f5f9; border: 1px solid #2d3c52;
+    }
+    .mfg-lamp { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+    .mfg-lamp.green { background: #10b981; box-shadow: 0 0 8px #10b981; }
+    .mfg-lamp.amber { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+    .mfg-lamp.red { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
+    .mfg-card { border-radius: 12px; border: 1px solid var(--border); background: var(--panel); overflow: hidden; }
+    .mfg-wc-row {
+      display: grid; grid-template-columns: 220px minmax(0, 1fr); border-bottom: 1px solid var(--border);
+    }
+    .mfg-wc-info {
+      padding: 10px 12px; border-right: 1px solid var(--border); background: var(--panel-muted);
+      display: flex; flex-direction: column; gap: 4px; justify-content: center;
+    }
+    .mfg-wc-lane {
+      position: relative; min-height: 62px;
+      background-image: repeating-linear-gradient(to right, transparent 0 calc(8.333% - 1px), color-mix(in srgb, var(--border) 65%, transparent) calc(8.333% - 1px) 8.333%);
+    }
+    .mfg-wo-bar {
+      position: absolute; height: 26px; border-radius: 5px; display: flex; align-items: center;
+      background: #0284c7; color: #ffffff; font-size: 11.5px; font-weight: 700; overflow: hidden;
+      border: 1px solid rgba(255,255,255,.26); cursor: pointer; white-space: nowrap;
+      transition: left .22s ease, width .22s ease;
+    }
+    .mfg-wo-bar .setup-cap {
+      width: 12px; height: 100%; flex: none;
+      background: repeating-linear-gradient(45deg, #f59e0b 0 3px, #78350f 3px 6px);
+      border-right: 1px solid rgba(255,255,255,.5);
+    }
+    .mfg-wo-bar.is-rush { background: #d97706; }
+    .mfg-wo-bar.is-over {
+      background: #dc2626 !important; box-shadow: 0 0 0 2px rgba(239,68,68,.32);
+    }
+    .mfg-due-flag {
+      position: absolute; top: 4px; bottom: 4px; width: 2px; background: #ef4444; pointer-events: none;
+    }
+    .mfg-due-flag::after {
+      content: "🚩交期"; position: absolute; top: 0; left: 3px; font-size: 10px; font-weight: 800;
+      color: #ef4444; white-space: nowrap;
+    }
+    .mfg-hist-wrap { padding: 14px 16px; }
+    .mfg-hist-bars {
+      position: relative; height: 132px; display: flex; align-items: flex-end; gap: 3px;
+      padding-top: 22px; border-bottom: 1.5px solid var(--border-strong);
+    }
+    .mfg-hist-redline {
+      position: absolute; left: 0; right: 0; bottom: 76px; border-top: 1.5px dashed #ef4444; pointer-events: none; z-index: 2;
+    }
+    .mfg-hist-redline span {
+      position: absolute; right: 4px; top: -17px; font-size: 11px; font-weight: 800; color: #ef4444;
+      background: var(--panel); padding: 0 5px; border-radius: 4px;
+    }
+    .mfg-hbar {
+      flex: 1; min-width: 6px; border-radius: 3px 3px 0 0; background: #10b981; position: relative; transition: height .2s ease;
+    }
+    .mfg-hbar.is-warn { background: #f59e0b; }
+    .mfg-hbar.is-over { background: #ef4444; }
+
+    /* ---------------- 5. CONSTRUCTION BLUEPRINT DRAFTING ROOM ---------------- */
+    html[data-workspace="construction"] header.topbar {
+      background: light-dark(#0f2540, #0c1a2e); color: #f8fafc; border-bottom-color: #1e3a5f;
+    }
+    html[data-workspace="construction"] header.topbar :is(.brand, .segments > *, .btn.flat) { color: #f1f5f9; }
+    html[data-workspace="construction"] header.topbar nav.segments { background: rgba(255,255,255,.1); }
+    html[data-workspace="construction"] header.topbar nav.segments [aria-current] { background: #2563eb; color: #ffffff; }
+  </style>
 </head>
 <body>
   <!-- Lucide icons
@@ -762,33 +1170,82 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     </div>
     <div id="preview"></div>
   </dialog>
+  <dialog id="wsHolidayDialog" closedby="any" aria-labelledby="wsHolTitle">
+    <h2 id="wsHolTitle" style="margin:0 0 8px;font-size:18px;">项目工作日历与 2027 法定节假日设置</h2>
+    <p style="margin:0 0 12px;font-size:12.5px;color:var(--text-muted);">修改每周工作制与法定放假/调休补班区间后，关键路径与真实可交付日将实时自动重算（支持 Ctrl+Z 撤销）。</p>
+    <div style="display:grid;gap:12px;">
+      <label style="display:grid;gap:5px;font-size:13px;font-weight:600;">
+        每周工作制
+        <select id="wsHolWeek">
+          <option value="5">5 天标准双休制（周一至周五）</option>
+          <option value="6">6 天单休制（周日休息）</option>
+          <option value="7">7 天连续排程（无休）</option>
+        </select>
+      </label>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <button type="button" class="btn btn-sm btn-primary" id="wsBtn2027Shift">🇨🇳 一键填入 2027 法定节假日+调休补班</button>
+        <button type="button" class="btn btn-sm" id="wsBtn2027Pure">一键填入 2027 法定节假日（纯双休不调休）</button>
+        <button type="button" class="btn btn-sm" id="wsBtnHolClear">清空节假日</button>
+      </div>
+      <label style="display:grid;gap:5px;font-size:13px;font-weight:600;">
+        放假区间与补班日期（每行一条，+号开头代表调休上班日）
+        <textarea id="wsHolBreaks" rows="5" placeholder="2027-05-01~2027-05-05&#10;+2027-05-08&#10;2027-10-01~2027-10-07"></textarea>
+      </label>
+      <output id="wsHolErr" style="color:var(--crit);font-size:12.5px;font-weight:600;"></output>
+    </div>
+    <div class="edit-tools" style="justify-content:flex-end;margin-top:14px;">
+      <button type="button" class="btn" id="wsBtnHolCancel">取消</button>
+      <button type="button" class="btn btn-primary" id="wsBtnHolApply">应用工作日历</button>
+    </div>
+  </dialog>
+
   <header class="topbar">
     <div class="bar-inner">
-      <div class="brand">
-        <svg class="logo" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
-          <path d="M7 3h28L19 21H9L20 9H2zM29 33H1l16-18h10L16 27h18z"/>
-          <path fill="#f67939" d="M4 12h9l-5 6H0zM32 24h-9l5-6h8z"/>
-        </svg>
-        OpenZebra
+      <div class="ws-nav-cluster">
+        <button type="button" class="btn-back-portal hide-on-portal" id="btnBackPortal" title="返回 OpenZebra 五大行业工作台门户大厅">
+          ← 返回五大门户主页
+        </button>
+        <div class="brand" id="brandHomeBtn" style="cursor:pointer" title="OpenZebra 五大门户主页">
+          <svg class="logo" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
+            <path d="M7 3h28L19 21H9L20 9H2zM29 33H1l16-18h10L16 27h18z"/>
+            <path fill="#f67939" d="M4 12h9l-5 6H0zM32 24h-9l5-6h8z"/>
+          </svg>
+          OpenZebra
+        </div>
+        <select id="wsQuickSelect" class="ws-quick-select hide-on-portal" aria-label="快速切换专业工作台">
+          <option value="software">💻 软件与 AI 研发工作台</option>
+          <option value="gov">🏛️ 政企招投标与集成审阅台</option>
+          <option value="research">🎓 科研课题与基金立项工作台</option>
+          <option value="manufacturing">🏭 制造业生产与运营调度台</option>
+          <option value="construction">🏗️ 土木基建与蓝图工作台</option>
+        </select>
       </div>
-      <nav aria-label="工作台" class="segments">
+      <nav aria-label="工作台" class="segments only-construction">
         <a href="#plan" aria-current="location"><svg class="icon" aria-hidden="true"><use href="#oz-PanelsTopLeft"/></svg> 计划编制</a>
         <a href="#drawings"><svg class="icon" aria-hidden="true"><use href="#oz-Layers"/></svg> <span id="lblNavDrawings">图纸预览</span></a>
       </nav>
       <div class="tools">
-        <button class="btn flat" id="btnOpenAiTpl" aria-label="智能排期" title="按工程模板智能排期"><svg class="icon" aria-hidden="true"><use href="#oz-Sparkles"/></svg> <span>智能排期</span></button>
-        <details class="menu">
+        <!-- Modern Workspaces (Modules 1-4) Universal Action Strip: 0 construction/CAD vocabulary! -->
+        <button type="button" class="btn btn-sm only-modern-ws" id="wsUndoBtn" title="撤销上一步 (Ctrl+Z)">↶ 撤销</button>
+        <button type="button" class="btn btn-sm only-modern-ws" id="wsRedoBtn" title="重做 (Ctrl+Y)">↷ 重做</button>
+        <button type="button" class="btn btn-sm only-modern-ws" id="wsHolidayBtn" title="配置工作周制与 2027 中国法定节假日">🇨🇳 2027节假日</button>
+        <button type="button" class="btn btn-sm only-modern-ws" id="wsImportBtn" title="导入本地排期文件 (.json / .csv / .xlsx / .mmd)">📂 导入数据</button>
+        <button type="button" class="btn btn-sm only-modern-ws" id="wsSaveJsonBtn" title="保存当前工作台完整项目 JSON">💾 保存 JSON</button>
+
+        <!-- Construction-exclusive Topbar Menus -->
+        <button class="btn flat only-construction" id="btnOpenAiTpl" aria-label="智能排期" title="按工程模板智能排期"><svg class="icon" aria-hidden="true"><use href="#oz-Sparkles"/></svg> <span>智能排期</span></button>
+        <details class="menu only-construction" id="menuImportConst">
           <summary class="btn"><svg class="icon" aria-hidden="true"><use href="#oz-Upload"/></svg> 导入 <svg class="icon" aria-hidden="true"><use href="#oz-ChevronDown"/></svg></summary>
           <div class="flyout">
             <button class="btn" id="chooseFile"><svg class="icon" aria-hidden="true"><use href="#oz-FolderOpen"/></svg> 打开本地文件</button>
-            <input id="fileImportInput" type="file" accept=".mpp,.xer,.gzp,.zpet,.xlsx,.csv,.tsv,.mmd,.mermaid,.md,.txt,.xml,.json" hidden>
             <button class="btn" id="btnPasteExcel"><svg class="icon" aria-hidden="true"><use href="#oz-ClipboardPaste"/></svg> 粘贴 Excel / Mermaid 甘特</button>
             <button class="btn" id="btnOpenBoqMenu"><svg class="icon" aria-hidden="true"><use href="#oz-BarChart3"/></svg> 导入工程量清单挂量 <small>BoQ</small></button>
             <p>可直接拖入 Project (.mpp/.xml)、P6 (.xer)、斑马开放包 (.gzp)、Excel、CSV、Mermaid (.mmd) 或 JSON。</p>
             <label><input type="checkbox" id="chkAutoLink" checked> 自动推导空白前置关系</label>
           </div>
         </details>
-        <details class="menu">
+        <input id="fileImportInput" type="file" accept=".mpp,.xer,.gzp,.zpet,.xlsx,.csv,.tsv,.mmd,.mermaid,.md,.txt,.xml,.json" hidden>
+        <details class="menu only-construction" id="menuExportConst">
           <summary class="btn btn-primary"><svg class="icon" aria-hidden="true"><use href="#oz-Download"/></svg> 导出 <svg class="icon" aria-hidden="true"><use href="#oz-ChevronDown"/></svg></summary>
           <div class="flyout">
             <button class="btn" id="btnSaveJson"><svg class="icon" aria-hidden="true"><use href="#oz-Save"/></svg> 保存项目 <small>JSON</small></button>
@@ -810,7 +1267,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     </div>
   </header>
 
-  <div id="dropZone" class="no-print"><svg class="icon" aria-hidden="true"><use href="#oz-Upload"/></svg> 松开以导入计划文件</div>
+  <div id="dropZone" class="no-print"><svg class="icon" aria-hidden="true"><use href="#oz-Upload"/></svg> 松开以智能识别并导入排期文件</div>
   <dialog id="projectDialog" closedby="any" aria-labelledby="projectHeading">
     <div class="card-head">
       <h2 class="card-title" id="projectHeading">工程设置</h2>
@@ -861,7 +1318,613 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
   </dialog>
   <output hidden id="dragTip"></output>
 
-  <main class="workspace" id="plan">
+  <!-- =====================================================================
+       0. PORTAL HOME HUB (DEFAULT LANDING — 5 DISTINCT PRODUCT ENTRY CARDS)
+       ===================================================================== -->
+  <main id="portalHub" class="portal-hub no-print" data-ws-panel="portal" aria-label="OpenZebra 五大行业专业工作台门户大厅">
+    <section class="portal-hero">
+      <div>
+        <div class="portal-hero-badges" style="margin-bottom:10px;">
+          <span class="portal-pill">🦓 OpenZebra v3.0 正式版</span>
+          <span class="portal-pill">100% 纯 Rust + 零依赖单文件双核引擎</span>
+          <span class="portal-pill">双模式排人力与有限产能白盒求解</span>
+        </div>
+        <h1>五大行业专属排工期 · 排人力 · 排产能专业工作台</h1>
+        <p>拒绝千篇一律的通用表格套壳——基于同一套毫秒级 CPM 关键路径与资源约束数学内核，为五大高频专业场景量身打造五套截然不同的领域专属交互架构与合规交付件。</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn" id="portalResumeDraftBtn" hidden>⏱ 继续上次本机草稿 →</button>
+      </div>
+    </section>
+
+    <section class="portal-grid" aria-label="五大专业工作台入口">
+      <!-- Card 1: Software & AI R&D -->
+      <article class="portal-card" data-ws-card="software">
+        <svg class="portal-thumb" viewBox="0 0 280 94" aria-hidden="true">
+          <rect x="8" y="10" width="264" height="74" rx="7" fill="#0f1422"/>
+          <text x="16" y="26" fill="#94a3b8" font-size="9" font-family="monospace">@张三·后端</text>
+          <rect x="74" y="16" width="84" height="13" rx="3.5" fill="#6366f1"/>
+          <rect x="164" y="16" width="96" height="13" rx="3.5" fill="#38bdf8"/>
+          <text x="16" y="48" fill="#fda4af" font-size="9" font-family="monospace">@李四·AI(200%)</text>
+          <rect x="86" y="38" width="92" height="13" rx="3.5" fill="#e11d48"/>
+          <rect x="118" y="44" width="98" height="11" rx="3.5" fill="#fb7185" fill-opacity=".82"/>
+          <text x="16" y="71" fill="#86efac" font-size="9" font-family="monospace">Mermaid ⇄ P85</text>
+          <rect x="86" y="61" width="174" height="12" rx="3" fill="#1e293b" stroke="#475569"/>
+          <text x="94" y="70" fill="#a5b4fc" font-size="8.5" font-family="monospace">gantt · Sprint 1~3 · 0 Clash</text>
+        </svg>
+        <header>
+          <span class="portal-eyebrow">Linear / Vercel 极客工程风</span>
+          <h2>💻 软件与 AI 研发排期工作台</h2>
+          <p class="portal-persona">适用人群：研发总监 · AI Agent 团队 · Tech Lead · 敏捷 PM</p>
+        </header>
+        <ul class="portal-pains">
+          <li><strong>负责人泳道看板</strong>：按具体人名与 <code>0.5 FTE</code> 兼职分泳道，斜纹高亮 200% 分身撞车并一键排队算真实发版日</li>
+          <li><strong>Sprint × PERT 三点估时</strong>：校准乐观偏差，同步给出 <code>P50 / P85</code> 承诺上线日与 <code>Mermaid gantt</code> 双向实时代码分屏</li>
+        </ul>
+        <div class="portal-tpl-box" aria-label="软件研发内置模板">
+          <button type="button" class="portal-tpl-chip" data-portal-ws="software" data-portal-tpl="ai_agent">⚡ AI Agent/RAG 平台</button>
+          <button type="button" class="portal-tpl-chip" data-portal-ws="software" data-portal-tpl="saas_product">SaaS 双周冲刺</button>
+          <button type="button" class="portal-tpl-chip" data-portal-ws="software" data-portal-tpl="mobile_app">跨端 App 发版</button>
+        </div>
+        <footer>
+          <button type="button" class="portal-enter-btn" data-enter-ws="software">进入软件研发工作台 →</button>
+        </footer>
+      </article>
+
+      <!-- Card 2: Gov & Enterprise Bidding -->
+      <article class="portal-card" data-ws-card="gov">
+        <svg class="portal-thumb" viewBox="0 0 280 94" aria-hidden="true">
+          <rect x="8" y="10" width="264" height="74" rx="7" fill="#fffdf7" stroke="#cbd5e1"/>
+          <line x1="24" y1="34" x2="182" y2="34" stroke="#0f2942" stroke-width="2"/>
+          <polygon points="36,27 43,34 36,41 29,34" fill="#c81e1e"/>
+          <polygon points="84,27 91,34 84,41 77,34" fill="#0f2942"/>
+          <polygon points="132,27 139,34 132,41 125,34" fill="#0f2942"/>
+          <polygon points="176,27 183,34 176,41 169,34" fill="#c81e1e"/>
+          <text x="24" y="55" fill="#0f2942" font-size="9" font-weight="bold">招标红线 180d ｜ 当前 95d ✓</text>
+          <rect x="24" y="62" width="112" height="14" rx="4" fill="#065f46"/>
+          <text x="31" y="72" fill="#ecfdf5" font-size="8.5" font-weight="bold">🛡️ 暗标零实名脱敏通过</text>
+          <rect x="196" y="20" width="66" height="52" rx="5" fill="none" stroke="#c81e1e" stroke-width="1.6" stroke-dasharray="3 2"/>
+          <text x="205" y="45" fill="#c81e1e" font-size="9.5" font-weight="bold">合规审讫</text>
+          <text x="206" y="59" fill="#64748b" font-size="8">等保/初终验</text>
+        </svg>
+        <header>
+          <span class="portal-eyebrow">商务标书与合规审阅台风</span>
+          <h2>🏛️ 政企招投标与系统集成工作台</h2>
+          <p class="portal-persona">适用人群：解决方案架构师 · 投标经理 · 政企集成交付总监</p>
+        </header>
+        <ul class="portal-pains">
+          <li><strong>开标废标红线 + 一键暗标脱敏</strong>：实时比对招标总工期上限与试运行期，一键将全表实名/企业名替换为规范岗位代号</li>
+          <li><strong>钻石里程碑轴 + 右侧常驻合规自检单</strong>：串联等保三级测评、初验/终验付款节点与驻场人月资质社保联动表</li>
+        </ul>
+        <div class="portal-tpl-box" aria-label="政企招投标内置模板">
+          <button type="button" class="portal-tpl-chip" data-portal-ws="gov" data-portal-tpl="smart_campus">🏛️ 智慧政务集成</button>
+          <button type="button" class="portal-tpl-chip" data-portal-ws="gov" data-portal-tpl="xinchuang_mig">信创与等保三级</button>
+          <button type="button" class="portal-tpl-chip" data-portal-ws="gov" data-portal-tpl="data_gov">政务数据中台</button>
+        </div>
+        <footer>
+          <button type="button" class="portal-enter-btn" data-enter-ws="gov">进入招投标合规审阅台 →</button>
+        </footer>
+      </article>
+
+      <!-- Card 3: Scientific Research & NSFC Grant -->
+      <article class="portal-card" data-ws-card="research">
+        <svg class="portal-thumb" viewBox="0 0 280 94" aria-hidden="true">
+          <rect x="8" y="10" width="264" height="74" rx="7" fill="#fcfbf7" stroke="#cbd5e1"/>
+          <line x1="18" y1="22" x2="152" y2="22" stroke="#0f5132" stroke-width="2"/>
+          <text x="18" y="35" fill="#0f5132" font-size="9" font-weight="bold">第1年度 · 机理建模</text>
+          <rect x="98" y="26" width="54" height="12" rx="6" fill="#dcfce7"/><text x="103" y="35" fill="#0f5132" font-size="8">SCI论文×2</text>
+          <text x="18" y="53" fill="#0f5132" font-size="9" font-weight="bold">第2年度 · 算法验证</text>
+          <rect x="98" y="44" width="54" height="12" rx="6" fill="#dcfce7"/><text x="103" y="53" fill="#0f5132" font-size="8">发明专利×1</text>
+          <line x1="164" y1="20" x2="262" y2="20" stroke="#111827" stroke-width="1.5"/>
+          <line x1="164" y1="32" x2="262" y2="32" stroke="#111827" stroke-width=".8"/>
+          <text x="166" y="29" fill="#111827" font-size="8" font-weight="bold">成员   Y1   Y2   Y3</text>
+          <rect x="190" y="35" width="22" height="13" fill="#fee2e2"/><text x="166" y="45" fill="#991b1b" font-size="8" font-weight="bold">副教授 14m  8m   6m</text>
+          <text x="166" y="61" fill="#065f46" font-size="8">博士生 10m  10m  9m</text>
+          <line x1="164" y1="70" x2="262" y2="70" stroke="#111827" stroke-width="1.5"/>
+        </svg>
+        <header>
+          <span class="portal-eyebrow">NSFC 基金申请书 / LaTeX 论文风</span>
+          <h2>🎓 科研课题与基金立项工作台</h2>
+          <p class="portal-persona">适用人群：高校课题负责人 PI · 自科基金申报人 · 重点研发子课题骨干</p>
+        </header>
+        <ul class="portal-pains">
+          <li><strong>年度分卷计划 × 考核成果胶囊</strong>：按第 1~4 年度排布研究内容，行内挂接 <code>SCI论文 / 发明专利 / 样机</code> 并直出论文级矢量路线图</li>
+          <li><strong>国家基金 12 人月/年形审热力矩阵</strong>：LaTeX 三线表自动标红单人单年 <code>&gt;12 人月</code> 超限风险并支持一键合规匀平</li>
+        </ul>
+        <div class="portal-tpl-box" aria-label="科研课题内置模板">
+          <button type="button" class="portal-tpl-chip" data-portal-ws="research" data-portal-tpl="nsfc_topic">🎓 国家自科基金</button>
+          <button type="button" class="portal-tpl-chip" data-portal-ws="research" data-portal-tpl="univ_ent_joint">重点研发/产学研</button>
+          <button type="button" class="portal-tpl-chip" data-portal-ws="research" data-portal-tpl="thesis_capstone">硕博课题攻关</button>
+        </div>
+        <footer>
+          <button type="button" class="portal-enter-btn" data-enter-ws="research">进入科研基金立项台 →</button>
+        </footer>
+      </article>
+
+      <!-- Card 4: Manufacturing APS & Operations -->
+      <article class="portal-card" data-ws-card="manufacturing">
+        <svg class="portal-thumb" viewBox="0 0 280 94" aria-hidden="true">
+          <rect x="8" y="10" width="264" height="74" rx="7" fill="#131b26"/>
+          <text x="15" y="25" fill="#cbd5e1" font-size="8.5" font-family="monospace">SMT线#1</text>
+          <rect x="64" y="16" width="76" height="11" rx="2.5" fill="#0284c7"/>
+          <rect x="148" y="16" width="84" height="11" rx="2.5" fill="#10b981"/>
+          <text x="15" y="41" fill="#fbbf24" font-size="8.5" font-family="monospace">CNC加工</text>
+          <rect x="74" y="32" width="90" height="11" rx="2.5" fill="#d97706"/>
+          <line x1="62" y1="60" x2="262" y2="60" stroke="#ef4444" stroke-dasharray="3 2"/>
+          <rect x="68" y="62" width="14" height="15" fill="#10b981"/>
+          <rect x="88" y="50" width="14" height="27" fill="#ef4444"/>
+          <rect x="108" y="52" width="14" height="25" fill="#ef4444"/>
+          <rect x="128" y="59" width="14" height="18" fill="#f59e0b"/>
+          <rect x="148" y="64" width="14" height="13" fill="#10b981"/>
+          <text x="172" y="73" fill="#fca5a5" font-size="8.5" font-family="monospace">&gt;100% 有限产能削峰</text>
+        </svg>
+        <header>
+          <span class="portal-eyebrow">工业 APS 机台有限产能看板风</span>
+          <h2>🏭 制造业生产与运营排程工作台</h2>
+          <p class="portal-persona">适用人群：工厂计划物控 PMC · 车间生产调度 · 硬件试产运营经理</p>
+        </header>
+        <ul class="portal-pains">
+          <li><strong>工作中心工单排程板</strong>：按 <code>SMT贴片 / CNC加工 / 总装老化</code> 产线分行展示换线准备 Setup、急单标记与交期红线旗标</li>
+          <li><strong>底部实时机台负荷红柱图</strong>：超 <code>100%</code> 满载红柱报警，一键有限产能自动排产削峰并输出白盒调单解释清单</li>
+        </ul>
+        <div class="portal-tpl-box" aria-label="制造排产内置模板">
+          <button type="button" class="portal-tpl-chip" data-portal-ws="manufacturing" data-portal-tpl="mfg_order">🏭 非标装备APS排产</button>
+          <button type="button" class="portal-tpl-chip" data-portal-ws="manufacturing" data-portal-tpl="product_launch">新品试产与发布</button>
+          <button type="button" class="portal-tpl-chip" data-portal-ws="manufacturing" data-portal-tpl="org_rollout">供应链履约落地</button>
+        </div>
+        <footer>
+          <button type="button" class="portal-enter-btn" data-enter-ws="manufacturing">进入制造 APS 调度台 →</button>
+        </footer>
+      </article>
+
+      <!-- Card 5: Civil & Construction Engineering -->
+      <article class="portal-card" data-ws-card="construction">
+        <svg class="portal-thumb" viewBox="0 0 280 94" aria-hidden="true">
+          <rect x="8" y="10" width="264" height="74" rx="7" fill="#ffffff" stroke="#94a3b8"/>
+          <circle cx="34" cy="36" r="10" fill="#fff" stroke="#dc2626" stroke-width="2"/><text x="31" y="39" fill="#dc2626" font-size="9" font-weight="bold">1</text>
+          <line x1="44" y1="36" x2="112" y2="36" stroke="#dc2626" stroke-width="2.4"/>
+          <circle cx="122" cy="36" r="10" fill="#fff" stroke="#dc2626" stroke-width="2"/><text x="119" y="39" fill="#dc2626" font-size="9" font-weight="bold">2</text>
+          <line x1="132" y1="36" x2="206" y2="36" stroke="#dc2626" stroke-width="2.4"/>
+          <path d="M44 42 L68 62 L138 62" fill="none" stroke="#1e293b" stroke-width="1.5"/>
+          <path d="M138 62 q4 -5 8 0 t8 0 t8 0 t8 0" fill="none" stroke="#1e293b" stroke-width="1.3"/>
+          <line x1="170" y1="62" x2="206" y2="42" stroke="#475569" stroke-width="1.3" stroke-dasharray="3 2"/>
+          <circle cx="216" cy="36" r="10" fill="#fff" stroke="#dc2626" stroke-width="2"/><text x="213" y="39" fill="#dc2626" font-size="9" font-weight="bold">4</text>
+          <rect x="200" y="56" width="62" height="18" rx="3" fill="#0f2540"/><text x="207" y="68" fill="#fff" font-size="8.5" font-weight="bold">AutoCAD .dxf</text>
+        </svg>
+        <header>
+          <span class="portal-eyebrow">国标 JGJ/T 121 双代号蓝图与 CAD 制图风</span>
+          <h2>🏗️ 工程建设与施工组织工作台</h2>
+          <p class="portal-persona">适用人群：项目总工 · 施组方案工程师 · 工程进度与造价人员</p>
+        </header>
+        <ul class="portal-pains">
+          <li><strong>国标红黑双代号时标网络图</strong>：自动拓扑节点编号、关键粗红线、自由时差波形线、虚工作箭线与前锋线实际进度拉直纠偏</li>
+          <li><strong>原生工程格式与 CAD 交付</strong>：浏览器离线直读 <code>.mpp / P6 .xer / .gzp</code>，直出分层可编辑 <code>AutoCAD (.dxf)</code> 与 A0~A4 施组附图</li>
+        </ul>
+        <div class="portal-tpl-box" aria-label="工程建设内置模板">
+          <button type="button" class="portal-tpl-chip" data-portal-ws="construction" data-portal-tpl="tunnel">🏗️ 600m 隧洞钻爆</button>
+          <button type="button" class="portal-tpl-chip" data-portal-ws="construction" data-portal-tpl="pit">深基坑围护开挖</button>
+          <button type="button" class="portal-tpl-chip" data-portal-ws="construction" data-portal-tpl="building">房建主体穿插</button>
+        </div>
+        <footer>
+          <button type="button" class="portal-enter-btn" data-enter-ws="construction">进入工程蓝图制图台 →</button>
+        </footer>
+      </article>
+    </section>
+
+    <section class="portal-dropzone" id="portalSmartDrop" aria-label="全局文件智能识别入口">
+      <div style="display:flex;align-items:center;gap:14px;min-width:0;">
+        <div style="width:44px;height:44px;border-radius:11px;background:var(--panel-muted);border:1px solid var(--border-strong);display:grid;place-items:center;font-size:21px;flex:none;">📂</div>
+        <div>
+          <strong style="font-size:15px;display:block;">拖入任意已有排期文件，自动识别行业并直达对应工作台</strong>
+          <span style="font-size:12.5px;color:var(--text-muted);">原生支持 <code>Mermaid (.mmd)</code>、<code>Excel (.xlsx)</code>、<code>CSV / TSV</code>、<code>MS Project (.mpp / .xml)</code>、<code>Primavera P6 (.xer)</code>、<code>.gzp</code> 与 <code>.json</code></span>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input id="portalFileInput" type="file" accept=".mpp,.xer,.gzp,.zpet,.xlsx,.csv,.tsv,.mmd,.mermaid,.md,.txt,.xml,.json" hidden>
+        <button type="button" class="btn btn-primary" id="portalPickFileBtn">选择本地文件智能打开…</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- =====================================================================
+       1. MODULE 1: 💻 SOFTWARE & AI R&D WORKSPACE (Linear / Vercel Geek UI)
+       ===================================================================== -->
+  <main id="wsSoftware" class="ws-shell ws-software no-print" data-ws-panel="software" hidden aria-label="软件与 AI 研发排期工作台">
+    <section class="sw-top-band" id="swTelemetryBar">
+      <div class="sw-stat-card">
+        <div class="sw-stat-lbl"><span>迭代冲刺周期</span><span class="sw-pill indigo" id="swSprintBadge">Sprint 1</span></div>
+        <div class="sw-stat-val sw-mono" id="swProjTitleEditable" style="font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+        <div style="font-size:12px;color:var(--text-muted);" id="swCycleSpan" class="sw-mono"></div>
+      </div>
+      <div class="sw-stat-card">
+        <div class="sw-stat-lbl"><span>PERT P50 vs P85 发版把握度</span><span class="sw-pill indigo" id="swNetDaysPill">净 0 工作日</span></div>
+        <div class="sw-stat-val sw-mono" id="swPertDates" style="font-size:16px;"></div>
+        <div style="font-size:12px;color:var(--text-muted);" id="swPertSub">扣除站会/CR专注度与联调波动高置信上线日</div>
+      </div>
+      <div class="sw-stat-card">
+        <div class="sw-stat-lbl"><span>团队成员分身撞车雷达</span><span class="sw-pill ok" id="swClashPill">0 撞车</span></div>
+        <div class="sw-stat-val" id="swClashHeadline" style="font-size:15px;"></div>
+        <div style="font-size:12px;color:var(--text-muted);" id="swEffortHeadline" class="sw-mono"></div>
+      </div>
+      <div class="sw-stat-card" style="justify-content:space-between;">
+        <div class="sw-stat-lbl"><span>双模式排人力引擎</span><span class="sw-mono" style="font-size:11px;">CPM + RCS</span></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button type="button" class="btn btn-sm btn-primary" id="swBtnHardQueue" title="严格死守每人 ≤1.0 FTE 及岗位人数上限，自动把同一泳道重叠任务排队错开，算出不招人真实上线日">⚡ 锁死人数硬上限自动排队算真实发版日</button>
+          <button type="button" class="btn btn-sm" id="swBtnZeroDelay" title="锁死发版死线不动，仅平移有自由时差任务；关键任务仍超编时输出人力缺口清单">🛡️ 保死线零延误错峰</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="swExplainLog" class="explain-log" role="status" hidden></div>
+
+    <div class="sw-mode-bar">
+      <div class="sw-tablist" role="tablist" aria-label="研发工作台专属视图" id="swViewTabs">
+        <button type="button" role="tab" class="sw-tab" data-sw-view="swimlane" aria-selected="true">视图 A · 负责人/角色泳道排期板</button>
+        <button type="button" role="tab" class="sw-tab" data-sw-view="pert" aria-selected="false">视图 B · Sprint 容量矩阵 × PERT 三点估算器</button>
+        <button type="button" role="tab" class="sw-tab" data-sw-view="mermaid" aria-selected="false">视图 C · Mermaid gantt 双向实时分屏</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:7px;align-items:center;">
+        <input type="text" id="swNameInput" aria-label="研发项目名称" style="height:31px;padding:3px 9px;border-radius:6px;border:1px solid var(--border-strong);background:var(--panel-muted);font-size:12.5px;width:230px;" placeholder="输入研发项目/版本名称">
+        <input type="date" id="swStartInput" aria-label="Sprint启动日期" class="sw-mono" style="height:31px;padding:3px 7px;border-radius:6px;border:1px solid var(--border-strong);background:var(--panel-muted);font-size:12.5px;">
+        <button type="button" class="btn btn-sm btn-primary" id="swBtnQuickAddTask">+ 新增研发任务</button>
+      </div>
+    </div>
+
+    <!-- Software View A: Assignee Swimlane Board -->
+    <section class="sw-board-card" id="swPanelSwimlane" role="tabpanel" aria-label="负责人与角色泳道排期板">
+      <div class="sw-board-scroll">
+        <div class="sw-lane-grid" id="swSwimlaneGrid"></div>
+      </div>
+      <div class="sw-inspector" id="swTaskInspector" aria-label="选中研发任务属性实时编辑器">
+        <label>任务模块名称<input type="text" id="swInspName" placeholder="如：RAG 混合检索重排管线"></label>
+        <label>负责人 / 岗位角色<input type="text" id="swInspRole" placeholder="如：张三 或 李四 · AI算法"></label>
+        <label>投入 FTE (支持 0.5 兼职)<input type="number" id="swInspFte" min="0" max="100" step="0.5" class="sw-mono"></label>
+        <label>工作量 (人天，自动折算工期)<input type="number" id="swInspEffort" min="0" max="5000" step="0.5" class="sw-mono" placeholder="选填人天"></label>
+        <label>持续工期 (工作日)<input type="number" id="swInspDur" min="0" max="1000" step="1" class="sw-mono"></label>
+        <label>前置依赖 (如 2, 3SS+2)<input type="text" id="swInspPred" class="sw-mono" placeholder="如 2 或 3SS+2"></label>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn btn-sm" id="swInspAddAfter">+ 同泳道续接任务</button>
+          <button type="button" class="btn btn-sm" id="swInspDelete" style="color:var(--crit);">删除</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Software View B: Sprint Capacity Matrix x PERT 3-Point Estimator -->
+    <section class="sw-board-card" id="swPanelPert" role="tabpanel" aria-label="Sprint容量矩阵与PERT三点估算器" hidden>
+      <div class="sw-sprint-bars" id="swSprintWaterlines"></div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);">
+        <span style="font-size:12.5px;color:var(--text-muted);">行内直接调整 <strong>乐观 O / 最可能 M / 悲观 P</strong> 或 <strong>工作量(人天) ÷ 投入 FTE</strong>，实时折算期望工期 <code class="sw-mono">E = (O + 4M + P) / 6</code></span>
+        <button type="button" class="btn btn-sm btn-primary" id="swBtnApplyAllPert">⚡ 一键将 PERT 期望工期全部写入排期</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="dlg-table" style="margin:0;width:100%;">
+          <thead>
+            <tr>
+              <th>#</th><th>研发任务 / 模块</th><th>负责人 / 角色</th><th>投入 FTE</th><th>工作量(人天)</th>
+              <th>乐观 O(天)</th><th>最可能 M(天)</th><th>悲观 P(天)</th><th>PERT 期望 E</th><th>标准差 σ</th><th>前置依赖</th><th>排期起止</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="swPertTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Software View C: Mermaid Gantt Bidirectional Split Editor -->
+    <section class="sw-board-card" id="swPanelMermaid" role="tabpanel" aria-label="Mermaid gantt 双向实时分屏编辑器" hidden>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);">
+        <span style="font-size:12.5px;font-weight:650;">左侧直接编写或粘贴 GitHub / 飞书 / Notion <code class="sw-mono">Mermaid gantt</code> 代码，右侧矢量路线图与泳道看板实时双向同步</span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn btn-sm" id="swBtnCopyMermaid">📋 复制代码</button>
+          <button type="button" class="btn btn-sm btn-primary" id="swBtnApplyMermaid">⚡ 解析代码并同步至看板</button>
+        </div>
+      </div>
+      <div class="sw-mermaid-split">
+        <div class="sw-code-pane">
+          <textarea id="swMermaidInput" aria-label="Mermaid gantt 实时代码编辑器" spellcheck="false"></textarea>
+          <div id="swMermaidStatus" style="margin-top:6px;font-size:12px;color:var(--text-muted);" class="sw-mono">✓ 双向同步已就绪</div>
+        </div>
+        <div class="sw-preview-pane" id="swMermaidPreviewBox" aria-label="实时矢量路线图预览"></div>
+      </div>
+    </section>
+
+    <!-- Software Exclusive Delivery Bar (ZERO CAD/Construction terms!) -->
+    <footer class="ws-delivery-bar" id="swDeliveryBar" aria-label="软件研发专属交付导出栏">
+      <div style="font-size:12.5px;color:var(--text-muted);">
+        <strong>研发敏捷交付物导出</strong> · 无缝对接 GitHub Markdown、Jira / 飞书项目看板与团队日历
+      </div>
+      <div class="ws-delivery-actions">
+        <button type="button" class="btn btn-sm btn-primary" id="swExpMermaid">导出 Mermaid (.mmd)</button>
+        <button type="button" class="btn btn-sm" id="swExpJiraCsv">导出 Jira / 飞书任务 (.csv)</button>
+        <button type="button" class="btn btn-sm" id="swExpIcs">导出日历订阅 (.ics)</button>
+        <button type="button" class="btn btn-sm" id="swExpRoadmapSvg">导出矢量路线图 (.svg)</button>
+        <button type="button" class="btn btn-sm" id="swExpJson">保存项目 (.json)</button>
+      </div>
+    </footer>
+  </main>
+
+  <!-- =====================================================================
+       2. MODULE 2: 🏛️ GOV & ENTERPRISE BIDDING WORKSPACE (Bid Review Desk)
+       ===================================================================== -->
+  <main id="wsGov" class="ws-shell ws-gov no-print" data-ws-panel="gov" hidden aria-label="政企招投标与系统集成工作台">
+    <section class="gov-redline-banner" id="govRedlineBar">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;">
+        <div>
+          <div style="font-size:11.5px;opacity:.82;font-weight:600;">技术标进度承诺与废标红线核验台</div>
+          <input id="govProjTitleIn" type="text" aria-label="投标项目名称" style="margin-top:3px;min-width:260px;padding:4px 9px;border-radius:6px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.1);color:#fff;font-size:15px;font-weight:700;">
+        </div>
+        <div style="display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.1);padding:6px 11px;border-radius:8px;">
+          <label for="govBidLimitIn" style="font-size:12.5px;">招标工期上限(日历天)</label>
+          <input id="govBidLimitIn" type="number" min="10" max="3650" value="120" style="width:74px;padding:3px 6px;border-radius:5px;border:1px solid rgba(255,255,255,.35);background:#0b1f33;color:#fff;font-weight:700;">
+          <span id="govBidLimitVerdict" style="font-size:12.5px;font-weight:750;"></span>
+        </div>
+        <span id="govHolidayStatusPill" style="font-size:12px;padding:5px 10px;border-radius:99px;background:rgba(255,255,255,.12);"></span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+        <button type="button" class="gov-blind-btn" id="govBlindBidToggle" aria-pressed="false">
+          🔒 暗标一键脱敏模式：未开启
+        </button>
+        <span class="gov-shield-pill" id="govBlindShield" hidden>🛡️ 暗标零实名通过</span>
+        <button type="button" class="btn btn-sm" id="govBtnHardQueue" style="background:#f8fafc;color:#0f2942;font-weight:700;">⚡ 按驻场人数上限排队顺延</button>
+      </div>
+    </section>
+
+    <div id="govExplainLog" class="explain-log" role="status" hidden></div>
+
+    <div class="gov-desk-grid">
+      <div style="display:flex;flex-direction:column;gap:14px;min-width:0;">
+        <!-- Upper: Diamond Milestone Gate Timeline -->
+        <section class="gov-gates-card" aria-label="阶段里程碑验收大门进度轴">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+            <strong style="font-size:15px;">◆ 商务合同与技术标关键里程碑验收大门进度轴</strong>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-sm" id="govBtnAddGate">+ 新增验收里程碑大门</button>
+              <button type="button" class="btn btn-sm btn-primary" id="govBtnAddStageTask">+ 新增阶段实施项</button>
+            </div>
+          </div>
+          <div class="gov-gate-rail" id="govMilestoneGates"></div>
+        </section>
+
+        <!-- Lower: Staged Deliverables & Role Person-Month Detail Table -->
+        <section class="gov-table-card" aria-label="分阶段交付物与拟派岗位人月投入明细表">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+            <div>
+              <strong style="font-size:15px;">分阶段交付物、拟派岗位驻场 FTE 与人月投入承诺明细表</strong>
+              <div style="font-size:12px;color:var(--text-muted);">直接编辑阶段工作项、验收交付物、拟派岗位/姓名及 <code>0.5 FTE</code> 驻场比例；开启暗标模式后全表自动映射为《技术标规范岗位代号》</div>
+            </div>
+            <label style="font-size:12px;display:inline-flex;align-items:center;gap:5px;">
+              投标承建方署名
+              <input id="govBuilderIn" type="text" style="height:29px;padding:3px 8px;border-radius:6px;border:1px solid var(--border-strong);background:var(--panel-muted);width:185px;">
+            </label>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="dlg-table gov-stage-table" style="margin:0;width:100%;table-layout:fixed;min-width:780px;">
+              <colgroup>
+                <col style="width:36px;"><col style="width:23%;"><col style="width:17%;"><col style="width:16%;">
+                <col style="width:54px;"><col style="width:52px;"><col style="width:62px;"><col style="width:92px;"><col style="width:64px;"><col style="width:46px;">
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>序号</th><th>实施阶段 / 工作项</th><th>关键交付物 / 验收标准</th><th>拟派岗位 / 人员代号</th>
+                  <th>驻场FTE</th><th>工期</th><th>前置</th><th>计划起止</th><th>人月</th><th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="govStageTbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Sticky: Live Bid Compliance Self-Check Report Card -->
+      <aside class="gov-compliance-paper" id="govComplianceCard" aria-label="投标进度承诺与人员配置合规自检报告">
+        <div class="gov-seal-stamp" id="govSealStamp">技术标待审</div>
+        <h2 style="margin:0 0 4px;padding-right:118px;font-size:16px;line-height:1.35;color:light-dark(#0f2942,#93c5fd);">《投标进度承诺与人员配置合规自检报告》</h2>
+        <div style="font-size:12px;color:var(--text-muted);" id="govDocNoLine"></div>
+        <ul class="gov-check-list" id="govCheckList"></ul>
+        <div style="border-top:1px dashed var(--border-strong);padding-top:10px;margin-top:10px;">
+          <strong style="font-size:13px;display:block;margin-bottom:6px;">拟派项目组驻场资质证书与近 6 个月社保核对单</strong>
+          <div id="govStaffCertBox" style="font-size:12px;line-height:1.6;max-height:210px;overflow:auto;"></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Gov Exclusive Delivery Bar -->
+    <footer class="ws-delivery-bar" id="govDeliveryBar" aria-label="政企招投标专属交付导出栏">
+      <div style="font-size:12.5px;color:var(--text-muted);">
+        <strong>技术标书合规交付件</strong> · 暗标模式下导出文件自动剥离全部企业特征词与个人实名水印
+      </div>
+      <div class="ws-delivery-actions">
+        <button type="button" class="btn btn-sm btn-primary" id="govExpCleanSvg">导出《技术标无水印高清进度承诺图》(.svg)</button>
+        <button type="button" class="btn btn-sm" id="govExpRoleCsv">导出《分阶段里程碑与岗位人月投入表》(Excel .csv)</button>
+        <button type="button" class="btn btn-sm" id="govExpReportMd">导出《合规自检与进度承诺书》(.md)</button>
+        <button type="button" class="btn btn-sm" id="govExpJson">导出投标数据包 (.json)</button>
+      </div>
+    </footer>
+  </main>
+
+  <!-- =====================================================================
+       3. MODULE 3: 🎓 SCIENTIFIC RESEARCH & NSFC GRANT WORKSPACE (LaTeX Paper)
+       ===================================================================== -->
+  <main id="wsResearch" class="ws-shell ws-research no-print" data-ws-panel="research" hidden aria-label="科研课题与基金立项工作台">
+    <section class="res-status-bar" id="resStatusBar">
+      <div>
+        <div style="font-size:12px;color:var(--text-muted);font-weight:600;">国家自然科学基金 / 国家重点研发计划 · 年度研究计划与人员投入形审工作台</div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:4px;">
+          <input id="resProjTitleIn" class="res-serif" type="text" aria-label="科研课题名称" style="min-width:300px;padding:4px 9px;border-radius:6px;border:1px solid var(--border-strong);background:var(--panel-muted);font-size:16px;font-weight:750;">
+          <span id="resCycleBadge" style="font-size:12.5px;font-weight:700;color:light-dark(#0f5132,#5eead4);"></span>
+          <span id="resDeliverableTally" style="font-size:12.5px;color:var(--text-muted);"></span>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+        <div class="res-lamp is-ok" id="resFormalLamp" role="status">🟢 国家基金 12 人月/年形审检测中…</div>
+      </div>
+    </section>
+
+    <div id="resExplainLog" class="explain-log" role="status" hidden></div>
+
+    <!-- Upper Zone: Annual Research Volumes + Deliverable Capsules + Paper-Grade Vector Roadmap -->
+    <div class="res-upper-grid">
+      <section class="res-paper-card" aria-label="年度研究内容与预期考核成果分卷编排">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;">
+          <div>
+            <h2 class="res-serif" style="margin:0;font-size:18px;">一、年度研究计划与预期考核成果分卷时间轴</h2>
+            <div style="font-size:12px;color:var(--text-muted);">按课题执行年度自动分卷；每项研究内容可直接内嵌编辑 <code>📄 SCI/CCF-A论文</code>、<code>🏅 发明专利</code>、<code>🧪 原型样机</code> 考核胶囊及 <code>0.5 FTE</code> 投入</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <label style="font-size:12px;">立项起始日 <input type="date" id="resStartIn" style="height:29px;padding:2px 6px;border-radius:5px;border:1px solid var(--border-strong);background:var(--panel-muted);"></label>
+            <button type="button" class="btn btn-sm btn-primary" id="resBtnAddTask">+ 新增研究内容</button>
+          </div>
+        </div>
+        <div id="resAnnualVolumes"></div>
+      </section>
+
+      <section class="res-paper-card" aria-label="基金申请书正文插图级矢量研究路线进度图">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <h2 class="res-serif" style="margin:0;font-size:16.5px;">申请书插图预览 · 矢量研究进度路线图</h2>
+          <span style="font-size:11.5px;color:var(--text-muted);">300 DPI / 矢量无损</span>
+        </div>
+        <div id="resVectorFigureBox" style="background:#ffffff;border:1px solid var(--border);border-radius:8px;padding:8px;overflow:auto;max-height:460px;"></div>
+      </section>
+    </div>
+
+    <!-- Lower Zone: LaTeX Three-Line Person-Month Compliance Matrix -->
+    <section class="res-paper-card" aria-label="课题组成员年度投入人月热力合规矩阵表">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
+        <div>
+          <h2 class="res-serif" style="margin:0;font-size:18px;">二、课题组成员年度投入人月热力矩阵表（Person-Month Compliance Matrix）</h2>
+          <div style="font-size:12px;color:var(--text-muted);">严格依据基金委形式审查规范：单名研究人员单年度累计投入不得超过 <strong>12.0 人月</strong>（超限自动红底高亮预警）</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button type="button" class="btn btn-sm btn-primary" id="resBtnAutoComply12m">✨ 一键合规匀平至 ≤12 人月/年</button>
+          <button type="button" class="btn btn-sm" id="resBtnHardQueue">🔒 按成员硬上限自动排队顺延</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="res-latex-table" id="resPersonMonthTable">
+          <thead id="resPmThead"></thead>
+          <tbody id="resPmTbody"></tbody>
+          <tfoot id="resPmTfoot"></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <!-- Research Exclusive Delivery Bar -->
+    <footer class="ws-delivery-bar" id="resDeliveryBar" aria-label="科研课题专属交付导出栏">
+      <div style="font-size:12.5px;color:var(--text-muted);">
+        <strong>基金申请书配套图表与正文导出</strong> · 矢量路线图可直接拖入 Word / LaTeX 申请书正文
+      </div>
+      <div class="ws-delivery-actions">
+        <button type="button" class="btn btn-sm btn-primary" id="resExpFigureSvg">导出《申请书正文高清矢量路线图》(.svg)</button>
+        <button type="button" class="btn btn-sm" id="resExpNarrativeMd">导出《年度研究计划与预期成果规范文本》(.md)</button>
+        <button type="button" class="btn btn-sm" id="resExpMatrixCsv">导出《成员年度投入人月合规表》(.csv)</button>
+        <button type="button" class="btn btn-sm" id="resExpJson">保存课题数据 (.json)</button>
+      </div>
+    </footer>
+  </main>
+
+  <!-- =====================================================================
+       4. MODULE 4: 🏭 MANUFACTURING APS & OPERATIONS WORKSPACE (MES Console)
+       ===================================================================== -->
+  <main id="wsManufacturing" class="ws-shell ws-mfg no-print" data-ws-panel="manufacturing" hidden aria-label="制造业生产与运营排程工作台">
+    <section class="mfg-telemetry" id="mfgTelemetryBar">
+      <div>
+        <div style="font-size:11.5px;color:#94a3b8;">订单准时交货率 (OTD)</div>
+        <div style="font-size:20px;font-weight:800;margin-top:3px;" id="mfgOtdVal"><span class="mfg-lamp green"></span>100% 准时</div>
+        <div style="font-size:11.5px;color:#94a3b8;" id="mfgSpanSub"></div>
+      </div>
+      <div>
+        <div style="font-size:11.5px;color:#94a3b8;">瓶颈产线/工作中心负荷峰值</div>
+        <div style="font-size:17px;font-weight:800;margin-top:4px;" id="mfgBottleneckVal"></div>
+        <div style="font-size:11.5px;color:#94a3b8;" id="mfgOverDaysSub"></div>
+      </div>
+      <div>
+        <div style="font-size:11.5px;color:#94a3b8;">BOM 物料齐套锁定状态</div>
+        <div style="font-size:16px;font-weight:750;margin-top:4px;" id="mfgKittingVal"><span class="mfg-lamp green"></span>T-7d 齐套门禁锁定</div>
+        <div style="font-size:11.5px;color:#94a3b8;" id="mfgOrderCountSub"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;justify-content:center;">
+        <label style="font-size:11.5px;color:#cbd5e1;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          车间班次日历
+          <select id="mfgShiftCalSelect" style="padding:3px 7px;border-radius:5px;border:1px solid #475569;background:#1e293b;color:#f8fafc;font-size:12px;">
+            <option value="5">标准单班 8h (双休检修)</option>
+            <option value="6">双班 16h (周日设备保养)</option>
+            <option value="7">三班连续 24h (7天无休满产)</option>
+          </select>
+        </label>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn btn-sm" id="mfgBtnInsertRush" style="background:#d97706;color:#fff;border:0;font-weight:700;flex:1;">🔥 模拟急单插单</button>
+          <button type="button" class="btn btn-sm" id="mfgBtnAddOrder" style="background:#334155;color:#fff;border:0;flex:1;">+ 新增生产工单</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Upper Zone: Work-Center Dispatch Gantt Board -->
+    <section class="mfg-card" aria-label="产线与机台工作中心排程看板">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:11px 15px;border-bottom:1px solid var(--border);">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <strong style="font-size:15px;">🏭 产线 / 机台工作中心甘特排程板（Work-Center Dispatch Board）</strong>
+          <input id="mfgProjTitleIn" type="text" aria-label="排产批次名称" style="height:29px;padding:3px 8px;border-radius:6px;border:1px solid var(--border-strong);background:var(--panel-muted);font-size:12.5px;width:250px;">
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;font-size:12px;color:var(--text-muted);">
+          <span>🟧 斜纹头 = 换线准备 Setup</span>
+          <span>🔥 橙块 = 急单插单</span>
+          <span>🟥 红块 = 机台满载超 100%</span>
+          <label>订单要求交期 <input type="date" id="mfgDueDateIn" style="height:28px;padding:2px 6px;border-radius:5px;border:1px solid var(--border-strong);background:var(--panel-muted);"></label>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <div id="mfgDispatchBoard" style="min-width:860px;"></div>
+      </div>
+      <!-- Inline Work-Order Editor -->
+      <div class="sw-inspector" id="mfgOrderInspector" aria-label="选中生产工单实时调度器">
+        <label>生产工单名称<input type="text" id="mfgInspName" placeholder="如：WO-203 主控板 SMT 贴片"></label>
+        <label>工作中心 / 产线机台<input type="text" id="mfgInspWc" placeholder="如：SMT 贴片线 #1 或 CNC 精密加工组"></label>
+        <label>占用机台/班组数 (支持 0.5)<input type="number" id="mfgInspFte" min="0" max="100" step="0.5"></label>
+        <label>排产工期 (天)<input type="number" id="mfgInspDur" min="0" max="1000" step="1"></label>
+        <label>排产批量 / 规格<input type="text" id="mfgInspQty" placeholder="如：120套"></label>
+        <label>前置工序 (如 2, 3SS+1)<input type="text" id="mfgInspPred" placeholder="如 2"></label>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn btn-sm" id="mfgInspToggleRush">🔥 标记/取消急单</button>
+          <button type="button" class="btn btn-sm" id="mfgInspDelete" style="color:var(--crit);">删除</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lower Zone: Synchronized Daily Machine Capacity Load Histogram -->
+    <section class="mfg-card" aria-label="机台与班组日产能负荷热力柱状图">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:11px 15px;border-bottom:1px solid var(--border);">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <strong style="font-size:15px;">📊 机台 / 班组日产能负荷热力柱状图（Capacity Load Histogram）</strong>
+          <select id="mfgHistWcFilter" aria-label="筛选工作中心负荷曲线" style="height:29px;padding:2px 8px;border-radius:6px;border:1px solid var(--border-strong);background:var(--panel-muted);font-size:12.5px;">
+            <option value="all">全部工作中心峰值包络 (%)</option>
+          </select>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button type="button" class="btn btn-sm btn-primary" id="mfgBtnFiniteCap">⚙️ 有限产能自动排产削峰（锁机台上限顺延至空闲班次）</button>
+          <button type="button" class="btn btn-sm" id="mfgBtnZeroDelay">🛡️ 保交期零延误错峰</button>
+        </div>
+      </div>
+      <div id="mfgExplainBox" class="explain-log" style="margin:10px 15px 0;" role="status" hidden></div>
+      <div class="mfg-hist-wrap">
+        <div class="mfg-hist-bars" id="mfgLoadHistogram"></div>
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-muted);margin-top:6px;" id="mfgHistAxisLabels"></div>
+      </div>
+    </section>
+
+    <!-- Manufacturing Exclusive Delivery Bar -->
+    <footer class="ws-delivery-bar" id="mfgDeliveryBar" aria-label="制造业排产专属交付导出栏">
+      <div style="font-size:12.5px;color:var(--text-muted);">
+        <strong>车间 MES / PMC 调度交付件</strong> · 一键下发工位派工单、齐套倒计时与机台产能负荷报告
+      </div>
+      <div class="ws-delivery-actions">
+        <button type="button" class="btn btn-sm btn-primary" id="mfgExpDispatchCsv">导出《车间工序派工单》(Excel .csv)</button>
+        <button type="button" class="btn btn-sm" id="mfgExpLoadMd">导出《产线负荷与齐套倒计时报表》(.md)</button>
+        <button type="button" class="btn btn-sm" id="mfgExpGanttSvg">导出《APS 排产甘特图》(.svg)</button>
+        <button type="button" class="btn btn-sm" id="mfgExpJson">保存排产方案 (.json)</button>
+      </div>
+    </footer>
+  </main>
+
+  <main class="workspace" id="plan" data-ws-panel="construction" hidden>
     <section class="domain-bar no-print" aria-label="并列项目排期场景切换">
       <span class="domain-bar-lbl">排期场景</span>
       <div class="domain-switch" role="toolbar" aria-label="五大并列项目排期板块" id="domainSwitch">
@@ -1555,7 +2618,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         defaultView: 'roadmap',
         week: '6',
         stdPmDays: 24,
-        taskNoun: '实施工作项',
+        taskNoun: '集成交付项',
         colName: '实施阶段 / 交付工作项',
         colQty: '交付规模/套数',
         colRole: '项目组岗位',
@@ -1697,7 +2760,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         if (/开发|接口|适配|迁移|中台|数据治理/.test(n)) return '定制研发与数据组';
         if (/等保|测评|压测|漏扫/.test(n)) return '测试与等保安全组';
         if (/培训|试运行|运维|归档/.test(n)) return '培训与售后运维组';
-        return '现场驻场实施组';
+        return '现场驻场交付组';
       }
       if (dom === 'research') {
         if (/开题|论证|总体|结题|答辩/.test(n)) return '课题负责人(PI)';
@@ -1860,102 +2923,120 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       let pname = customTitle;
       let dom = 'construction';
       let rows = [];
+      let metaExtra = {};
       if (['ai_agent', 'software', 'saas_product', 'mobile_app'].includes(tid)) {
         dom = 'software';
         if (tid === 'saas_product' || tid === 'mobile_app') {
           pname = pname || (tid === 'mobile_app' ? '跨端移动 App 客户端架构重构与双端灰度发布排期' : '企业级 SaaS 协同业务平台双周敏捷冲刺研发排期');
           rows = [
             { name: '一、产品规划与体验设计阶段', level: 1, duration: 0 },
-            { name: '用户旅程梳理、MVP范围界定与需求规格评审', level: 2, duration: 5, quantity: '12个史诗故事', role: '产品/PM', workers_per_shift: 2, resources: [{ category: 'rd_budget', name: '产品规划预算', unit: '万元', quantity: 4 }] },
-            { name: '设计系统Token规范与核心业务流交互视觉稿', level: 2, duration: 7, quantity: '35个页面', predecessors: '2SS+2', role: 'UI/UX设计', workers_per_shift: 2, resources: [{ category: 'rd_budget', name: 'UI设计投入', unit: '万元', quantity: 5 }] },
+            { name: '用户旅程梳理、MVP范围界定与需求规格评审', level: 2, duration: 5, quantity: '5人天', effort_person_days: 5, role: '赵六 · 产品PM', workers_per_shift: 1, workers_fte: 1, resources: [{ category: 'rd_budget', name: '产品规划预算', unit: '万元', quantity: 4 }] },
+            { name: '设计系统Token规范与核心业务流交互视觉稿', level: 2, duration: 7, quantity: '7人天', effort_person_days: 7, predecessors: '2SS+2', role: '陈琳 · UI设计', workers_per_shift: 1, workers_fte: 1, resources: [{ category: 'rd_budget', name: 'UI设计投入', unit: '万元', quantity: 5 }] },
             { name: '二、双周敏捷冲刺研发（Sprint 1 ~ Sprint 3）', level: 1, duration: 0 },
-            { name: '多租户账户权限、计费订阅与核心领域模型后端', level: 2, duration: 12, quantity: '28个API', predecessors: '2', role: '后端架构', workers_per_shift: 4, resources: [{ category: 'cloud_env', name: '开发联调云主机', unit: '实例·天', quantity: 140 }, { category: 'rd_budget', name: '后端冲刺研发', unit: '万元', quantity: 14 }] },
-            { name: '核心工作台、报表看板与交互组件前端实现', level: 2, duration: 14, quantity: '22个视图', predecessors: '3, 5SS+3', role: '前端研发', workers_per_shift: 4, resources: [{ category: 'rd_budget', name: '前端冲刺研发', unit: '万元', quantity: 14 }] },
-            { name: '第三方支付/消息通知/开放Webhook集成联调', level: 2, duration: 8, quantity: '5套SDK', predecessors: '5SS+5', role: '后端架构', workers_per_shift: 2, resources: [{ category: 'rd_budget', name: '三方接口联调', unit: '万元', quantity: 6 }] },
-            { name: '自动化回归测试套件编写与全端兼容性联调', level: 2, duration: 9, quantity: '320条用例', predecessors: '6SS+4, 7', role: '测试QA', workers_per_shift: 3, resources: [{ category: 'cloud_env', name: '自动化测试矩阵', unit: '实例·天', quantity: 110 }] },
+            { name: '多租户账户权限、计费订阅与核心领域模型后端', level: 2, duration: 10, quantity: '10人天', effort_person_days: 10, predecessors: '2', role: '张三 · 后端', workers_per_shift: 1, workers_fte: 1, resources: [{ category: 'cloud_env', name: '开发联调云主机', unit: '实例·天', quantity: 140 }] },
+            { name: '核心工作台、报表看板与交互组件前端实现', level: 2, duration: 12, quantity: '12人天', effort_person_days: 12, predecessors: '3, 5SS+3', role: '王五 · 前端', workers_per_shift: 1, workers_fte: 1, resources: [{ category: 'rd_budget', name: '前端冲刺研发', unit: '万元', quantity: 14 }] },
+            { name: '第三方支付/消息通知/开放Webhook集成联调', level: 2, duration: 8, quantity: '8人天', effort_person_days: 8, predecessors: '5SS+3', role: '张三 · 后端', workers_per_shift: 1, workers_fte: 1, resources: [{ category: 'rd_budget', name: '三方接口联调', unit: '万元', quantity: 6 }] },
+            { name: '自动化回归测试套件编写与全端兼容性联调', level: 2, duration: 8, quantity: '8人天', effort_person_days: 8, predecessors: '6SS+4, 7', role: '孙七 · 测试QA', workers_per_shift: 1, workers_fte: 1, resources: [{ category: 'cloud_env', name: '自动化测试矩阵', unit: '实例·天', quantity: 110 }] },
             { name: '三、UAT验收、数据割接与商业化上线', level: 1, duration: 0 },
-            { name: '种子客户UAT试用体验走查与首屏性能调优', level: 2, duration: 5, quantity: 'LCP<1.2s', predecessors: '6, 8', role: '前端研发', workers_per_shift: 3 },
-            { name: '生产K8s蓝绿部署、监控告警接入与正式发版', level: 2, duration: 3, quantity: 'SLA 99.9%', predecessors: '10', role: 'DevOps运维', workers_per_shift: 2, resources: [{ category: 'cloud_env', name: '生产K8s与CDN集群', unit: '实例·天', quantity: 90 }] },
+            { name: '种子客户UAT试用体验走查与首屏性能调优', level: 2, duration: 5, quantity: '5人天', effort_person_days: 5, predecessors: '6, 8', role: '王五 · 前端', workers_per_shift: 1, workers_fte: 1 },
+            { name: '生产K8s蓝绿部署、监控告警接入与正式发版', level: 2, duration: 4, quantity: '2人天', effort_person_days: 2, predecessors: '10', role: '周八 · DevOps', workers_per_shift: 1, workers_fte: 0.5, resources: [{ category: 'cloud_env', name: '生产K8s与CDN集群', unit: '实例·天', quantity: 90 }] },
             { name: '正式商业化上线交付（里程碑）', level: 2, duration: 0, milestone: true, predecessors: '11' }
           ];
         } else {
           pname = pname || '企业级大模型智能体 (AI Agent) 与 RAG 知识库平台研发交付排期';
           rows = [
             { name: '一、需求立项、架构设计与算力底座', level: 1, duration: 0 },
-            { name: '业务场景调研、PRD冻结与评测集基线构建', level: 2, duration: 6, quantity: '18个场景', role: '产品/PM', workers_per_shift: 3, resources: [{ category: 'rd_budget', name: '需求与评测集构建', unit: '万元', quantity: 6 }] },
-            { name: '多模态对话工作台交互原型与 UI/UX 设计', level: 2, duration: 8, quantity: '24张高保真', predecessors: '2SS+2', role: 'UI/UX设计', workers_per_shift: 2, resources: [{ category: 'rd_budget', name: '体验设计投入', unit: '万元', quantity: 4 }] },
-            { name: 'K8s训练推理集群部署与CI/CD流水线搭建', level: 2, duration: 5, quantity: '2套集群', predecessors: '2SS+1', role: 'DevOps运维', workers_per_shift: 2, equipment: '8×H800算力节点', resources: [{ category: 'cloud_env', name: '容器云与向量库集群', unit: '实例·天', quantity: 120 }, { category: 'gpu_hours', name: '环境基准验证算力', unit: '卡时', quantity: 160 }] },
+            { name: '业务场景调研、PRD冻结与评测集基线构建', level: 2, duration: 6, quantity: '6人天', effort_person_days: 6, role: '赵六 · 产品PM', workers_per_shift: 1, workers_fte: 1, resources: [{ category: 'rd_budget', name: '需求与评测集构建', unit: '万元', quantity: 6 }] },
+            { name: '多模态对话工作台交互原型与 UI/UX 设计', level: 2, duration: 8, quantity: '8人天', effort_person_days: 8, predecessors: '2SS+2', role: '陈琳 · UI设计', workers_per_shift: 1, workers_fte: 1, resources: [{ category: 'rd_budget', name: '体验设计投入', unit: '万元', quantity: 4 }] },
+            { name: 'K8s训练推理集群部署与CI/CD流水线搭建', level: 2, duration: 6, quantity: '3人天', effort_person_days: 3, predecessors: '2SS+1', role: '周八 · DevOps', workers_per_shift: 1, workers_fte: 0.5, equipment: '8×H800算力节点', resources: [{ category: 'cloud_env', name: '容器云与向量库集群', unit: '实例·天', quantity: 120 }, { category: 'gpu_hours', name: '环境基准验证算力', unit: '卡时', quantity: 160 }] },
             { name: '架构评审与研发准入（里程碑）', level: 2, duration: 0, milestone: true, predecessors: '2, 3, 4' },
             { name: '二、核心引擎、RAG检索与前后端并行研发', level: 1, duration: 0 },
-            { name: '多源文档解析、混合检索(RAG)与重排管线开发', level: 2, duration: 14, quantity: '6类解析器', predecessors: '5', role: 'AI算法', workers_per_shift: 4, resources: [{ category: 'gpu_hours', name: 'Embedding与重排微调算力', unit: '卡时', quantity: 960 }, { category: 'rd_budget', name: '算法与语料工程', unit: '万元', quantity: 18 }] },
-            { name: 'Tool-Calling智能体编排网关与权限审计后端', level: 2, duration: 15, quantity: '32个API', predecessors: '5', role: '后端架构', workers_per_shift: 4, resources: [{ category: 'cloud_env', name: '微服务联调环境', unit: '实例·天', quantity: 180 }, { category: 'rd_budget', name: '后端核心网关研发', unit: '万元', quantity: 16 }] },
-            { name: '流式对话工作台、溯源卡片与管理后台前端开发', level: 2, duration: 14, quantity: '16个模块', predecessors: '3, 7SS+3', role: '前端研发', workers_per_shift: 3, resources: [{ category: 'rd_budget', name: '前端工作台研发', unit: '万元', quantity: 12 }] },
-            { name: '领域垂类SFT微调与幻觉护栏对齐评测', level: 2, duration: 10, quantity: '准确率≥92%', predecessors: '7SS+5', role: 'AI算法', workers_per_shift: 3, resources: [{ category: 'gpu_hours', name: 'SFT微调与批量评测卡时', unit: '卡时', quantity: 1280 }] },
+            { name: '多源文档解析、混合检索(RAG)与重排管线开发', level: 2, duration: 14, quantity: '14人天', effort_person_days: 14, predecessors: '5', role: '李四 · AI算法', workers_per_shift: 1, workers_fte: 1, resources: [{ category: 'gpu_hours', name: 'Embedding与重排微调算力', unit: '卡时', quantity: 960 }, { category: 'rd_budget', name: '算法与语料工程', unit: '万元', quantity: 18 }] },
+            { name: 'Tool-Calling智能体编排网关与权限审计后端', level: 2, duration: 15, quantity: '15人天', effort_person_days: 15, predecessors: '5', role: '张三 · 后端', workers_per_shift: 1, workers_fte: 1, resources: [{ category: 'cloud_env', name: '微服务联调环境', unit: '实例·天', quantity: 180 }, { category: 'rd_budget', name: '后端核心网关研发', unit: '万元', quantity: 16 }] },
+            { name: '流式对话工作台、溯源卡片与管理后台前端开发', level: 2, duration: 14, quantity: '14人天', effort_person_days: 14, predecessors: '3, 7SS+3', role: '王五 · 前端', workers_per_shift: 1, workers_fte: 1, resources: [{ category: 'rd_budget', name: '前端工作台研发', unit: '万元', quantity: 12 }] },
+            { name: '领域垂类SFT微调与幻觉护栏对齐评测', level: 2, duration: 10, quantity: '10人天', effort_person_days: 10, predecessors: '7SS+4', role: '李四 · AI算法', workers_per_shift: 1, workers_fte: 1, resources: [{ category: 'gpu_hours', name: 'SFT微调与批量评测卡时', unit: '卡时', quantity: 1280 }] },
             { name: '三、全链路集成联调、安全压测与灰度上线', level: 1, duration: 0 },
-            { name: '前后端与大模型网关全链路联调及缺陷收敛', level: 2, duration: 8, quantity: 'P0缺陷清零', predecessors: '8, 9, 10', role: '后端架构', workers_per_shift: 4, resources: [{ category: 'cloud_env', name: '全链路预发集群', unit: '实例·天', quantity: 160 }] },
-            { name: '高并发压力测试、越狱红蓝对抗与安全漏扫', level: 2, duration: 7, quantity: '500并发QPS', predecessors: '12SS+2', role: '测试QA', workers_per_shift: 3, resources: [{ category: 'gpu_hours', name: '峰值并发压测算力', unit: '卡时', quantity: 420 }] },
-            { name: '生产环境灰度发布、监控大盘接入与投产切换', level: 2, duration: 4, quantity: 'v1.0正式版', predecessors: '12, 13', role: 'DevOps运维', workers_per_shift: 2, resources: [{ category: 'cloud_env', name: '生产高可用集群', unit: '实例·天', quantity: 120 }] },
+            { name: '前后端与大模型网关全链路联调及缺陷收敛', level: 2, duration: 8, quantity: '8人天', effort_person_days: 8, predecessors: '8, 9, 10', role: '张三 · 后端', workers_per_shift: 1, workers_fte: 1, resources: [{ category: 'cloud_env', name: '全链路预发集群', unit: '实例·天', quantity: 160 }] },
+            { name: '高并发压力测试、越狱红蓝对抗与安全漏扫', level: 2, duration: 7, quantity: '7人天', effort_person_days: 7, predecessors: '12SS+2', role: '孙七 · 测试QA', workers_per_shift: 1, workers_fte: 1, resources: [{ category: 'gpu_hours', name: '峰值并发压测算力', unit: '卡时', quantity: 420 }] },
+            { name: '生产环境灰度发布、监控大盘接入与投产切换', level: 2, duration: 4, quantity: '2人天', effort_person_days: 2, predecessors: '12, 13', role: '周八 · DevOps', workers_per_shift: 1, workers_fte: 0.5, resources: [{ category: 'cloud_env', name: '生产高可用集群', unit: '实例·天', quantity: 120 }] },
             { name: '项目正式投产交付验收（里程碑）', level: 2, duration: 0, milestone: true, predecessors: '14' }
           ];
         }
-      } else if (['smart_campus', 'integration', 'xinchuang_mig', 'data_gov'].includes(tid)) {
+      } else if (['smart_campus', 'integration', 'gov', 'xinchuang_mig', 'data_gov'].includes(tid)) {
         dom = 'integration';
+        metaExtra = {
+          contract_limit_days: 150,
+          owner_unit: '某市大数据发展管理局',
+          builder_unit: '华信数智系统科技股份有限公司'
+        };
         pname = pname || (tid === 'xinchuang_mig'
           ? '政企核心系统信创国产化替代迁移适配与等保三级测评交付计划'
           : (tid === 'data_gov' ? '政务大数据治理中台建设、历史数据迁入与试运行验收计划' : '政企智慧园区软硬件系统集成、驻场部署与验收总体进度计划'));
         rows = [
-          { name: '一、项目启动、驻场勘察与深化设计', level: 1, duration: 0 },
-          { name: '项目开工启动会、现场机房网络勘察与需求基线确认', level: 2, duration: 7, quantity: '勘察报告1套', role: '项目管理PMO', workers_per_shift: 3, resources: [{ category: 'milestone_pay', name: '合同首付款(30%)拨付', unit: '万元', quantity: 90 }, { category: 'onsite_seat', name: '前期驻场调研投入', unit: '人天', quantity: 21 }] },
-          { name: '总体实施方案、网络拓扑与软硬件深化设计评审', level: 2, duration: 10, quantity: '深化蓝图6册', predecessors: '2SS+3', role: '解决方案架构师', workers_per_shift: 3, resources: [{ category: 'onsite_seat', name: '架构深化驻场人天', unit: '人天', quantity: 30 }] },
+          { name: '一、合同签订、驻场勘察与深化设计', level: 1, duration: 0 },
+          { name: '合同签订启动会、现场机房网络勘察与需求基线确认', level: 2, duration: 7, quantity: '《现场勘察与需求基线报告》', role: '张建国 · 项目经理', workers_per_shift: 1, workers_fte: 1, resources: [{ category: 'milestone_pay', name: '合同首付款(30%)拨付', unit: '万元', quantity: 90 }, { category: 'onsite_seat', name: '前期驻场调研投入', unit: '人天', quantity: 21 }] },
+          { name: '总体技术架构方案、网络拓扑与软硬件深化设计评审', level: 2, duration: 10, quantity: '《深化设计蓝图》6册', predecessors: '2SS+3', role: '刘明远 · 首席架构师', workers_per_shift: 2, workers_fte: 2, resources: [{ category: 'onsite_seat', name: '架构深化驻场人天', unit: '人天', quantity: 30 }] },
           { name: '深化设计专家评审通过（里程碑）', level: 2, duration: 0, milestone: true, predecessors: '3' },
-          { name: '二、软硬件采购到货、定制开发与集成部署', level: 1, duration: 0 },
-          { name: '服务器/存储/网络安全设备排产采购与到货开箱验货', level: 2, duration: 18, quantity: '46台套设备', predecessors: '4', role: '硬件网络集成组', workers_per_shift: 4, resources: [{ category: 'hw_batch', name: '核心服务器与网络安防设备', unit: '台/套', quantity: 46 }, { category: 'milestone_pay', name: '设备到货验收款(30%)', unit: '万元', quantity: 90 }] },
-          { name: '业务应用定制研发、统一身份认证与遗留系统接口开发', level: 2, duration: 24, quantity: '18个子模块', predecessors: '4', role: '定制研发与数据组', workers_per_shift: 6, resources: [{ category: 'onsite_seat', name: '定制开发与数据治理投入', unit: '人天', quantity: 144 }] },
-          { name: '机房设备上架加电、虚拟化云底座与数据库集群部署', level: 2, duration: 10, quantity: '3套高可用集群', predecessors: '6', role: '硬件网络集成组', workers_per_shift: 4, resources: [{ category: 'hw_batch', name: '终端与边缘网关安装', unit: '台/套', quantity: 28 }] },
-          { name: '历史业务数据清洗迁入与跨部门系统现场联调', level: 2, duration: 12, quantity: '1200万条数据', predecessors: '7, 8SS+4', role: '现场驻场实施组', workers_per_shift: 5, resources: [{ category: 'onsite_seat', name: '现场联调驻场投入', unit: '人天', quantity: 60 }] },
-          { name: '三、等保测评、用户培训、试运行与初终验', level: 1, duration: 0 },
-          { name: '第三方软件功能性能测试与网络安全等保三级测评整改', level: 2, duration: 10, quantity: '测评报告2份', predecessors: '9', role: '测试与等保安全组', workers_per_shift: 3, resources: [{ category: 'milestone_pay', name: '初验款(30%)节点', unit: '万元', quantity: 90 }] },
-          { name: '管理员与业务骨干分批实操培训及上线切换演练', level: 2, duration: 5, quantity: '培训120人次', predecessors: '11SS+4', role: '培训与售后运维组', workers_per_shift: 3 },
-          { name: '系统上线稳定试运行保障与竣工文档归档移交', level: 2, duration: 24, quantity: '零重大故障', predecessors: '11, 12', role: '培训与售后运维组', workers_per_shift: 2, resources: [{ category: 'onsite_seat', name: '试运行驻场保障', unit: '人天', quantity: 48 }, { category: 'milestone_pay', name: '终验尾款(10%)结算', unit: '万元', quantity: 30 }] },
-          { name: '项目终验签字移交（里程碑）', level: 2, duration: 0, milestone: true, predecessors: '13' }
+          { name: '二、软硬件采购到货、定制研发与集成部署', level: 1, duration: 0 },
+          { name: '服务器/存储/网络安全设备排产采购与到货开箱验货', level: 2, duration: 18, quantity: '《到货开箱验货单》46台套', predecessors: '4', role: '王海涛 · 硬件网络集成组', workers_per_shift: 3, workers_fte: 3, resources: [{ category: 'hw_batch', name: '核心服务器与网络安防设备', unit: '台/套', quantity: 46 }, { category: 'milestone_pay', name: '设备到货验收款(30%)', unit: '万元', quantity: 90 }] },
+          { name: '业务应用定制研发、统一身份认证与遗留系统接口开发', level: 2, duration: 24, quantity: '《定制系统软件包》18模块', predecessors: '4', role: '赵宇航 · 定制研发组', workers_per_shift: 5, workers_fte: 5, resources: [{ category: 'onsite_seat', name: '定制开发与数据治理投入', unit: '人天', quantity: 144 }] },
+          { name: '机房设备上架加电、虚拟化云底座与数据库集群部署', level: 2, duration: 10, quantity: '《集群部署记录》3套', predecessors: '6', role: '王海涛 · 硬件网络集成组', workers_per_shift: 3, workers_fte: 3, resources: [{ category: 'hw_batch', name: '终端与边缘网关安装', unit: '台/套', quantity: 28 }] },
+          { name: '历史业务数据清洗迁入与跨部门系统现场联调', level: 2, duration: 12, quantity: '《数据迁移核验单》1200万条', predecessors: '7, 8SS+4', role: '林楠 · 现场驻场交付组', workers_per_shift: 4, workers_fte: 4, resources: [{ category: 'onsite_seat', name: '现场联调驻场投入', unit: '人天', quantity: 60 }] },
+          { name: '三、三级等保测评、用户培训、试运行与初终验', level: 1, duration: 0 },
+          { name: '第三方软件性能测试与网络安全三级等保测评备案', level: 2, duration: 10, quantity: '《等保三级测评报告》2份', predecessors: '9', role: '陈思源 · 等保测评师', workers_per_shift: 2, workers_fte: 2, resources: [{ category: 'milestone_pay', name: '系统初验款(30%)节点', unit: '万元', quantity: 90 }] },
+          { name: '系统初验通过暨上线准入（里程碑）', level: 2, duration: 0, milestone: true, predecessors: '11' },
+          { name: '管理员与业务骨干分批实操培训及切换演练', level: 2, duration: 6, quantity: '《培训签到与考核册》120人', predecessors: '12', role: '孙雪 · 培训运维组', workers_per_shift: 2, workers_fte: 2 },
+          { name: '系统上线稳定试运行保障与终验文档归档移交', level: 2, duration: 30, quantity: '《30天稳定试运行报告》', predecessors: '13SS+2', role: '孙雪 · 培训运维组', workers_per_shift: 2, workers_fte: 2, resources: [{ category: 'onsite_seat', name: '试运行驻场保障', unit: '人天', quantity: 48 }, { category: 'milestone_pay', name: '终验尾款(10%)结算', unit: '万元', quantity: 30 }] },
+          { name: '项目终验签字与付款移交（里程碑）', level: 2, duration: 0, milestone: true, predecessors: '14' }
         ];
       } else if (['nsfc_topic', 'research', 'univ_ent_joint', 'thesis_capstone'].includes(tid)) {
         dom = 'research';
+        if (!startDate) startDate = '2027-01-04';
         pname = pname || (tid === 'univ_ent_joint'
           ? '校企产学研联合研发专项课题攻关、样机研制与示范验证计划'
-          : (tid === 'thesis_capstone' ? '硕博学位课题文献调研、核心算法实验验证与论文答辩进度计划' : '纵向科研课题全周期理论建模、实验攻关、成果产出与结题计划'));
+          : (tid === 'thesis_capstone' ? '硕博学位课题文献调研、核心算法实验验证与论文答辩进度计划' : '国家自然科学基金面上科研课题全周期理论建模、实验攻关与成果计划'));
         rows = [
-          { name: '一、立项开题、文献综述与实验平台搭建', level: 1, duration: 0 },
-          { name: '国内外前沿文献系统调研、技术路线论证与开题报告', level: 2, duration: 15, quantity: '开题报告1份', role: '课题负责人(PI)', workers_per_shift: 2, resources: [{ category: 'compute_test_fund', name: '文献检索与学术调研费', unit: '万元', quantity: 2.5 }] },
-          { name: '实验传感器/测试仪器采购标定与多源基准数据集采集', level: 2, duration: 22, quantity: '10万样本集', predecessors: '2SS+5', role: '硕士生实验组', workers_per_shift: 4, resources: [{ category: 'equip_fund', name: '精密采集仪器与实验台架', unit: '万元', quantity: 24 }, { category: 'compute_test_fund', name: '样本采集与表征化验费', unit: '万元', quantity: 6.5 }] },
-          { name: '课题开题论证通过（里程碑）', level: 2, duration: 0, milestone: true, predecessors: '2, 3' },
-          { name: '二、核心机理建模、关键算法攻关与消融对比实验', level: 1, duration: 0 },
-          { name: '子课题一：核心机理理论建模与数学收敛性推导', level: 2, duration: 25, quantity: '理论模型1套', predecessors: '4', role: '核心科研骨干', workers_per_shift: 2, resources: [{ category: 'paper_patent', name: 'SCI/EI高水平理论论文', unit: '项', quantity: 1 }] },
-          { name: '子课题二：关键算法架构设计与大规模算力仿真训练', level: 2, duration: 30, quantity: '指标提升≥18%', predecessors: '4, 6SS+6', role: '博士生攻关组', workers_per_shift: 3, resources: [{ category: 'compute_test_fund', name: '高性能GPU算力租用与仿真', unit: '万元', quantity: 12 }, { category: 'paper_patent', name: '核心发明专利与顶会论文', unit: '项', quantity: 2 }] },
-          { name: '多工况消融对比实验、误差敏感性分析与鲁棒性标定', level: 2, duration: 20, quantity: '实验报告3份', predecessors: '7SS+12', role: '硕士生实验组', workers_per_shift: 3, resources: [{ category: 'compute_test_fund', name: '多批次材料测试化验加工费', unit: '万元', quantity: 8 }] },
-          { name: '中期检查考核达标（里程碑）', level: 2, duration: 0, milestone: true, predecessors: '6, 7, 8' },
-          { name: '三、原型系统研制、应用示范验证与结题验收', level: 1, duration: 0 },
-          { name: '软硬件原型系统集成封装、软件著作权登记与示范测试', level: 2, duration: 22, quantity: '原型样机1套', predecessors: '9', role: '博士生攻关组', workers_per_shift: 3, resources: [{ category: 'equip_fund', name: '样机封装试制组件费', unit: '万元', quantity: 9 }, { category: 'paper_patent', name: '软件著作权与标准草案', unit: '项', quantity: 2 }] },
-          { name: '科技查新、经费决算审计、研究总报告撰写与结题答辩', level: 2, duration: 14, quantity: '结题总报告', predecessors: '11', role: '课题负责人(PI)', workers_per_shift: 3, resources: [{ category: 'compute_test_fund', name: '结题鉴定、版面与会议费', unit: '万元', quantity: 4 }] },
-          { name: '科研课题正式结题验收（里程碑）', level: 2, duration: 0, milestone: true, predecessors: '12' }
+          { name: '一、第1年度研究计划：机理表征与基准平台构建', level: 1, duration: 0 },
+          { name: '前沿文献系统综述、总体技术路线论证与开题报告', level: 2, duration: 85, quantity: '📄 综述论文 ×1', role: '周文博 · 主持教授(PI)', workers_per_shift: 1, workers_fte: 0.5, resources: [{ category: 'compute_test_fund', name: '文献检索与学术调研费', unit: '万元', quantity: 2.5 }] },
+          { name: '多模态实验传感采集台架标定与基准数据集构建', level: 2, duration: 165, quantity: '🧪 开源基准数据集 ×1', predecessors: '2SS+15', role: '林清远 · 副教授', workers_per_shift: 1, workers_fte: 0.9, resources: [{ category: 'equip_fund', name: '精密采集仪器与实验台架', unit: '万元', quantity: 24 }] },
+          { name: '子课题一：复杂耦合场理论建模与泛化界数学推导', level: 2, duration: 155, quantity: '📄 SCI/CCF-A论文 ×1', predecessors: '2SS+25', role: '林清远 · 副教授', workers_per_shift: 1, workers_fte: 0.9, resources: [{ category: 'paper_patent', name: 'SCI/CCF-A高水平理论论文', unit: '项', quantity: 1 }] },
+          { name: '第一年度阶段考核达标（里程碑）', level: 2, duration: 0, milestone: true, predecessors: '3, 4' },
+          { name: '二、第2年度研究计划：核心算法攻关与消融实验', level: 1, duration: 0 },
+          { name: '子课题二：自适应稀疏求解器设计与大规模算力训练', level: 2, duration: 170, quantity: '📄 SCI/CCF-A论文 ×2', predecessors: '5', role: '张弛 · 博士生', workers_per_shift: 1, workers_fte: 0.8, resources: [{ category: 'compute_test_fund', name: '高性能GPU算力租用与仿真', unit: '万元', quantity: 12 }, { category: 'paper_patent', name: '顶会/顶刊论文', unit: '项', quantity: 2 }] },
+          { name: '极端工况消融对比实验、误差敏感性与鲁棒性验证', level: 2, duration: 145, quantity: '🏅 国家发明专利 ×1', predecessors: '7SS+30', role: '王悦 · 硕士生', workers_per_shift: 1, workers_fte: 0.8, resources: [{ category: 'compute_test_fund', name: '多批次材料测试化验加工费', unit: '万元', quantity: 8 }] },
+          { name: '课题中期评估考核通过（里程碑）', level: 2, duration: 0, milestone: true, predecessors: '7, 8' },
+          { name: '三、第3年度研究计划：原型样机验证与结题验收', level: 1, duration: 0 },
+          { name: '软硬件一体化原型样机研制、软著登记与典型场景验证', level: 2, duration: 150, quantity: '🧪 原型样机 ×1 + 🏅 发明专利 ×1', predecessors: '9', role: '张弛 · 博士生', workers_per_shift: 1, workers_fte: 0.7, resources: [{ category: 'equip_fund', name: '样机封装试制组件费', unit: '万元', quantity: 9 }] },
+          { name: '成果汇总查新、经费决算审计与结题总报告答辩', level: 2, duration: 75, quantity: '📄 结题总报告 ×1', predecessors: '11', role: '周文博 · 主持教授(PI)', workers_per_shift: 1, workers_fte: 0.5, resources: [{ category: 'compute_test_fund', name: '结题鉴定、版面与学术交流费', unit: '万元', quantity: 4 }] },
+          { name: '基金课题正式结题验收（里程碑）', level: 2, duration: 0, milestone: true, predecessors: '12' }
         ];
-      } else if (['mfg_order', 'general', 'product_launch', 'org_rollout'].includes(tid)) {
+      } else if (['mfg_order', 'general', 'manufacturing', 'product_launch', 'org_rollout'].includes(tid)) {
         dom = 'general';
+        metaExtra = {
+          contract_limit_days: 56,
+          capacity_redlines: {
+            'role:工艺BOM工程组': 2,
+            'role:SMT 贴片线 #1': 1,
+            'role:CNC 精密加工组': 2,
+            'role:总装老化线': 2,
+            'role:质检包装组': 1
+          }
+        };
         pname = pname || (tid === 'product_launch'
-          ? '年度战略新品发布会暨全渠道整合营销战役筹备执行排期'
-          : (tid === 'org_rollout' ? '企业新业务单元筹建、供应链跑通与首批客户履约落地排期' : '制造业定制装备订单工艺设计、BOM采购、车间排产与FAT交付计划'));
+          ? '年度战略新品试产排程、全检老化与首发备货执行排期'
+          : (tid === 'org_rollout' ? '企业新产线导入、供应链BOM齐套与首批订单履约排期' : '制造业定制装备订单 BOM齐套、SMT/CNC多机台排产与FAT交付计划'));
         rows = [
-          { name: '一、订单立项、方案策划与BOM工艺冻结', level: 1, duration: 0 },
-          { name: '项目目标对齐、预算排期立项与跨部门职责分工确认', level: 2, duration: 4, quantity: '立项章程1份', role: '项目统筹PMO', workers_per_shift: 2, resources: [{ category: 'op_budget', name: '启动与前期策划预算', unit: '万元', quantity: 5 }] },
-          { name: '技术工艺图纸深化 / 核心方案视觉定稿与BOM清单锁定', level: 2, duration: 8, quantity: 'BOM清单86项', predecessors: '2', role: '设计/工艺组', workers_per_shift: 3, resources: [{ category: 'op_budget', name: '研发打样与设计制作费', unit: '万元', quantity: 12 }] },
-          { name: '二、供应链采购备料与核心产线/执行并行推进', level: 1, duration: 0 },
-          { name: '长周期核心元器件/主物料询价锁单、催交与来料IQC检验', level: 2, duration: 14, quantity: '120套齐套', predecessors: '3SS+3', role: '采购供应链组', workers_per_shift: 3, resources: [{ category: 'material_kit', name: '核心BOM物料与组件批次', unit: '套', quantity: 120 }, { category: 'op_budget', name: '供应链物料采购款', unit: '万元', quantity: 38 }] },
-          { name: '工装夹具准备、首件试制验证与主产线分批排产装配', level: 2, duration: 16, quantity: '主力产线2条', predecessors: '5SS+6', role: '生产制造/执行组', workers_per_shift: 8, resources: [{ category: 'machine_hours', name: '主力数控与总装产线台时', unit: '台时', quantity: 640 }, { category: 'material_kit', name: '辅材与包装套件领用', unit: '套', quantity: 120 }] },
-          { name: '配套宣传物料制作、渠道预热排期与交付现场准备', level: 2, duration: 10, quantity: '全渠道矩阵', predecessors: '5SS+4', role: '市场宣发/交付组', workers_per_shift: 4, resources: [{ category: 'op_budget', name: '渠道投放与物流准备金', unit: '万元', quantity: 18 }] },
-          { name: '三、全检测试/全流程彩排与正式交付复盘', level: 1, duration: 0 },
-          { name: '成品72h老化联调测试 / 出厂FAT品控检验与问题闭环', level: 2, duration: 6, quantity: '良率≥99.5%', predecessors: '6', role: '品控/彩排验收组', workers_per_shift: 3, resources: [{ category: 'machine_hours', name: '老化检测台架占用', unit: '台时', quantity: 160 }] },
-          { name: '正式发运交付 / 活动落地执行及项目经营核算复盘', level: 2, duration: 5, quantity: '100%履约', predecessors: '7, 9', role: '市场宣发/交付组', workers_per_shift: 4, resources: [{ category: 'op_budget', name: '交付结算与复盘尾款', unit: '万元', quantity: 8 }] },
-          { name: '项目圆满交付收官（里程碑）', level: 2, duration: 0, milestone: true, predecessors: '10' }
+          { name: '一、订单工艺冻结与BOM物料齐套锁定', level: 1, duration: 0 },
+          { name: 'WO-101 订单工艺BOM齐套锁定与工装夹具准备', level: 2, duration: 5, quantity: '120套BOM齐套', role: '工艺BOM工程组', workers_per_shift: 2, workers_fte: 2, resources: [{ category: 'material_kit', name: '核心BOM物料齐套批次', unit: '套', quantity: 120 }] },
+          { name: '二、SMT贴片与CNC精密机加并行生产', level: 1, duration: 0 },
+          { name: 'WO-201 主控电控板双面高速贴片与AOI检测', level: 2, duration: 9, quantity: '240块PCBA', predecessors: '2', role: 'SMT 贴片线 #1', workers_per_shift: 1, workers_fte: 1, resources: [{ category: 'machine_hours', name: 'SMT贴片线台时', unit: '台时', quantity: 144 }] },
+          { name: 'WO-202 主机精密合金腔体五轴 CNC 铣削批次A', level: 2, duration: 12, quantity: '120件腔体', predecessors: '2', role: 'CNC 精密加工组', workers_per_shift: 2, workers_fte: 1.5, resources: [{ category: 'machine_hours', name: 'CNC加工中心台时', unit: '台时', quantity: 288 }] },
+          { name: 'WO-203 【急单】VIP客户定制法兰 CNC 车铣批次B', level: 2, duration: 10, quantity: '60件定制法兰', predecessors: '2SS+3', role: 'CNC 精密加工组', workers_per_shift: 1, workers_fte: 1.0, note: '急单', resources: [{ category: 'machine_hours', name: 'CNC车铣复合台时', unit: '台时', quantity: 160 }] },
+          { name: '三、总装老化联调与FAT出厂品控发运', level: 1, duration: 0 },
+          { name: 'WO-301 整机机电总装合拢与72h满载高温老化', level: 2, duration: 11, quantity: '120台整机', predecessors: '4, 5', role: '总装老化线', workers_per_shift: 2, workers_fte: 2, resources: [{ category: 'machine_hours', name: '总装与老化房台时', unit: '台时', quantity: 352 }] },
+          { name: 'WO-302 急单组件总装联调与动态标定', level: 2, duration: 7, quantity: '60套急单', predecessors: '6, 8SS+4', role: '总装老化线', workers_per_shift: 1, workers_fte: 1, note: '急单' },
+          { name: 'WO-401 出厂FAT全检、防震包装与发运签收', level: 2, duration: 5, quantity: '良率≥99.8%', predecessors: '8, 9', role: '质检包装组', workers_per_shift: 1, workers_fte: 1 },
+          { name: '订单全批次准时出厂交付（里程碑）', level: 2, duration: 0, milestone: true, predecessors: '10' }
         ];
       } else if (tid === 'tunnel') {
         const exc = Math.max(15, Math.ceil(L / 2.6));
@@ -2070,7 +3151,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           week: prof.week,
           workweek_days: Number(prof.week) || 7,
           contract_limit_days: 0,
-          status_date: ''
+          status_date: '',
+          ...metaExtra
         },
         tasks: rows.map((r, i) => ({
           seq: i + 1,
@@ -2082,6 +3164,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           duration: r.milestone ? 0 : (r.duration ?? 5),
           predecessors: r.predecessors || '',
           workers_per_shift: r.workers_per_shift || 0,
+          workers_fte: r.workers_fte ?? r.workers_per_shift ?? 0,
+          effort_person_days: r.effort_person_days || 0,
           shifts: r.shifts || 1,
           equipment: r.equipment || '',
           progress_pct: r.progress_pct || 0,
@@ -5398,6 +6482,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     function saveDraft() {
       $('undo').disabled = !past.length;
       $('redo').disabled = !future.length;
+      if ($('wsUndoBtn')) $('wsUndoBtn').disabled = !past.length;
+      if ($('wsRedoBtn')) $('wsRedoBtn').disabled = !future.length;
       try {
         localStorage.setItem(draftKey, snapshot);
         $('saveState').classList.remove('error');
@@ -5415,6 +6501,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       editing = null;
       project = JSON.parse(snapshot);
       spotlightSeq = 0;
+      if (typeof syncWorkspaceFromProjectDomain === 'function') syncWorkspaceFromProjectDomain();
       syncMetaInputs();
       rebuildAll();
       saveDraft();
@@ -5599,7 +6686,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         btn.setAttribute('aria-pressed', String(active));
       });
       $('domainHintTag').textContent = prof.hint;
-      document.title = `OpenZebra v3.0 · ${prof.shortTitle}工作台`;
+      if (typeof syncWorkspaceShellUI === 'function') syncWorkspaceShellUI();
+      else document.title = `OpenZebra v3.0 · ${prof.shortTitle}工作台`;
 
       // 1) KPI crane vs modern geometric watermark (SVGElement lacks reflected .hidden property in UA CSS)
       if ($('kpiCraneSvg')) {
@@ -6253,6 +7341,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         else if (durIn) { durIn.disabled = false; }
       });
       requestAnimationFrame(renderGridTimelineLinks);
+      if (typeof renderActiveDomainWorkspace === 'function') renderActiveDomainWorkspace();
     }
 
     function rebuildAll() {
@@ -7808,8 +8897,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           rebuildAll();
           toast(`已加载 JSON 项目：${project.meta.project_name}`);
         } else {
-          toast('支持导入 .mpp / .xer / .xlsx / .csv / .xml / .json');
+          toast('支持导入 .mpp / .xer / .xlsx / .csv / .mmd / .xml / .json');
+          return;
         }
+        if (typeof onAfterGlobalFileImport === 'function') onAfterGlobalFileImport(ext);
       } catch (err) {
         toast('导入失败：' + err.message);
       }
@@ -11196,74 +12287,1626 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       toast(`已下载《${activeToolkitSuffix}》(.md)！`);
     };
 
-    function switchParallelDomain(dom, seedTemplate = true) {
-      const targetDom = domainProfilesMap()[dom] ? dom : 'construction';
-      const prof = getDomainProfJs(targetDom);
+    /* =====================================================================
+       7. v3.0 PORTAL HOME HUB ROUTER & FIVE DISTINCT DOMAIN WORKSPACES
+       ===================================================================== */
+    let activeWorkspace = 'portal';
+    let suppressHashChange = false;
+    let swActiveView = 'swimlane';
+    let swSelectedSeq = 0;
+    let swPertOverrides = {}; // seq -> { o, m, p }
+    let govBlindMode = false;
+    let mfgSelectedSeq = 0;
+
+    function normalizeWsRoute(raw) {
+      const s = String(raw || '').trim().toLowerCase().replace(/^[#?]+/, '');
+      if (!s || s === 'portal' || s === 'home' || s === 'hub') return 'portal';
+      if (['software', 'ai', 'rd', 'dev', 'it'].includes(s)) return 'software';
+      if (['gov', 'government', 'integration', 'bid', 'bidding'].includes(s)) return 'gov';
+      if (['research', 'nsfc', 'grant', 'academic'].includes(s)) return 'research';
+      if (['manufacturing', 'general', 'mfg', 'aps', 'mes', 'ops'].includes(s)) return 'manufacturing';
+      if (['construction', 'plan', 'drawings', 'civil', 'engineering'].includes(s)) return 'construction';
+      return '';
+    }
+
+    function wsIdToDomain(wsId) {
+      switch (wsId) {
+        case 'software': return 'software';
+        case 'gov': return 'integration';
+        case 'research': return 'research';
+        case 'manufacturing': return 'general';
+        default: return 'construction';
+      }
+    }
+
+    function domainToWsId(dom) {
+      switch (String(dom || '').toLowerCase()) {
+        case 'software': return 'software';
+        case 'integration': case 'gov': return 'gov';
+        case 'research': return 'research';
+        case 'general': case 'manufacturing': return 'manufacturing';
+        default: return 'construction';
+      }
+    }
+
+    function defaultTemplateForWs(wsId) {
+      switch (wsId) {
+        case 'software': return 'ai_agent';
+        case 'gov': return 'smart_campus';
+        case 'research': return 'nsfc_topic';
+        case 'manufacturing': return 'mfg_order';
+        default: return 'tunnel';
+      }
+    }
+
+    function resolveWorkspaceFromUrl() {
+      try {
+        const qDom = new URLSearchParams(location.search).get('domain');
+        if (qDom) {
+          const mapped = normalizeWsRoute(qDom);
+          if (mapped) return mapped;
+        }
+      } catch (_) {}
+      const h = (location.hash || '').replace(/^#/, '').trim();
+      if (h) {
+        const mapped = normalizeWsRoute(h);
+        if (mapped) return mapped;
+      }
+      return 'portal';
+    }
+
+    function detectWorkspaceFromProjectAndExt(ext, proj) {
+      const e = String(ext || '').toLowerCase();
+      if (['mpp', 'xer', 'gzp', 'zpet'].includes(e)) return 'construction';
+      const explicitDom = String(proj?.meta?.domain || '').toLowerCase();
+      const joined = `${proj?.meta?.project_name || ''} ${(proj?.tasks || []).map(t => `${t.name || ''} ${t.role || ''} ${t.quantity || ''}`).join(' ')}`;
+      if (/SCI|CCF|专利|基金|课题|博士|硕士|开题|结题|实验/.test(joined)) return 'research';
+      if (/等保|初验|终验|试运行|招标|投标|暗标|驻场|采购人/.test(joined)) return 'gov';
+      if (/SMT|CNC|产线|工单|贴片|老化|齐套|BOM|机台|排产|WO-/i.test(joined)) return 'manufacturing';
+      if (/混凝土|钻爆|二衬|开挖|支护|基坑|钢筋|桩|隧洞|施工/.test(joined)) return 'construction';
+      if (['mmd', 'mermaid'].includes(e) || /RAG|Agent|Sprint|前端|后端|算法|API|DevOps|微服务|联调/i.test(joined)) return 'software';
+      if (explicitDom && domainProfilesMap()[explicitDom]) return domainToWsId(explicitDom);
+      return activeWorkspace !== 'portal' ? activeWorkspace : 'software';
+    }
+
+    function syncWorkspaceShellUI() {
+      document.documentElement.dataset.workspace = activeWorkspace;
+      document.querySelectorAll('[data-ws-panel]').forEach(el => {
+        el.hidden = el.dataset.wsPanel !== activeWorkspace;
+      });
+      const qs = $('wsQuickSelect');
+      if (qs && activeWorkspace !== 'portal') qs.value = activeWorkspace;
+      const titles = {
+        portal: 'OpenZebra v3.0 · 五大行业排工期·排人力·排产能门户大厅',
+        software: 'OpenZebra v3.0 · 软件与 AI 研发排期工作台',
+        gov: 'OpenZebra v3.0 · 政企招投标与系统集成合规审阅台',
+        research: 'OpenZebra v3.0 · 科研课题与国家基金立项工作台',
+        manufacturing: 'OpenZebra v3.0 · 制造业 APS 有限产能排程调度台',
+        construction: 'OpenZebra v3.0 · 工程建设与双代号蓝图制图台'
+      };
+      document.title = titles[activeWorkspace] || titles.portal;
+    }
+
+    function syncWorkspaceFromProjectDomain() {
+      if (activeWorkspace === 'portal') return;
+      const targetWs = domainToWsId(project.meta?.domain);
+      if (targetWs !== activeWorkspace) {
+        activeWorkspace = targetWs;
+        syncWorkspaceShellUI();
+      }
+    }
+
+    function enterWorkspace(wsId, opts = {}) {
+      const target = normalizeWsRoute(wsId) || 'portal';
       editing = null;
-      manualManpowerCols = null; // Reset to domain auto-default (visible in non-construction, hidden in construction)
+      spotlightSeq = 0;
+      $('spotlightBanner').hidden = true;
       document.activeElement?.blur?.();
-      if (seedTemplate) {
-        project = buildTemplateProject(prof.defaultTpl, 600, project.meta?.start_date || '2027-03-01', '');
+      activeWorkspace = target;
+      syncWorkspaceShellUI();
+
+      if (target === 'portal') {
+        if (opts.updateHash !== false) {
+          suppressHashChange = true;
+          try { history.replaceState(null, '', location.pathname + location.search + '#portal'); } catch (_) { location.hash = 'portal'; }
+          setTimeout(() => { suppressHashChange = false; }, 0);
+        }
+        refreshPortalDraftButton();
+        return;
+      }
+
+      const targetDom = wsIdToDomain(target);
+      const prof = getDomainProfJs(targetDom);
+      if (!opts.keepProject) {
+        const tpl = opts.templateId || defaultTemplateForWs(target);
+        project = buildTemplateProject(tpl, 600, target === 'research' ? '2027-01-04' : '2027-03-01', '');
       } else {
         project.meta.domain = targetDom;
       }
-      viewMode = prof.defaultView;
-      document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === viewMode));
-      spotlightSeq = 0;
+      viewMode = target === 'construction' ? 'combo' : 'roadmap';
+      document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === viewMode)));
       foldedSeqs.clear();
-      $('nlDiffBanner').hidden = true;
+      swPertOverrides = {};
+      if ($('swExplainLog')) $('swExplainLog').hidden = true;
+      if ($('govExplainLog')) $('govExplainLog').hidden = true;
+      if ($('resExplainLog')) $('resExplainLog').hidden = true;
+      if ($('mfgExplainBox')) $('mfgExplainBox').hidden = true;
+
+      if (opts.updateHash !== false) {
+        suppressHashChange = true;
+        try { history.replaceState(null, '', location.pathname + location.search + '#' + target); } catch (_) { location.hash = target; }
+        setTimeout(() => { suppressHashChange = false; }, 0);
+      }
       syncMetaInputs();
       rebuildAll();
-      const activeBtn = document.querySelector(`.domain-tab[data-domain="${targetDom}"]`);
-      activeBtn?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-      try {
-        if (location.protocol !== 'file:') {
-          const u = new URL(location.href);
-          if (targetDom === 'construction') u.searchParams.delete('domain');
-          else u.searchParams.set('domain', targetDom);
-          history.replaceState(null, '', u);
-        }
-      } catch (_) {}
-      toast(`已切换至「${prof.shortTitle}」排期模式（按 Ctrl+Z 可随时切回原计划）`);
+      document.title = ({
+        software: 'OpenZebra v3.0 · 软件与 AI 研发排期工作台',
+        gov: 'OpenZebra v3.0 · 政企招投标与系统集成合规审阅台',
+        research: 'OpenZebra v3.0 · 科研课题与国家基金立项工作台',
+        manufacturing: 'OpenZebra v3.0 · 制造业 APS 有限产能排程调度台',
+        construction: 'OpenZebra v3.0 · 工程建设与双代号蓝图制图台'
+      })[target] || document.title;
+      if (target === 'construction') requestAnimationFrame(renderGridTimelineLinks);
+      const _ = prof;
     }
 
-    const domTabs = [...document.querySelectorAll('.domain-tab[data-domain]')];
-    domTabs.forEach((btn, idx) => {
-      btn.onclick = () => {
-        if (project.meta.domain === btn.dataset.domain) return;
-        switchParallelDomain(btn.dataset.domain, true);
+    function onAfterGlobalFileImport(ext) {
+      if (activeWorkspace === 'portal') {
+        const targetWs = detectWorkspaceFromProjectAndExt(ext, project);
+        project.meta.domain = wsIdToDomain(targetWs);
+        enterWorkspace(targetWs, { keepProject: true });
+        toast(`已智能识别文件特征并直达「${$('wsQuickSelect')?.selectedOptions?.[0]?.textContent || targetWs}」`);
+      } else {
+        renderActiveDomainWorkspace();
+      }
+    }
+
+    function refreshPortalDraftButton() {
+      const btn = $('portalResumeDraftBtn');
+      if (!btn) return;
+      try {
+        const d = JSON.parse(localStorage.getItem(draftKey));
+        if (d?.tasks?.length && d.meta?.project_name) {
+          btn.hidden = false;
+          btn.textContent = `⏱ 继续上次草稿：${d.meta.project_name.slice(0, 18)} →`;
+          btn.onclick = () => {
+            project = d;
+            const ws = domainToWsId(d.meta.domain);
+            enterWorkspace(ws, { keepProject: true });
+          };
+        } else {
+          btn.hidden = true;
+        }
+      } catch (_) {
+        btn.hidden = true;
+      }
+    }
+
+    // Bind Portal Cards, Template Quick-Entry Chips, Dropzone & Topbar Switcher
+    document.querySelectorAll('[data-enter-ws]').forEach(btn => {
+      btn.onclick = () => enterWorkspace(btn.dataset.enterWs, { keepProject: false });
+    });
+    document.querySelectorAll('[data-portal-tpl]').forEach(btn => {
+      btn.onclick = e => {
+        e.stopPropagation();
+        enterWorkspace(btn.dataset.portalWs, { templateId: btn.dataset.portalTpl, keepProject: false });
       };
-      btn.addEventListener('keydown', e => {
-        if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
-        e.preventDefault();
-        const nextIdx = e.key === 'Home' ? 0 : (e.key === 'End' ? domTabs.length - 1 : (idx + (e.key === 'ArrowRight' ? 1 : -1) + domTabs.length) % domTabs.length);
-        domTabs[nextIdx].focus();
-      });
+    });
+    $('btnBackPortal').onclick = () => enterWorkspace('portal');
+    $('brandHomeBtn').onclick = () => { if (activeWorkspace !== 'portal') enterWorkspace('portal'); };
+    $('wsQuickSelect').onchange = e => enterWorkspace(e.target.value, { keepProject: false });
+
+    $('portalPickFileBtn').onclick = () => $('portalFileInput').click();
+    $('portalFileInput').onchange = e => {
+      if (e.target.files?.[0]) handleFileObject(e.target.files[0]);
+      e.target.value = '';
+    };
+    const pDrop = $('portalSmartDrop');
+    pDrop.addEventListener('dragover', e => { e.preventDefault(); pDrop.classList.add('is-dragover'); });
+    pDrop.addEventListener('dragleave', () => pDrop.classList.remove('is-dragover'));
+    pDrop.addEventListener('drop', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      pDrop.classList.remove('is-dragover');
+      if (e.dataTransfer?.files?.length) handleFileObject(e.dataTransfer.files[0]);
     });
 
-    const urlDom = (() => {
-      try { return new URLSearchParams(location.search).get('domain') || ''; } catch { return ''; }
-    })();
+    // Bind Universal Modern Workspace Topbar Buttons (Modules 1-4)
+    $('wsUndoBtn').onclick = () => restore(past, future);
+    $('wsRedoBtn').onclick = () => restore(future, past);
+    $('wsImportBtn').onclick = () => $('fileImportInput').click();
+    function downloadProjectJsonClean(customObj) {
+      const payload = JSON.stringify(customObj || project, null, 2);
+      downloadBlob(new Blob([payload], { type: 'application/json;charset=utf-8' }), `${safeStem()}.json`);
+      toast('已保存项目 JSON 数据文件');
+    }
+    $('wsSaveJsonBtn').onclick = () => downloadProjectJsonClean();
 
-    try {
-      const draft = JSON.parse(localStorage.getItem(draftKey));
-      if (!urlDom && draft?.tasks?.length && draft.meta) {
-        project = draft;
-        toast('已恢复本机草稿');
-      } else if (urlDom && domainProfilesMap()[urlDom]) {
-        const prof = getDomainProfJs(urlDom);
-        project = buildTemplateProject(prof.defaultTpl, 600, '2027-03-01', '');
-        viewMode = prof.defaultView;
-        document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === viewMode));
+    // Domain-Neutral Workweek & 2027 Statutory Holiday Modal (#wsHolidayDialog)
+    function merge2027IntoTextarea(taEl, withMakeup) {
+      const mkSet = new Set(CN_2027_MAKEUPS);
+      const cur = taEl.value.split(/[\s,，]+/).map(s => s.trim()).filter(Boolean).filter(t => withMakeup || !mkSet.has(t));
+      for (const h of CN_2027_HOLIDAYS) if (!cur.includes(h)) cur.push(h);
+      if (withMakeup) for (const m of CN_2027_MAKEUPS) if (!cur.includes(m)) cur.push(m);
+      taEl.value = cur.join('\n');
+    }
+    $('wsHolidayBtn').onclick = () => {
+      $('wsHolWeek').value = String(project.meta.week || project.meta.workweek_days || '5');
+      $('wsHolBreaks').value = (project.meta.exceptions || []).map(r => (r.work ? '+' : '') + r.start + (r.end === r.start ? '' : '~' + r.end)).join('\n');
+      $('wsHolErr').textContent = '';
+      $('wsHolidayDialog').showModal();
+    };
+    $('wsBtn2027Shift').onclick = () => { merge2027IntoTextarea($('wsHolBreaks'), true); toast('已填入 2027 法定节假日与调休补班日'); };
+    $('wsBtn2027Pure').onclick = () => { merge2027IntoTextarea($('wsHolBreaks'), false); toast('已填入 2027 法定节假日（纯双休不调休）'); };
+    $('wsBtnHolClear').onclick = () => { $('wsHolBreaks').value = ''; $('wsHolErr').textContent = ''; };
+    $('wsBtnHolCancel').onclick = () => $('wsHolidayDialog').close();
+    $('wsBtnHolApply').onclick = () => {
+      const ex = [];
+      for (const line of $('wsHolBreaks').value.split(/[\s,，]+/).filter(Boolean)) {
+        const m = line.match(/^(\+?)(\d{4}-\d\d-\d\d)(?:~(\d{4}-\d\d-\d\d))?$/);
+        if (!m) { $('wsHolErr').textContent = '日期格式有误：' + line; return; }
+        ex.push({ start: m[2], end: m[3] || m[2], work: !!m[1] });
       }
-    } catch { $('saveState').textContent = '本机草稿不可用'; }
+      editing = null;
+      project.meta.week = $('wsHolWeek').value;
+      project.meta.workweek_days = Number($('wsHolWeek').value) || 5;
+      project.meta.exceptions = ex;
+      $('wsHolidayDialog').close();
+      rebuildAll();
+      toast('已更新项目工作日历并重算排期（支持 Ctrl+Z 撤销）');
+    };
+
+    window.addEventListener('hashchange', () => {
+      if (suppressHashChange) return;
+      const rawH = (location.hash || '').replace(/^#/, '').trim();
+      if (activeWorkspace === 'construction' && (rawH === 'plan' || rawH === 'drawings')) return;
+      const target = resolveWorkspaceFromUrl();
+      if (target && target !== activeWorkspace) {
+        enterWorkspace(target, { keepProject: false, updateHash: false });
+      }
+    });
+
+    /* ---------------------------------------------------------------------
+       MODULE 1 CONTROLLER: 💻 SOFTWARE & AI R&D WORKSPACE
+       --------------------------------------------------------------------- */
+    function computeSoftwareLaneCollisions(sc) {
+      const leaves = sc.tasks.filter(t => !t.is_summary && !t.milestone);
+      const lanes = new Map();
+      for (const t of leaves) {
+        const who = (t.role || inferTaskRoleJs('software', '', t.name)).trim();
+        if (!lanes.has(who)) lanes.set(who, []);
+        lanes.get(who).push(t);
+      }
+      const laneList = [];
+      const conflictTaskSeqs = new Set();
+      let conflictLaneCnt = 0;
+      for (const [who, tasks] of lanes.entries()) {
+        const explicitCap = Number(project.meta.capacity_redlines?.[`role:${who}`]) || 0;
+        const cap = explicitCap > 0 ? explicitCap : (looksLikeIndividualPersonJs(who) ? 1.0 : 0);
+        const daily = new Float64Array(Math.max(1, sc.horizon));
+        let totalPd = 0;
+        for (const t of tasks) {
+          const fte = t.reg_fte > 0 ? t.reg_fte : (t.reg_workers || 1);
+          for (let d = Math.max(0, t.es); d < Math.min(sc.horizon, t.ef); d++) {
+            if (sc.calendar.active(t.seq, d)) {
+              daily[d] += fte;
+              totalPd += fte;
+            }
+          }
+        }
+        let peakFte = 0, overDays = 0;
+        for (let d = 0; d < daily.length; d++) {
+          if (daily[d] > peakFte) peakFte = daily[d];
+          const effCap = cap > 0 ? cap : Infinity;
+          if (daily[d] > effCap + 1e-6) overDays++;
+        }
+        // Assign vertical sub-tracks for overlapping tasks in the same lane & mark colliding tasks
+        const sorted = [...tasks].sort((a, b) => a.es - b.es || a.seq - b.seq);
+        const trackEnds = [];
+        const placed = sorted.map(t => {
+          let trk = trackEnds.findIndex(endDay => endDay <= t.es);
+          if (trk === -1) { trk = trackEnds.length; trackEnds.push(t.ef); }
+          else trackEnds[trk] = t.ef;
+          let hasConflict = false;
+          if (cap > 0) {
+            for (let d = Math.max(0, t.es); d < Math.min(sc.horizon, t.ef); d++) {
+              if (sc.calendar.active(t.seq, d) && daily[d] > cap + 1e-6) { hasConflict = true; break; }
+            }
+          } else if (sorted.some(o => o.seq !== t.seq && Math.max(o.es, t.es) < Math.min(o.ef, t.ef))) {
+            hasConflict = looksLikeIndividualPersonJs(who);
+          }
+          if (hasConflict) conflictTaskSeqs.add(t.seq);
+          return { task: t, track: trk, hasConflict };
+        });
+        if (overDays > 0) conflictLaneCnt++;
+        laneList.push({
+          who, cap, explicitCap, peakFte: Math.round(peakFte * 100) / 100,
+          totalPd: Math.round(totalPd * 10) / 10, overDays,
+          trackCount: Math.max(1, trackEnds.length), placed
+        });
+      }
+      return { laneList, conflictTaskSeqs, conflictLaneCnt };
+    }
+
+    function renderSoftwareWorkspace() {
+      if (activeWorkspace !== 'software' || !sched) return;
+      const leaves = sched.tasks.filter(t => !t.is_summary);
+      if (!swSelectedSeq || !project.tasks[swSelectedSeq - 1] || sched.tasks[swSelectedSeq - 1]?.is_summary) {
+        swSelectedSeq = (leaves.find(t => !t.milestone) || leaves[0])?.seq || 1;
+      }
+      const nwd = sched.netWorkDays || sched.horizon;
+      const sprintCnt = Math.max(1, Math.ceil(nwd / 10));
+      $('swSprintBadge').textContent = `Sprint 1 ~ Sprint ${sprintCnt} · Release Gate`;
+      $('swProjTitleEditable').textContent = project.meta.project_name || '软件与 AI 研发排期';
+      $('swCycleSpan').textContent = `${sched.start_date} → ${sched.end_date}（${sched.horizon} 日历天）`;
+      $('swNetDaysPill').textContent = `净 ${nwd} 工作日 · ${project.meta.week || 5}d/周`;
+      if (document.activeElement !== $('swNameInput')) $('swNameInput').value = project.meta.project_name || '';
+      if (document.activeElement !== $('swStartInput')) $('swStartInput').value = project.meta.start_date || '2027-03-01';
+
+      // PERT P50 vs P85 Calculation
+      let sumVar = 0, extraExp = 0;
+      for (const ct of sched.critLeaves) {
+        const ov = swPertOverrides[ct.seq];
+        const o = ov ? ov.o : Math.max(1, Math.round(ct.duration * 0.8));
+        const m = ov ? ov.m : Math.max(1, Math.round(ct.duration / 0.85));
+        const p = ov ? ov.p : Math.max(2, Math.round(ct.duration * 1.55));
+        const expD = (o + 4 * m + p) / 6;
+        const sd = (p - o) / 6;
+        extraExp += Math.max(0, expD - ct.duration);
+        sumVar += sd * sd;
+      }
+      const sigma = Math.sqrt(sumVar);
+      const ww = Number(project.meta.week || 5) || 5;
+      const p50CalAdd = Math.round(extraExp * (7 / ww));
+      const p85CalAdd = Math.round((extraExp + 1.04 * sigma) * (7 / ww));
+      const endMs = parseDateUTC(sched.end_date);
+      const p50Date = fmtDateUTC(endMs + p50CalAdd * MS_DAY);
+      const p85Date = fmtDateUTC(endMs + p85CalAdd * MS_DAY);
+      $('swPertDates').textContent = `P50 ${p50Date} ｜ P85 ${p85Date}`;
+      $('swPertSub').textContent = `当前排期上线 ${sched.end_date} · 关键链不确定度 σ=${sigma.toFixed(1)}d`;
+
+      // Collision Radar
+      const { laneList, conflictTaskSeqs, conflictLaneCnt } = computeSoftwareLaneCollisions(sched);
+      const worst = laneList.filter(l => l.overDays > 0).sort((a, b) => (b.peakFte / (b.cap || 1)) - (a.peakFte / (a.cap || 1)))[0];
+      const pill = $('swClashPill');
+      if (worst) {
+        const pct = Math.round((worst.peakFte / (worst.cap || 1)) * 100);
+        pill.className = 'sw-pill clash';
+        pill.textContent = `⚠️ ${conflictLaneCnt} 泳道撞车`;
+        $('swClashHeadline').textContent = `⚠️ ${worst.who} 峰值 ${pct}% 撞车 (${worst.overDays}天)`;
+      } else {
+        pill.className = 'sw-pill ok';
+        pill.textContent = '✓ 0 撞车';
+        $('swClashHeadline').textContent = '✓ 全员单泳道串行受控（0 分身超载）';
+      }
+      const totPd = laneList.reduce((a, l) => a + l.totalPd, 0);
+      $('swEffortHeadline').textContent = `共 ${laneList.length} 条负责人泳道 · 累计 ${fmtNumG(totPd)} 人天（${fmtNumG(totPd / 21.75)} 人月）`;
+
+      // View A: Assignee Swimlane Board
+      const grid = $('swSwimlaneGrid');
+      const horizon = Math.max(1, sched.horizon);
+      const sprintTicks = [];
+      for (let d = 0; d < horizon; d += 14) {
+        const sNo = Math.floor(d / 14) + 1;
+        const leftPct = (d / horizon) * 100;
+        const wPct = Math.min(100 - leftPct, (14 / horizon) * 100);
+        const dtStr = fmtDateUTC(sched.baseMs + d * MS_DAY).slice(5);
+        sprintTicks.push(`<span style="position:absolute;left:${leftPct.toFixed(2)}%;width:${wPct.toFixed(2)}%;padding:6px 8px;border-left:1px solid var(--border);overflow:hidden;white-space:nowrap;" class="sw-mono">Sprint ${sNo} <small style="opacity:.7">(${dtStr})</small></span>`);
+      }
+      grid.innerHTML = `
+        <div class="sw-lane-head">
+          <div style="padding:8px 12px;border-right:1px solid var(--border);">负责人 / 角色泳道 (上限 FTE)</div>
+          <div style="position:relative;height:34px;">${sprintTicks.join('')}</div>
+        </div>`;
+
+      for (const lane of laneList) {
+        const row = document.createElement('div');
+        row.className = 'sw-lane-row';
+        const trackH = Math.max(58, lane.trackCount * 32 + 14);
+        const pctLoad = lane.cap > 0 ? Math.round((lane.peakFte / lane.cap) * 100) : 100;
+        const whoDiv = document.createElement('div');
+        whoDiv.className = 'sw-lane-who';
+        whoDiv.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
+            <strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(lane.who)}</strong>
+            <span class="sw-pill ${lane.overDays > 0 ? 'clash' : 'ok'} sw-mono">${lane.overDays > 0 ? pctLoad + '%撞车' : fmtNumG(lane.totalPd) + 'd'}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-muted);">
+            <span>上限</span>
+            <input type="number" step="0.5" min="0.5" max="50" class="sw-mono sw-cap-in" aria-label="${escHtml(lane.who)}并发上限" value="${lane.cap > 0 ? fmtNumG(lane.cap) : ''}" placeholder="不限" style="width:54px;height:23px;padding:1px 5px;border-radius:4px;border:1px solid var(--border-strong);background:var(--panel);">
+            <span class="sw-mono">峰值 ${fmtNumG(lane.peakFte)} FTE</span>
+          </div>`;
+        whoDiv.querySelector('.sw-cap-in').onchange = e => {
+          const v = parseFloat(e.target.value);
+          project.meta.capacity_redlines = project.meta.capacity_redlines || {};
+          if (v > 0) project.meta.capacity_redlines[`role:${lane.who}`] = v;
+          else delete project.meta.capacity_redlines[`role:${lane.who}`];
+          rebuildAll();
+        };
+        const trkDiv = document.createElement('div');
+        trkDiv.className = 'sw-lane-track';
+        trkDiv.style.minHeight = `${trackH}px`;
+        for (const item of lane.placed) {
+          const t = item.task;
+          const fte = t.reg_fte > 0 ? t.reg_fte : (t.reg_workers || 1);
+          const left = (t.es / horizon) * 100;
+          const width = Math.max(2.2, ((t.ef - t.es) / horizon) * 100);
+          const blk = document.createElement('button');
+          blk.type = 'button';
+          blk.className = ['sw-task-block', t.is_critical ? 'is-crit' : '', item.hasConflict ? 'is-conflict' : '', swSelectedSeq === t.seq ? 'is-active' : ''].filter(Boolean).join(' ');
+          blk.dataset.seq = String(t.seq);
+          blk.style.left = `${left.toFixed(2)}%`;
+          blk.style.width = `${width.toFixed(2)}%`;
+          blk.style.top = `${9 + item.track * 31}px`;
+          blk.title = `[#${t.seq}] ${t.name} · ${lane.who} (${fmtNumG(fte)} FTE) · ${t.start_date}~${t.end_date} (${t.duration}d)${item.hasConflict ? ' ⚠分身撞车' : ''}`;
+          blk.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;">${item.hasConflict ? '⚠ ' : ''}#${t.seq} ${escHtml(t.name)}</span><span class="sw-mono" style="font-size:10.5px;opacity:.9;">${t.duration}d·${fmtNumG(fte)}人</span>`;
+          blk.onclick = () => { swSelectedSeq = t.seq; renderSoftwareWorkspace(); };
+          trkDiv.appendChild(blk);
+        }
+        row.append(whoDiv, trkDiv);
+        grid.appendChild(row);
+      }
+
+      // Sync Inspector inputs without stealing focus
+      const selRaw = project.tasks[swSelectedSeq - 1];
+      if (selRaw) {
+        const effFte = getTaskEffectiveFteJs(selRaw) || 1;
+        const effPd = getTaskEffortPersonDaysJs(selRaw);
+        if (document.activeElement !== $('swInspName')) $('swInspName').value = selRaw.name || '';
+        if (document.activeElement !== $('swInspRole')) $('swInspRole').value = selRaw.role || '';
+        if (document.activeElement !== $('swInspFte')) $('swInspFte').value = fmtNumG(effFte);
+        if (document.activeElement !== $('swInspEffort')) $('swInspEffort').value = effPd > 0 ? fmtNumG(effPd) : '';
+        if (document.activeElement !== $('swInspDur')) $('swInspDur').value = String(selRaw.milestone ? 0 : (selRaw.duration || 1));
+        if (document.activeElement !== $('swInspPred')) $('swInspPred').value = selRaw.predecessors || '';
+      }
+
+      // View B: Sprint Waterlines + PERT 3-Point Table
+      const spBoxes = [];
+      const teamFteSum = Math.max(1, laneList.reduce((a, l) => a + (l.cap > 0 ? l.cap : Math.max(1, l.peakFte)), 0));
+      const spCapPd = Math.round(teamFteSum * 10);
+      for (let s = 0; s < sprintCnt; s++) {
+        const d0 = s * 14, d1 = Math.min(horizon, (s + 1) * 14);
+        let loadPd = 0;
+        for (const t of sched.tasks) {
+          if (t.is_summary || t.milestone) continue;
+          const fte = t.reg_fte > 0 ? t.reg_fte : (t.reg_workers || 1);
+          for (let d = Math.max(d0, t.es); d < Math.min(d1, t.ef); d++) {
+            if (sched.calendar.active(t.seq, d)) loadPd += fte;
+          }
+        }
+        const pct = Math.min(100, Math.round((loadPd / spCapPd) * 100));
+        const over = loadPd > spCapPd;
+        spBoxes.push(`
+          <div class="sw-sprint-box">
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
+              <span class="sw-mono">Sprint ${s + 1}</span>
+              <span class="sw-mono" style="color:${over ? 'var(--crit)' : 'var(--text-muted)'}">${fmtNumG(loadPd)} / ${spCapPd} 人天</span>
+            </div>
+            <div class="sw-meter"><i style="width:${pct}%;background:${over ? '#e11d48' : 'var(--blue)'}"></i></div>
+          </div>`);
+      }
+      $('swSprintWaterlines').innerHTML = spBoxes.join('');
+
+      const pertTb = $('swPertTbody');
+      if (!pertTb.contains(document.activeElement)) {
+        pertTb.replaceChildren();
+        for (const ct of sched.tasks) {
+          if (ct.is_summary) continue;
+          const raw = project.tasks[ct.seq - 1];
+          const fte = getTaskEffectiveFteJs(raw) || (ct.milestone ? 0 : 1);
+          const epd = getTaskEffortPersonDaysJs(raw);
+          const ov = swPertOverrides[ct.seq] || {
+            o: Math.max(1, Math.round((ct.duration || 1) * 0.8)),
+            m: Math.max(1, ct.duration || 1),
+            p: Math.max(1, Math.round((ct.duration || 1) * 1.5))
+          };
+          const expE = ct.milestone ? 0 : Math.max(1, Math.round(((ov.o + 4 * ov.m + ov.p) / 6) * 10) / 10);
+          const sd = ct.milestone ? 0 : ((ov.p - ov.o) / 6).toFixed(1);
+          const tr = pertTb.insertRow();
+          tr.innerHTML = `
+            <td class="sw-mono">#${ct.seq}</td>
+            <td><input type="text" class="sw-p-nm" value="${escHtml(raw.name)}" style="width:185px;padding:3px 6px;"></td>
+            <td><input type="text" class="sw-p-rl" value="${escHtml(raw.role || '')}" placeholder="${escHtml(ct.role)}" style="width:118px;padding:3px 6px;"></td>
+            <td><input type="number" step="0.5" min="0" class="sw-p-fte sw-mono" value="${fmtNumG(fte)}" style="width:62px;padding:3px 5px;" ${ct.milestone ? 'disabled' : ''}></td>
+            <td><input type="number" step="0.5" min="0" class="sw-p-epd sw-mono" value="${epd > 0 ? fmtNumG(epd) : ''}" placeholder="人天" style="width:68px;padding:3px 5px;" ${ct.milestone ? 'disabled' : ''}></td>
+            <td><input type="number" min="1" class="sw-p-o sw-mono" value="${ov.o}" style="width:56px;padding:3px 5px;" ${ct.milestone ? 'disabled' : ''}></td>
+            <td><input type="number" min="1" class="sw-p-m sw-mono" value="${ov.m}" style="width:56px;padding:3px 5px;" ${ct.milestone ? 'disabled' : ''}></td>
+            <td><input type="number" min="1" class="sw-p-p sw-mono" value="${ov.p}" style="width:56px;padding:3px 5px;" ${ct.milestone ? 'disabled' : ''}></td>
+            <td class="sw-mono"><strong>${ct.milestone ? '里程碑' : expE + 'd'}</strong></td>
+            <td class="sw-mono">${ct.milestone ? '—' : '±' + sd + 'd'}</td>
+            <td><input type="text" class="sw-p-pr sw-mono" value="${escHtml(raw.predecessors || '')}" style="width:74px;padding:3px 5px;"></td>
+            <td class="sw-mono" style="font-size:11.5px;">${ct.start_date} ~ ${ct.end_date}</td>
+            <td><button type="button" class="btn btn-sm sw-p-del" style="color:var(--crit);">删除</button></td>`;
+          tr.querySelector('.sw-p-nm').onchange = e => { raw.name = e.target.value.trim() || raw.name; rebuildAll(); };
+          tr.querySelector('.sw-p-rl').onchange = e => { raw.role = e.target.value.trim(); rebuildAll(); };
+          tr.querySelector('.sw-p-fte').onchange = e => {
+            const fv = Math.max(0, parseFloat(e.target.value) || 0);
+            raw.workers_fte = fv;
+            raw.workers_per_shift = (fv > 0 && fv < 1) ? 1 : Math.round(fv);
+            const curEp = getTaskEffortPersonDaysJs(raw);
+            if (!raw.milestone && curEp > 0 && fv > 0) raw.duration = Math.max(1, Math.ceil(curEp / fv));
+            rebuildAll();
+          };
+          tr.querySelector('.sw-p-epd').onchange = e => {
+            const ep = Math.max(0, parseFloat(e.target.value) || 0);
+            raw.effort_person_days = ep;
+            if (ep > 0) {
+              raw.quantity = `${fmtNumG(ep)}人天`;
+              const fv = getTaskEffectiveFteJs(raw) || 1;
+              if (!raw.milestone && fv > 0) raw.duration = Math.max(1, Math.ceil(ep / fv));
+            }
+            rebuildAll();
+          };
+          const syncOmp = () => {
+            swPertOverrides[ct.seq] = {
+              o: Math.max(1, parseInt(tr.querySelector('.sw-p-o').value, 10) || 1),
+              m: Math.max(1, parseInt(tr.querySelector('.sw-p-m').value, 10) || 1),
+              p: Math.max(1, parseInt(tr.querySelector('.sw-p-p').value, 10) || 1)
+            };
+            renderSoftwareWorkspace();
+          };
+          tr.querySelector('.sw-p-o').onchange = syncOmp;
+          tr.querySelector('.sw-p-m').onchange = syncOmp;
+          tr.querySelector('.sw-p-p').onchange = syncOmp;
+          tr.querySelector('.sw-p-pr').onchange = e => { raw.predecessors = e.target.value.trim(); rebuildAll(); };
+          tr.querySelector('.sw-p-del').onclick = () => { if (project.tasks.length > 1) spliceTask(ct.seq - 1); };
+        }
+      }
+
+      // View C: Mermaid Gantt Bidirectional Split Editor
+      if (document.activeElement !== $('swMermaidInput')) {
+        $('swMermaidInput').value = buildMermaidGanttJs(sched);
+      }
+      const prevMode = viewMode;
+      viewMode = 'roadmap';
+      const rmSvg = renderSvg(sched, adm);
+      viewMode = prevMode;
+      $('swMermaidPreviewBox').innerHTML = rmSvg;
+    }
+
+    // Bind Software Workspace Events
+    document.querySelectorAll('#swViewTabs [data-sw-view]').forEach(tab => {
+      tab.onclick = () => {
+        swActiveView = tab.dataset.swView;
+        document.querySelectorAll('#swViewTabs [data-sw-view]').forEach(t => t.setAttribute('aria-selected', String(t === tab)));
+        $('swPanelSwimlane').hidden = swActiveView !== 'swimlane';
+        $('swPanelPert').hidden = swActiveView !== 'pert';
+        $('swPanelMermaid').hidden = swActiveView !== 'mermaid';
+        renderSoftwareWorkspace();
+      };
+    });
+    $('swNameInput').onchange = e => { project.meta.project_name = e.target.value.trim() || '软件研发排期'; syncMetaInputs(); rebuildAll(); };
+    $('swStartInput').onchange = e => { if (e.target.value) { project.meta.start_date = e.target.value; syncMetaInputs(); rebuildAll(); } };
+    $('swBtnQuickAddTask').onclick = () => {
+      const lastLeaf = [...sched.tasks].reverse().find(t => !t.is_summary && !t.milestone);
+      const n = project.tasks.length + 1;
+      project.tasks.push({
+        seq: n, wbs: '', level: lastLeaf?.level || 2, name: `新研发功能任务 #${n}`,
+        role: '张三 · 后端', quantity: '5人天', effort_person_days: 5, duration: 5,
+        predecessors: lastLeaf ? String(lastLeaf.seq) : '', workers_per_shift: 1, workers_fte: 1, shifts: 1, milestone: false
+      });
+      swSelectedSeq = n;
+      rebuildAll();
+      toast('已新增研发任务（支持 Ctrl+Z 撤销）');
+    };
+    const bindSwInspector = () => {
+      const applySel = fn => {
+        const raw = project.tasks[swSelectedSeq - 1];
+        if (!raw || sched.tasks[swSelectedSeq - 1]?.is_summary) return;
+        fn(raw);
+        rebuildAll();
+      };
+      $('swInspName').onchange = e => applySel(r => { r.name = e.target.value.trim() || r.name; });
+      $('swInspRole').onchange = e => applySel(r => { r.role = e.target.value.trim(); });
+      $('swInspFte').onchange = e => applySel(r => {
+        const fv = Math.max(0, Math.round((parseFloat(e.target.value) || 0) * 100) / 100);
+        r.workers_fte = fv;
+        r.workers_per_shift = (fv > 0 && fv < 1) ? 1 : Math.round(fv);
+        const ep = getTaskEffortPersonDaysJs(r);
+        if (!r.milestone && ep > 0 && fv > 0) r.duration = Math.max(1, Math.ceil(ep / fv));
+      });
+      $('swInspEffort').onchange = e => applySel(r => {
+        const ep = Math.max(0, Math.round((parseFloat(e.target.value) || 0) * 100) / 100);
+        r.effort_person_days = ep;
+        if (ep > 0) {
+          r.quantity = `${fmtNumG(ep)}人天`;
+          const fv = getTaskEffectiveFteJs(r) || 1;
+          if (!r.milestone && fv > 0) r.duration = Math.max(1, Math.ceil(ep / fv));
+        }
+      });
+      $('swInspDur').onchange = e => applySel(r => {
+        const d = Math.max(0, parseInt(e.target.value, 10) || 0);
+        r.duration = d; r.milestone = d === 0;
+        if (d > 0 && Number(r.effort_person_days) > 0) {
+          const fv = getTaskEffectiveFteJs(r) || 1;
+          r.effort_person_days = Math.round(d * fv * 100) / 100;
+          r.quantity = `${fmtNumG(r.effort_person_days)}人天`;
+        }
+      });
+      $('swInspPred').onchange = e => applySel(r => { r.predecessors = e.target.value.trim(); });
+      $('swInspAddAfter').onclick = () => {
+        const raw = project.tasks[swSelectedSeq - 1];
+        if (!raw) return;
+        spliceTask(swSelectedSeq, {
+          seq: swSelectedSeq + 1, wbs: '', level: raw.level || 2, name: `${raw.role || '研发'}后续任务`,
+          role: raw.role || '张三 · 后端', quantity: '4人天', effort_person_days: 4, duration: 4,
+          predecessors: String(swSelectedSeq), workers_per_shift: 1, workers_fte: getTaskEffectiveFteJs(raw) || 1, shifts: 1, milestone: false
+        });
+        swSelectedSeq = swSelectedSeq + 1;
+        renderSoftwareWorkspace();
+      };
+      $('swInspDelete').onclick = () => {
+        if (project.tasks.length <= 1) return;
+        spliceTask(swSelectedSeq - 1);
+        swSelectedSeq = 0;
+      };
+    };
+    bindSwInspector();
+
+    $('swBtnHardQueue').onclick = () => {
+      const res = levelManpowerHardCapQueueJs('roles');
+      const log = $('swExplainLog');
+      log.hidden = false;
+      log.innerHTML = `<strong>⚡ 模式② 锁死人数硬上限自动排队决策日志：</strong><br>${res.explainableLog.map(escHtml).join('<br>')}`;
+      if (res.shiftedCnt > 0) {
+        editing = null;
+        project = res.trial;
+        syncMetaInputs();
+        rebuildAll();
+        toast(`已自动排队消除 ${res.shiftedCnt} 项分身撞车，真实可发版日 ${res.afterEnd}（Ctrl+Z 可撤销）`);
+      } else {
+        toast('当前所有泳道均在硬人力上限内，0 撞车！');
+      }
+    };
+    $('swBtnZeroDelay').onclick = () => {
+      const res = levelResourceIntensityJs('roles');
+      const log = $('swExplainLog');
+      log.hidden = false;
+      log.innerHTML = `<strong>🛡️ 模式① 保死线零延误错峰日志：</strong><br>${res.explainableLog.map(escHtml).join('<br>')}`;
+      if (res.shiftedCnt > 0) {
+        editing = null;
+        project = res.trial;
+        syncMetaInputs();
+        rebuildAll();
+        toast(`保死线零延误平移 ${res.shiftedCnt} 项非关键任务`);
+      } else {
+        toast('并行关键任务无自由时差(TF=0)，已输出《人力缺口协调清单》');
+      }
+    };
+    $('swBtnApplyAllPert').onclick = () => {
+      editing = null;
+      for (const ct of sched.tasks) {
+        if (ct.is_summary || ct.milestone) continue;
+        const ov = swPertOverrides[ct.seq] || {
+          o: Math.max(1, Math.round(ct.duration * 0.8)),
+          m: Math.max(1, Math.round(ct.duration / 0.85)),
+          p: Math.max(1, Math.round(ct.duration * 1.5))
+        };
+        project.tasks[ct.seq - 1].duration = Math.max(1, Math.ceil((ov.o + 4 * ov.m + ov.p) / 6));
+      }
+      rebuildAll();
+      toast('已将 PERT 三点期望工期写入研发排期（Ctrl+Z 可撤销）');
+    };
+    let swMmdTimer = null;
+    const syncFromSwMermaid = showToast => {
+      try {
+        importMermaidGanttJs($('swMermaidInput').value);
+        project.meta.domain = 'software';
+        $('swMermaidStatus').textContent = `✓ 已实时解析同步 ${project.tasks.length} 项研发任务（终版日 ${sched.end_date}）`;
+        if (showToast) toast('Mermaid 代码已同步更新至泳道排期板！');
+      } catch (err) {
+        $('swMermaidStatus').textContent = '⚠ 语法待完善：' + err.message;
+      }
+    };
+    $('swBtnApplyMermaid').onclick = () => syncFromSwMermaid(true);
+    $('swMermaidInput').addEventListener('input', () => {
+      clearTimeout(swMmdTimer);
+      swMmdTimer = setTimeout(() => syncFromSwMermaid(false), 380);
+    });
+    $('swBtnCopyMermaid').onclick = async () => {
+      const code = buildMermaidGanttJs(sched);
+      try { await navigator.clipboard.writeText(code); toast('已复制 Mermaid gantt 代码'); }
+      catch { downloadBlob(new Blob([code], { type: 'text/plain;charset=utf-8' }), `${safeStem()}.mmd`); }
+    };
+    $('swExpMermaid').onclick = () => $('btnExportMermaid').click();
+    $('swExpJiraCsv').onclick = () => $('btnExportAgileCsv').click();
+    $('swExpIcs').onclick = () => $('btnExportIcs').click();
+    $('swExpRoadmapSvg').onclick = () => {
+      const prev = viewMode; viewMode = 'roadmap';
+      const svg = renderSvg(sched, adm);
+      viewMode = prev;
+      downloadBlob(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `${safeStem()}_研发角色泳道路线图.svg`);
+      toast('已导出研发角色泳道矢量路线图 (.svg)');
+    };
+    $('swExpJson').onclick = () => downloadProjectJsonClean();
+
+    /* ---------------------------------------------------------------------
+       MODULE 2 CONTROLLER: 🏛️ GOV & ENTERPRISE BIDDING WORKSPACE
+       --------------------------------------------------------------------- */
+    function govStandardRoleCode(rawRole, idxMap) {
+      const r = String(rawRole || '').trim();
+      if (!r) return '拟派项目实施专员 [P09]';
+      if (idxMap.has(r)) return idxMap.get(r);
+      const codeNo = String(idxMap.size + 1).padStart(2, '0');
+      let title = '拟派驻场交付工程师';
+      if (/经理|PMO|统筹/.test(r)) title = '拟派项目总负责人';
+      else if (/架构|设计/.test(r)) title = '首席系统架构师';
+      else if (/硬件|网络|机房/.test(r)) title = '网络与系统集成工程师';
+      else if (/研发|开发|数据/.test(r)) title = '高级定制研发工程师';
+      else if (/等保|安全|测试|测评/.test(r)) title = '三级等保测评与安全工程师';
+      else if (/培训|运维|售后/.test(r)) title = '技术培训与运维保障工程师';
+      const label = `${title} [技术标代号 P${codeNo}]`;
+      idxMap.set(r, label);
+      return label;
+    }
+
+    function govMaskCompanyText(str) {
+      if (!govBlindMode) return String(str || '');
+      return String(str || '')
+        .replace(/[^\s，,、；;（()）]*?(?:科技|信息|软件|数智|智能|网络|系统|电子|通信|数字|技术)?(?:股份)?有限(?:责任)?公司/g, '投标人（暗标已脱敏）')
+        .replace(/[^\s，,、；;（()）]*?(?:集团|研究院|设计院)/g, '投标联合体（暗标已脱敏）');
+    }
+
+    function buildGovBidCommitmentSvg(sc, roleCodeMap) {
+      const leaves = sc.tasks.filter(t => !t.is_summary);
+      const W = 1040, rowH = 30, top = 82, leftW = 360, chartW = W - leftW - 36;
+      const H = top + leaves.length * rowH + 54;
+      const pTitle = govBlindMode ? govMaskCompanyText(project.meta.project_name || '项目实施总体进度承诺图') : (project.meta.project_name || '项目实施总体进度承诺图');
+      const unitTxt = govBlindMode ? '投标人（暗标零实名规范版）' : (project.meta.builder_unit || '投标承建方');
+      const lines = [
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="background:#ffffff;font-family:'PingFang SC','Microsoft YaHei',sans-serif;">`,
+        `<rect width="${W}" height="${H}" fill="#ffffff"/>`,
+        `<rect x="16" y="14" width="${W - 32}" height="48" rx="6" fill="#0f2942"/>`,
+        `<text x="30" y="36" fill="#ffffff" font-size="16" font-weight="bold">${escHtml(pTitle)}</text>`,
+        `<text x="30" y="53" fill="#cbd5e1" font-size="11.5">承诺总工期：${sc.horizon} 日历天（${sc.start_date} 至 ${sc.end_date}）｜署名口径：${escHtml(unitTxt)}｜文档号：${escHtml(project.meta.drawing_no || 'BID-PLAN-01')}</text>`
+      ];
+      leaves.forEach((t, i) => {
+        const y = top + i * rowH;
+        const roleDisp = govBlindMode ? govStandardRoleCode(t.role, roleCodeMap) : (t.role || '交付团队');
+        lines.push(`<rect x="16" y="${y}" width="${W - 32}" height="${rowH}" fill="${i % 2 ? '#f8fafc' : '#ffffff'}" stroke="#e2e8f0" stroke-width="0.7"/>`);
+        lines.push(`<text x="24" y="${y + 19}" fill="#0f172a" font-size="11.5">${t.milestone ? '◆ ' : ''}${escHtml(t.name.slice(0, 22))}</text>`);
+        lines.push(`<text x="252" y="${y + 19}" fill="#475569" font-size="10.5">${escHtml(roleDisp.slice(0, 14))}</text>`);
+        const x1 = leftW + (t.es / Math.max(1, sc.horizon)) * chartW;
+        if (t.milestone) {
+          lines.push(`<polygon points="${x1},${y + 7} ${x1 + 8},${y + 15} ${x1},${y + 23} ${x1 - 8},${y + 15}" fill="#c81e1e"/>`);
+        } else {
+          const bw = Math.max(6, ((t.ef - t.es) / Math.max(1, sc.horizon)) * chartW);
+          lines.push(`<rect x="${x1.toFixed(1)}" y="${y + 7}" width="${bw.toFixed(1)}" height="15" rx="3" fill="${t.is_critical ? '#c81e1e' : '#1d4ed8'}"/>`);
+        }
+      });
+      lines.push(`<text x="24" y="${H - 18}" fill="#64748b" font-size="11">技术标无水印矢量进度承诺图 · 阶段节点与拟派团队人月 100% 闭合</text></svg>`);
+      return lines.join('');
+    }
+
+    function renderGovWorkspace() {
+      if (activeWorkspace !== 'gov' || !sched) return;
+      const roleCodeMap = new Map();
+      const bidLimit = Number(project.meta.contract_limit_days) || 150;
+      if (!project.meta.contract_limit_days) project.meta.contract_limit_days = bidLimit;
+
+      const dispTitle = govBlindMode ? govMaskCompanyText(project.meta.project_name) : (project.meta.project_name || '');
+      if (document.activeElement !== $('govProjTitleIn')) $('govProjTitleIn').value = dispTitle;
+      if (document.activeElement !== $('govBidLimitIn')) $('govBidLimitIn').value = String(bidLimit);
+      const dispBuilder = govBlindMode ? '投标人（规范脱敏代号 BIDDER-A）' : (project.meta.builder_unit || '');
+      if (document.activeElement !== $('govBuilderIn')) {
+        $('govBuilderIn').value = dispBuilder;
+        $('govBuilderIn').disabled = govBlindMode;
+      }
+
+      const overLimit = sched.horizon - bidLimit;
+      const verd = $('govBidLimitVerdict');
+      if (overLimit <= 0) {
+        verd.style.color = '#6ee7b7';
+        verd.textContent = `｜当前 ${sched.horizon} 天 ✅ 满足废标红线（提前 ${-overLimit} 天）`;
+      } else {
+        verd.style.color = '#fca5a5';
+        verd.textContent = `｜当前 ${sched.horizon} 天 🚨 超上限 ${overLimit} 天（废标风险！）`;
+      }
+      const holCnt = (project.meta.exceptions || []).filter(x => !x.work).length;
+      $('govHolidayStatusPill').textContent = holCnt > 0 ? `✓ 已排除 ${holCnt} 段法定节假日 (${project.meta.week || 6}d/周)` : `工作制：${project.meta.week || 6}天/周（可点顶栏导入2027节假日）`;
+
+      const bbBtn = $('govBlindBidToggle');
+      bbBtn.setAttribute('aria-pressed', String(govBlindMode));
+      bbBtn.textContent = govBlindMode ? '🔒 暗标一键脱敏模式：已开启（实名已隐藏）' : '🔒 暗标一键脱敏模式：未开启';
+      $('govBlindShield').hidden = !govBlindMode;
+
+      // Upper: Diamond Milestone Gates
+      const gatesEl = $('govMilestoneGates');
+      const gateCandidates = sched.tasks.filter(t => !t.is_summary && (t.milestone || /启动|深化|到货|等保|试运行|初验|终验/.test(t.name)));
+      const shownGates = (gateCandidates.length >= 3 ? gateCandidates : sched.tasks.filter(t => !t.is_summary)).slice(0, 7);
+      gatesEl.innerHTML = shownGates.map(g => {
+        const payRes = (g.resources || []).find(r => r.category === 'milestone_pay');
+        return `
+          <div class="gov-gate-node ${g.milestone ? 'is-mile' : ''}">
+            <div style="font-size:11px;font-weight:750;color:${g.milestone ? '#c81e1e' : 'var(--text-muted)'};">
+              <span class="gov-diamond"></span>T+${g.ef}d · ${g.end_date}
+            </div>
+            <strong style="font-size:12.5px;line-height:1.35;">${escHtml(g.name)}</strong>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:auto;">
+              ${payRes ? `💰 ${escHtml(payRes.name)}` : (g.milestone ? '★ 签字验收节点' : `历时 ${g.duration} 工作日`)}
+            </div>
+          </div>`;
+      }).join('');
+
+      // Lower: Staged Deliverables & Role Person-Month Table
+      const tbody = $('govStageTbody');
+      if (!tbody.contains(document.activeElement)) {
+        tbody.replaceChildren();
+        for (const ct of sched.tasks) {
+          const raw = project.tasks[ct.seq - 1];
+          const tr = tbody.insertRow();
+          if (ct.is_summary) {
+            tr.style.background = 'var(--panel-muted)';
+            tr.style.fontWeight = '700';
+            tr.innerHTML = `<td>${ct.wbs}</td><td colspan="6">${escHtml(ct.name)}</td><td style="font-size:11px;line-height:1.25;">${ct.start_date}<br><span style="color:var(--text-muted);">~${ct.end_date.slice(5)}</span></td><td style="font-size:11.5px;">阶段汇总</td><td></td>`;
+            continue;
+          }
+          const fte = getTaskEffectiveFteJs(raw) || (ct.milestone ? 0 : 1);
+          const pm = ct.milestone ? 0 : Math.round(((fte * ct.duration) / 24.0) * 100) / 100;
+          const roleShown = govBlindMode ? govStandardRoleCode(raw.role || ct.role, roleCodeMap) : (raw.role || ct.role);
+          tr.innerHTML = `
+            <td style="font-size:11.5px;color:var(--text-muted);">#${ct.seq}</td>
+            <td><input type="text" class="gov-in-nm" value="${escHtml(raw.name)}" title="${escHtml(raw.name)}" style="padding:3px 5px;"></td>
+            <td><input type="text" class="gov-in-qty" value="${escHtml(raw.quantity || (ct.milestone ? '《阶段验收签字单》' : '《阶段交付报告》'))}" style="padding:3px 5px;"></td>
+            <td><input type="text" class="gov-in-rl" value="${escHtml(roleShown)}" ${govBlindMode ? 'disabled title="暗标脱敏开启中，已自动锁定为规范岗位代号"' : ''} style="padding:3px 5px;"></td>
+            <td><input type="number" step="0.5" min="0" class="gov-in-fte" value="${fmtNumG(fte)}" ${ct.milestone ? 'disabled' : ''} style="padding:3px 4px;"></td>
+            <td><input type="number" min="0" class="gov-in-dur" value="${ct.duration}" style="padding:3px 4px;"></td>
+            <td><input type="text" class="gov-in-pr" value="${escHtml(raw.predecessors || '')}" style="padding:3px 4px;"></td>
+            <td style="font-size:11px;line-height:1.25;white-space:nowrap;">${ct.start_date}<br><span style="color:var(--text-muted);">~${ct.end_date}</span></td>
+            <td style="font-size:11.5px;white-space:nowrap;"><strong>${ct.milestone ? '节点' : fmtNumG(pm) + '人月'}</strong></td>
+            <td><button type="button" class="btn btn-sm gov-del" style="color:var(--crit);padding:2px 5px;" aria-label="删除">✕</button></td>`;
+          tr.querySelector('.gov-in-nm').onchange = e => { raw.name = e.target.value.trim() || raw.name; rebuildAll(); };
+          tr.querySelector('.gov-in-qty').onchange = e => { raw.quantity = e.target.value.trim(); rebuildAll(); };
+          tr.querySelector('.gov-in-rl').onchange = e => { if (!govBlindMode) { raw.role = e.target.value.trim(); rebuildAll(); } };
+          tr.querySelector('.gov-in-fte').onchange = e => {
+            const fv = Math.max(0, parseFloat(e.target.value) || 0);
+            raw.workers_fte = fv;
+            raw.workers_per_shift = (fv > 0 && fv < 1) ? 1 : Math.round(fv);
+            rebuildAll();
+          };
+          tr.querySelector('.gov-in-dur').onchange = e => {
+            const d = Math.max(0, parseInt(e.target.value, 10) || 0);
+            raw.duration = d; raw.milestone = d === 0;
+            rebuildAll();
+          };
+          tr.querySelector('.gov-in-pr').onchange = e => { raw.predecessors = e.target.value.trim(); rebuildAll(); };
+          tr.querySelector('.gov-del').onclick = () => { if (project.tasks.length > 1) spliceTask(ct.seq - 1); };
+        }
+      }
+
+      // Right Sticky Compliance Self-Check Report
+      $('govDocNoLine').textContent = `标书编号：${project.meta.drawing_no || 'BID-PLAN-01'} ｜ 总周期：${sched.start_date} 至 ${sched.end_date}（${sched.horizon} 日历天）`;
+      const trialDays = sched.tasks.filter(t => !t.is_summary && /试运行|试运转/.test(t.name)).reduce((a, t) => a + (t.ef - t.es), 0);
+      const hasSec = sched.tasks.some(t => !t.is_summary && /等保|安全|测评/.test(t.name));
+      const hasTrain = sched.tasks.some(t => !t.is_summary && /培训|演练/.test(t.name));
+      const rawBuilder = String(project.meta.builder_unit || '');
+      const hasPersonOrCorpLeak = !govBlindMode && (
+        /(?:公司|集团|股份|研究院)/.test(`${project.meta.project_name} ${rawBuilder}`) ||
+        project.tasks.some(t => looksLikeIndividualPersonJs(t.role))
+      );
+
+      const checks = [
+        {
+          ok: overLimit <= 0,
+          title: '★ 实质性总工期红线响应',
+          desc: overLimit <= 0 ? `承诺总工期 ${sched.horizon} 日历天 ≤ 招标上限 ${bidLimit} 天（余量 ${-overLimit} 天）。` : `当前 ${sched.horizon} 天超出招标红线 ${overLimit} 天，存在直接废标风险！`
+        },
+        {
+          ok: govBlindMode || !hasPersonOrCorpLeak,
+          title: '★ 暗标零实名与企业亮标词审查',
+          desc: govBlindMode ? '已开启暗标脱敏保护：全部承建单位与人员实名均已替换为《技术标规范岗位代号》，0 亮标词！' : (hasPersonOrCorpLeak ? '检出真实企业字号或拟派人员实名（如暗标评审请立即点击上方「🔒 暗标一键脱敏模式」）。' : '未检出敏感企业后缀或实名。')
+        },
+        {
+          ok: trialDays >= 20,
+          title: '系统稳定试运行考核期核验',
+          desc: trialDays >= 20 ? `已排定系统试运行期 ${trialDays} 日历天，符合政企验收常规（≥20~30天）要求。` : `当前试运行期仅 ${trialDays} 天，建议不少于 20~30 天以防技术标扣分。`
+        },
+        {
+          ok: hasSec && hasTrain,
+          title: '三级等保测评与用户实操培训闭环',
+          desc: (hasSec && hasTrain) ? '已完整包含网络安全等保测评与用户分批培训节点。' : '建议补齐三级等保测评或用户培训交付工序。'
+        }
+      ];
+      const allPass = checks.every(c => c.ok);
+      const seal = $('govSealStamp');
+      seal.className = 'gov-seal-stamp' + (allPass ? ' is-pass' : '');
+      seal.textContent = allPass ? '合规审讫 · 零红线' : '检出风险 · 待消缺';
+      $('govCheckList').innerHTML = checks.map(c => `
+        <li class="gov-check-item ${c.ok ? '' : 'is-fail'}">
+          <strong>${c.ok ? '✅' : '🚨'} ${escHtml(c.title)}</strong>
+          <div style="margin-top:3px;color:var(--text-muted);">${escHtml(c.desc)}</div>
+        </li>`).join('');
+
+      const rw = sched.roleWorkloads?.roles || [];
+      $('govStaffCertBox').innerHTML = rw.map(r => {
+        const dispR = govBlindMode ? govStandardRoleCode(r.role, roleCodeMap) : r.role;
+        const cert = /经理|负责人/.test(dispR) ? '软考高项 + PMP' : (/架构/.test(dispR) ? '系统架构设计师' : (/等保|安全/.test(dispR) ? 'CISP / 等保测评师' : 'HCIE / 软件工程师'));
+        return `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);">
+          <span><strong>${escHtml(dispR)}</strong> <small style="color:var(--text-muted);">(${cert})</small></span>
+          <span>${fmtNumG(r.person_months)} 人月 · 近6月社保✓</span>
+        </div>`;
+      }).join('');
+    }
+
+    $('govBlindBidToggle').onclick = () => {
+      govBlindMode = !govBlindMode;
+      renderGovWorkspace();
+      toast(govBlindMode ? '🛡️ 已开启暗标一键脱敏：全界面及导出包已隐藏实名与企业名！' : '已切回明标实名展示模式');
+    };
+    $('govProjTitleIn').onchange = e => { if (!govBlindMode) project.meta.project_name = e.target.value.trim() || project.meta.project_name; syncMetaInputs(); rebuildAll(); };
+    $('govBidLimitIn').onchange = e => { project.meta.contract_limit_days = Math.max(10, parseInt(e.target.value, 10) || 120); syncMetaInputs(); rebuildAll(); };
+    $('govBuilderIn').onchange = e => { if (!govBlindMode) { project.meta.builder_unit = e.target.value.trim(); syncMetaInputs(); rebuildAll(); } };
+    $('govBtnAddGate').onclick = () => {
+      const last = [...sched.tasks].reverse().find(t => !t.is_summary);
+      const n = project.tasks.length + 1;
+      project.tasks.push({ seq: n, wbs: '', level: 2, name: `专项验收里程碑大门 #${n}`, quantity: '《专家验收签字单》', duration: 0, milestone: true, predecessors: last ? String(last.seq) : '' });
+      rebuildAll();
+    };
+    $('govBtnAddStageTask').onclick = () => {
+      const last = [...sched.tasks].reverse().find(t => !t.is_summary && !t.milestone);
+      const n = project.tasks.length + 1;
+      project.tasks.push({ seq: n, wbs: '', level: 2, name: `新增系统集成与联调任务 #${n}`, role: '林楠 · 现场驻场交付组', quantity: '《联调确认单》', duration: 8, predecessors: last ? String(last.seq) : '', workers_per_shift: 2, workers_fte: 2, shifts: 1, milestone: false });
+      rebuildAll();
+    };
+    $('govBtnHardQueue').onclick = () => {
+      const res = levelManpowerHardCapQueueJs('roles');
+      $('govExplainLog').hidden = false;
+      $('govExplainLog').innerHTML = `<strong>⚡ 驻场人力硬上限排队顺延日志：</strong><br>${res.explainableLog.map(escHtml).join('<br>')}`;
+      if (res.shiftedCnt > 0) { editing = null; project = res.trial; syncMetaInputs(); rebuildAll(); toast(`已按驻场上限排队 ${res.shiftedCnt} 项工作（Ctrl+Z 可撤销）`); }
+      else toast('当前拟派团队并发均在驻场上限内');
+    };
+    $('govExpCleanSvg').onclick = () => {
+      const svg = buildGovBidCommitmentSvg(sched, new Map());
+      downloadBlob(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `${safeStem()}_技术标无水印进度承诺图.svg`);
+      toast('已导出技术标无水印高清矢量进度承诺图 (.svg)');
+    };
+    $('govExpRoleCsv').onclick = () => {
+      const rcMap = new Map();
+      const lines = ['序号,WBS,阶段实施项,关键交付物,拟派岗位或脱敏代号,驻场FTE,工期(工作日),开始日期,完成日期,折合人月'];
+      for (const t of sched.tasks) {
+        if (t.is_summary) continue;
+        const fte = t.reg_fte > 0 ? t.reg_fte : (t.reg_workers || 0);
+        const pm = t.milestone ? 0 : Math.round(((fte * t.duration) / 24) * 100) / 100;
+        const rl = govBlindMode ? govStandardRoleCode(t.role, rcMap) : (t.role || '');
+        lines.push([t.seq, t.wbs, `"${t.name.replace(/"/g, '""')}"`, `"${(t.quantity || '').replace(/"/g, '""')}"`, `"${rl}"`, fmtNumG(fte), t.duration, t.start_date, t.end_date, fmtNumG(pm)].join(','));
+      }
+      downloadBlob(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), `${safeStem()}_里程碑与岗位人月承诺表.csv`);
+      toast('已导出分阶段里程碑与岗位人月投入表 (.csv)');
+    };
+    $('govExpReportMd').onclick = () => {
+      const rcMap = new Map();
+      const md = [
+        `# 《${govBlindMode ? govMaskCompanyText(project.meta.project_name) : project.meta.project_name}》投标进度承诺与合规自检报告`,
+        '',
+        `- **投标主体**：${govBlindMode ? '投标人（暗标规范脱敏）' : project.meta.builder_unit}`,
+        `- **承诺总工期**：${sched.horizon} 日历天（${sched.start_date} 至 ${sched.end_date}）｜招标红线：${project.meta.contract_limit_days || 150} 日历天`,
+        '',
+        '| 序号 | 阶段工作项 | 验收交付物 | 拟派岗位 | 驻场FTE | 起止日期 |',
+        '| --- | --- | --- | --- | --- | --- |',
+        ...sched.tasks.filter(t => !t.is_summary).map(t => `| ${t.seq} | ${t.name} | ${t.quantity || '验收单'} | ${govBlindMode ? govStandardRoleCode(t.role, rcMap) : t.role} | ${fmtNumG(t.reg_fte || t.reg_workers)} | ${t.start_date}~${t.end_date} |`)
+      ].join('\n');
+      downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), `${safeStem()}_投标进度承诺与合规报告.md`);
+      toast('已导出投标进度承诺与合规自检报告 (.md)');
+    };
+    $('govExpJson').onclick = () => {
+      if (!govBlindMode) return downloadProjectJsonClean();
+      const rcMap = new Map();
+      const cleanCopy = JSON.parse(JSON.stringify(project));
+      cleanCopy.meta.project_name = govMaskCompanyText(cleanCopy.meta.project_name);
+      cleanCopy.meta.builder_unit = '投标人（暗标已脱敏）';
+      cleanCopy.meta.owner_unit = '采购人';
+      for (const t of cleanCopy.tasks) if (t.role) t.role = govStandardRoleCode(t.role, rcMap);
+      downloadProjectJsonClean(cleanCopy);
+    };
+
+    /* ---------------------------------------------------------------------
+       MODULE 3 CONTROLLER: 🎓 SCIENTIFIC RESEARCH & NSFC GRANT WORKSPACE
+       --------------------------------------------------------------------- */
+    function computeResearchPersonMonthMatrix(sc) {
+      const startYr = new Date(sc.baseMs).getUTCFullYear();
+      const endYr = new Date(parseDateUTC(sc.end_date)).getUTCFullYear();
+      const years = [];
+      for (let y = startYr; y <= Math.max(startYr, Math.min(startYr + 6, endYr)); y++) years.push(y);
+      const memberMap = new Map(); // role -> Map(year -> personDays)
+      for (const t of sc.tasks) {
+        if (t.is_summary || t.milestone) continue;
+        const who = (t.role || inferTaskRoleJs('research', '', t.name)).trim();
+        if (!memberMap.has(who)) memberMap.set(who, new Map(years.map(y => [y, 0])));
+        const ym = memberMap.get(who);
+        const fte = t.reg_fte > 0 ? t.reg_fte : (t.reg_workers || 1);
+        for (let d = Math.max(0, t.es); d < Math.min(sc.horizon, t.ef); d++) {
+          if (!sc.calendar.active(t.seq, d)) continue;
+          const yr = new Date(sc.baseMs + d * MS_DAY).getUTCFullYear();
+          if (ym.has(yr)) ym.set(yr, ym.get(yr) + fte);
+        }
+      }
+      const rows = [];
+      let overCells = 0;
+      const offenders = [];
+      for (const [who, ym] of memberMap.entries()) {
+        const yPms = years.map(y => Math.round(((ym.get(y) || 0) / 21.75) * 10) / 10);
+        const totPm = Math.round(yPms.reduce((a, b) => a + b, 0) * 10) / 10;
+        const maxPm = Math.max(0, ...yPms);
+        yPms.forEach((v, idx) => {
+          if (v > 12.0 + 1e-6) {
+            overCells++;
+            offenders.push(`${who} (${years[idx]}年 ${v}人月)`);
+          }
+        });
+        rows.push({ who, yPms, totPm, maxPm });
+      }
+      return { years, rows, overCells, offenders };
+    }
+
+    function buildAcademicResearchRouteSvg(sc, years) {
+      const leaves = sc.tasks.filter(t => !t.is_summary);
+      const W = 920, rowH = 32, top = 74, leftW = 290, chartW = W - leftW - 28;
+      const H = top + leaves.length * rowH + 42;
+      const lines = [
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="background:#ffffff;font-family:'Noto Serif CJK SC','Songti SC',Georgia,serif;">`,
+        `<rect width="${W}" height="${H}" fill="#ffffff"/>`,
+        `<line x1="16" y1="16" x2="${W - 16}" y2="16" stroke="#0f5132" stroke-width="2"/>`,
+        `<text x="20" y="38" fill="#0f5132" font-size="15.5" font-weight="bold">${escHtml(project.meta.project_name || '科研课题年度研究进度与成果路线图')}</text>`,
+        `<text x="20" y="55" fill="#475569" font-size="11">研究周期：${sc.start_date.slice(0, 7).replace('-', '.')} – ${sc.end_date.slice(0, 7).replace('-', '.')} ｜ 论文级矢量插图</text>`,
+        `<line x1="16" y1="64" x2="${W - 16}" y2="64" stroke="#0f5132" stroke-width="1"/>`
+      ];
+      years.forEach((yr, idx) => {
+        const x = leftW + (idx / Math.max(1, years.length)) * chartW;
+        const w = chartW / Math.max(1, years.length);
+        lines.push(`<rect x="${x.toFixed(1)}" y="44" width="${w.toFixed(1)}" height="20" fill="${idx % 2 ? '#f0fdf4' : '#ecfdf5'}" stroke="#bbf7d0"/>`);
+        lines.push(`<text x="${(x + w / 2).toFixed(1)}" y="58" text-anchor="middle" fill="#0f5132" font-size="11" font-weight="bold">第 ${idx + 1} 年度 (${yr})</text>`);
+        lines.push(`<line x1="${x.toFixed(1)}" y1="64" x2="${x.toFixed(1)}" y2="${H - 28}" stroke="#cbd5e1" stroke-dasharray="3 3"/>`);
+      });
+      leaves.forEach((t, i) => {
+        const y = top + i * rowH;
+        lines.push(`<line x1="16" y1="${y + rowH}" x2="${W - 16}" y2="${y + rowH}" stroke="#f1f5f9"/>`);
+        lines.push(`<text x="20" y="${y + 20}" fill="#1e293b" font-size="11.5">${t.milestone ? '◆ ' : ''}${escHtml(t.name.slice(0, 20))}</text>`);
+        const x1 = leftW + (t.es / Math.max(1, sc.horizon)) * chartW;
+        if (t.milestone) {
+          lines.push(`<polygon points="${x1},${y + 9} ${x1 + 7},${y + 16} ${x1},${y + 23} ${x1 - 7},${y + 16}" fill="#0f5132"/>`);
+        } else {
+          const bw = Math.max(10, ((t.ef - t.es) / Math.max(1, sc.horizon)) * chartW);
+          lines.push(`<rect x="${x1.toFixed(1)}" y="${y + 8}" width="${bw.toFixed(1)}" height="15" rx="4" fill="${t.is_critical ? '#0f5132' : '#0d9488'}" fill-opacity="0.88"/>`);
+          if (t.quantity) {
+            lines.push(`<text x="${Math.min(W - 110, x1 + bw + 5).toFixed(1)}" y="${y + 19}" fill="#0f5132" font-size="10">${escHtml(t.quantity.slice(0, 14))}</text>`);
+          }
+        }
+      });
+      lines.push(`<line x1="16" y1="${H - 26}" x2="${W - 16}" y2="${H - 26}" stroke="#0f5132" stroke-width="1.8"/></svg>`);
+      return lines.join('');
+    }
+
+    function renderResearchWorkspace() {
+      if (activeWorkspace !== 'research' || !sched) return;
+      if (document.activeElement !== $('resProjTitleIn')) $('resProjTitleIn').value = project.meta.project_name || '';
+      if (document.activeElement !== $('resStartIn')) $('resStartIn').value = project.meta.start_date || '2027-01-04';
+
+      const { years, rows, overCells, offenders } = computeResearchPersonMonthMatrix(sched);
+      $('resCycleBadge').textContent = `执行周期：${sched.start_date.slice(0, 7).replace('-', '.')} – ${sched.end_date.slice(0, 7).replace('-', '.')}（跨 ${years.length} 个研究年度）`;
+
+      const leaves = sched.tasks.filter(t => !t.is_summary);
+      let paperCnt = 0, patentCnt = 0, protoCnt = 0;
+      for (const t of leaves) {
+        const q = String(t.quantity || '');
+        if (/论文|SCI|CCF/.test(q)) paperCnt++;
+        if (/专利/.test(q)) patentCnt++;
+        if (/样机|基准|软著|数据集/.test(q)) protoCnt++;
+      }
+      $('resDeliverableTally').textContent = `｜研究内容 ${leaves.filter(t => !t.milestone).length} 项 · 考核产出：📄论文 ${paperCnt} 项 / 🏅专利 ${patentCnt} 项 / 🧪样机与数据集 ${protoCnt} 项`;
+
+      const lamp = $('resFormalLamp');
+      if (overCells > 0) {
+        lamp.className = 'res-lamp is-alert';
+        lamp.textContent = `🚨 国家基金 12 人月/年超限警报：${offenders[0]} 等 ${overCells} 处超形审红线！`;
+      } else {
+        lamp.className = 'res-lamp is-ok';
+        lamp.textContent = '🟢 国家基金 12 人月/年形审绿灯：全员单年投入均 ≤ 12.0 人月';
+      }
+
+      // Upper Left: Annual Research Volumes with inline Deliverable Capsules
+      const volBox = $('resAnnualVolumes');
+      if (!volBox.contains(document.activeElement)) {
+        volBox.replaceChildren();
+        years.forEach((yr, yIdx) => {
+          const yrTasks = leaves.filter(t => new Date(sched.baseMs + t.es * MS_DAY).getUTCFullYear() === yr);
+          if (!yrTasks.length && years.length > 1) return;
+          const vol = document.createElement('div');
+          vol.className = 'res-year-vol';
+          vol.innerHTML = `<div class="res-year-head"><span class="res-serif">第 ${yIdx + 1} 年度研究计划（${yr} 年度）</span><small style="font-size:12px;color:var(--text-muted);">${yrTasks.length} 项攻关任务/节点</small></div>`;
+          for (const ct of yrTasks) {
+            const raw = project.tasks[ct.seq - 1];
+            const fte = getTaskEffectiveFteJs(raw) || (ct.milestone ? 0 : 0.5);
+            const item = document.createElement('div');
+            item.className = 'res-task-item';
+            item.innerHTML = `
+              <input type="text" class="res-in-nm" value="${escHtml(raw.name)}" aria-label="研究任务名称">
+              <input type="text" class="res-in-rl" value="${escHtml(raw.role || ct.role)}" placeholder="成员与职称" aria-label="承担成员">
+              <input type="number" step="0.1" min="0" max="10" class="res-in-fte" value="${fmtNumG(fte)}" title="投入比例 FTE (如 0.5)" ${ct.milestone ? 'disabled' : ''}>
+              <input type="number" min="0" max="1000" class="res-in-dur" value="${ct.duration}" title="持续工作日数">
+              <div style="display:flex;align-items:center;gap:4px;min-width:0;">
+                <span class="res-capsule" style="flex:none;">🎯成果</span>
+                <input type="text" class="res-in-cap" value="${escHtml(raw.quantity || (ct.milestone ? '年度考核里程碑' : '📄 SCI/CCF-A论文 ×1'))}" aria-label="预期考核成果胶囊">
+              </div>
+              <button type="button" class="btn btn-sm res-del" style="color:var(--crit);padding:2px 6px;">✕</button>`;
+            item.querySelector('.res-in-nm').onchange = e => { raw.name = e.target.value.trim() || raw.name; rebuildAll(); };
+            item.querySelector('.res-in-rl').onchange = e => { raw.role = e.target.value.trim(); rebuildAll(); };
+            item.querySelector('.res-in-fte').onchange = e => {
+              const fv = Math.max(0, Math.round((parseFloat(e.target.value) || 0) * 100) / 100);
+              raw.workers_fte = fv;
+              raw.workers_per_shift = (fv > 0 && fv < 1) ? 1 : Math.round(fv);
+              rebuildAll();
+            };
+            item.querySelector('.res-in-dur').onchange = e => {
+              const d = Math.max(0, parseInt(e.target.value, 10) || 0);
+              raw.duration = d; raw.milestone = d === 0;
+              rebuildAll();
+            };
+            item.querySelector('.res-in-cap').onchange = e => { raw.quantity = e.target.value.trim(); rebuildAll(); };
+            item.querySelector('.res-del').onclick = () => { if (project.tasks.length > 1) spliceTask(ct.seq - 1); };
+            vol.appendChild(item);
+          }
+          volBox.appendChild(vol);
+        });
+      }
+
+      // Upper Right: Publication-Grade Vector Research Route SVG
+      $('resVectorFigureBox').innerHTML = buildAcademicResearchRouteSvg(sched, years);
+
+      // Lower: LaTeX Three-Line Person-Month Compliance Matrix
+      $('resPmThead').innerHTML = `<tr><th>课题组成员与职称</th>${years.map((y, i) => `<th>第 ${i + 1} 年度 (${y})</th>`).join('')}<th>全周期合计</th><th>单年峰值</th><th>基金委形审结论</th></tr>`;
+      $('resPmTbody').innerHTML = rows.map(r => {
+        const over = r.maxPm > 12.0 + 1e-6;
+        const isPiLow = /PI|主持|负责人/.test(r.who) && r.maxPm < 2.0;
+        return `<tr>
+          <td><strong>${escHtml(r.who)}</strong></td>
+          ${r.yPms.map(v => `<td class="${v > 12.0 + 1e-6 ? 'res-pm-over' : (v > 0 ? 'res-pm-safe' : '')}">${v > 0 ? v.toFixed(1) + ' 人月' : '—'}${v > 12.0 + 1e-6 ? ' 🚨超限' : ''}</td>`).join('')}
+          <td><strong>${r.totPm.toFixed(1)} 人月</strong></td>
+          <td>${r.maxPm.toFixed(1)} 月/年</td>
+          <td style="font-weight:700;color:${over ? 'var(--crit)' : 'var(--green)'}">${over ? '★ >12人月形审红线' : (isPiLow ? '⚠ PI投入偏低' : '✓ 合规 (≤12人月)')}</td>
+        </tr>`;
+      }).join('');
+      const colSums = years.map((_, yi) => rows.reduce((a, r) => a + r.yPms[yi], 0));
+      const grandTot = colSums.reduce((a, b) => a + b, 0);
+      $('resPmTfoot').innerHTML = `<tr><td>年度纵向总投入合计</td>${colSums.map(s => `<td>${s.toFixed(1)} 人月</td>`).join('')}<td>${grandTot.toFixed(1)} 人月</td><td colspan="2">标准折算：21.75 工作日 = 1.0 人月</td></tr>`;
+    }
+
+    $('resProjTitleIn').onchange = e => { project.meta.project_name = e.target.value.trim() || project.meta.project_name; syncMetaInputs(); rebuildAll(); };
+    $('resStartIn').onchange = e => { if (e.target.value) { project.meta.start_date = e.target.value; syncMetaInputs(); rebuildAll(); } };
+    $('resBtnAddTask').onclick = () => {
+      const last = [...sched.tasks].reverse().find(t => !t.is_summary && !t.milestone);
+      const n = project.tasks.length + 1;
+      project.tasks.push({
+        seq: n, wbs: '', level: 2, name: `子课题新增实验研究与验证 #${n}`, role: '张弛 · 博士生',
+        quantity: '📄 SCI/CCF-A论文 ×1', duration: 90, predecessors: last ? String(last.seq) : '',
+        workers_per_shift: 1, workers_fte: 0.5, shifts: 1, milestone: false
+      });
+      rebuildAll();
+      toast('已新增研究内容与成果胶囊（支持 Ctrl+Z 撤销）');
+    };
+    $('resBtnAutoComply12m').onclick = () => {
+      editing = null;
+      const mat = computeResearchPersonMonthMatrix(sched);
+      if (mat.overCells === 0) return toast('当前全员各年度投入均已 ≤ 12.0 人月，完全符合基金形审要求！');
+      const overRatios = new Map();
+      for (const r of mat.rows) {
+        if (r.maxPm > 12.0) overRatios.set(r.who, 11.4 / r.maxPm);
+      }
+      for (const raw of project.tasks) {
+        const who = (raw.role || inferTaskRoleJs('research', '', raw.name)).trim();
+        if (overRatios.has(who)) {
+          const curFte = getTaskEffectiveFteJs(raw) || 1;
+          const scaled = Math.max(0.1, Math.floor(curFte * overRatios.get(who) * 20) / 20);
+          raw.workers_fte = Math.round(scaled * 100) / 100;
+          raw.workers_per_shift = raw.workers_fte < 1 ? 1 : Math.round(raw.workers_fte);
+        }
+      }
+      rebuildAll();
+      $('resExplainLog').hidden = false;
+      $('resExplainLog').innerHTML = `<strong>✨ 国家基金 12 人月/年自动匀平合规日志：</strong>已将超限成员（${mat.offenders.map(escHtml).join('、')}）的并行任务 FTE 投入比例匀平至 ≤ 11.5 人月/年，全表 0 形审红线（按 Ctrl+Z 可撤销对比）。`;
+      toast('✨ 已一键合规匀平至 ≤ 12.0 人月/年，形审绿灯通过！');
+    };
+    $('resBtnHardQueue').onclick = () => {
+      const res = levelManpowerHardCapQueueJs('roles');
+      $('resExplainLog').hidden = false;
+      $('resExplainLog').innerHTML = `<strong>🔒 课题成员硬上限自动排队日志：</strong><br>${res.explainableLog.map(escHtml).join('<br>')}`;
+      if (res.shiftedCnt > 0) { editing = null; project = res.trial; syncMetaInputs(); rebuildAll(); toast(`已按成员 FTE 上限排队顺延 ${res.shiftedCnt} 项研究任务`); }
+      else toast('当前各成员日并发 FTE 均未超单人上限');
+    };
+    $('resExpFigureSvg').onclick = () => {
+      const { years } = computeResearchPersonMonthMatrix(sched);
+      const svg = buildAcademicResearchRouteSvg(sched, years);
+      downloadBlob(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `${safeStem()}_基金申请书正文研究路线图.svg`);
+      toast('已导出基金申请书高清矢量研究路线图 (.svg)');
+    };
+    $('resExpNarrativeMd').onclick = () => {
+      const { years, rows } = computeResearchPersonMonthMatrix(sched);
+      const leaves = sched.tasks.filter(t => !t.is_summary);
+      const lines = [
+        `# 《${project.meta.project_name}》年度研究计划、预期考核成果与人员投入说明`,
+        '',
+        ...years.flatMap((yr, idx) => {
+          const yt = leaves.filter(t => new Date(sched.baseMs + t.es * MS_DAY).getUTCFullYear() === yr);
+          return [
+            `## 第 ${idx + 1} 年度（${yr}.01 – ${yr}.12）研究计划与预期成果`,
+            ...yt.map(t => `- **${t.name}**（${t.start_date} ~ ${t.end_date}，承担人：${t.role || '课题组'}）：预期考核成果 **${t.quantity || '阶段进展报告'}**。`),
+            ''
+          ];
+        }),
+        '## 课题组成员年度投入人月合规核查表（≤12 人月/年）',
+        '',
+        `| 成员与职称 | ${years.map(y => y + '年(人月)').join(' | ')} | 全周期合计 | 形审结论 |`,
+        `| --- | ${years.map(() => '---').join(' | ')} | --- | --- |`,
+        ...rows.map(r => `| ${r.who} | ${r.yPms.map(v => v.toFixed(1)).join(' | ')} | ${r.totPm.toFixed(1)} | ${r.maxPm <= 12 ? '✓合规' : '🚨超限'} |`)
+      ];
+      downloadBlob(new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' }), `${safeStem()}_年度研究计划与预期成果正文.md`);
+      toast('已导出申请书《年度研究计划与预期成果规范文本》(.md)');
+    };
+    $('resExpMatrixCsv').onclick = () => {
+      const { years, rows } = computeResearchPersonMonthMatrix(sched);
+      const csv = [
+        ['课题组成员与职称', ...years.map(y => `${y}年度(人月)`), '全周期总人月', '单年峰值(人月)', '形审状态'].join(','),
+        ...rows.map(r => [`"${r.who}"`, ...r.yPms.map(v => v.toFixed(1)), r.totPm.toFixed(1), r.maxPm.toFixed(1), r.maxPm <= 12 ? '合规' : '超12人月红线'].join(','))
+      ].join('\n');
+      downloadBlob(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }), `${safeStem()}_人员投入人月合规表.csv`);
+      toast('已导出课题组成员年度投入人月合规表 (.csv)');
+    };
+    $('resExpJson').onclick = () => downloadProjectJsonClean();
+
+    /* ---------------------------------------------------------------------
+       MODULE 4 CONTROLLER: 🏭 MANUFACTURING APS & MES DISPATCH WORKSPACE
+       --------------------------------------------------------------------- */
+    function computeMfgWorkCenters(sc) {
+      const leaves = sc.tasks.filter(t => !t.is_summary && !t.milestone);
+      const wcMap = new Map();
+      for (const t of leaves) {
+        const wc = (t.role || '总装老化线').trim();
+        if (!wcMap.has(wc)) wcMap.set(wc, []);
+        wcMap.get(wc).push(t);
+      }
+      const horizon = Math.max(1, sc.horizon);
+      const wcList = [];
+      const overTaskSeqs = new Set();
+      for (const [wc, tasks] of wcMap.entries()) {
+        const explicitCap = Number(project.meta.capacity_redlines?.[`role:${wc}`]) || 0;
+        const cap = explicitCap > 0 ? explicitCap : (/SMT|质检/.test(wc) ? 1 : 2);
+        const dailyLoad = new Float64Array(horizon);
+        const dailyPct = new Float64Array(horizon);
+        for (const t of tasks) {
+          const fte = t.reg_fte > 0 ? t.reg_fte : (t.reg_workers || 1);
+          for (let d = Math.max(0, t.es); d < Math.min(horizon, t.ef); d++) {
+            if (sc.calendar.active(t.seq, d)) dailyLoad[d] += fte;
+          }
+        }
+        let peakPct = 0, overDays = 0;
+        for (let d = 0; d < horizon; d++) {
+          dailyPct[d] = Math.round((dailyLoad[d] / Math.max(0.1, cap)) * 100);
+          if (dailyPct[d] > peakPct) peakPct = dailyPct[d];
+          if (dailyPct[d] > 100) overDays++;
+        }
+        const sorted = [...tasks].sort((a, b) => a.es - b.es || a.seq - b.seq);
+        const trackEnds = [];
+        const placed = sorted.map(t => {
+          let trk = trackEnds.findIndex(ed => ed <= t.es);
+          if (trk === -1) { trk = trackEnds.length; trackEnds.push(t.ef); }
+          else trackEnds[trk] = t.ef;
+          let isOver = false;
+          for (let d = Math.max(0, t.es); d < Math.min(horizon, t.ef); d++) {
+            if (sc.calendar.active(t.seq, d) && dailyPct[d] > 100) { isOver = true; break; }
+          }
+          if (isOver) overTaskSeqs.add(t.seq);
+          return { task: t, track: trk, isOver };
+        });
+        wcList.push({ wc, cap, peakPct, overDays, dailyLoad, dailyPct, trackCount: Math.max(1, trackEnds.length), placed });
+      }
+      return { wcList, overTaskSeqs };
+    }
+
+    function renderManufacturingWorkspace() {
+      if (activeWorkspace !== 'manufacturing' || !sched) return;
+      const leaves = sched.tasks.filter(t => !t.is_summary && !t.milestone);
+      if (!mfgSelectedSeq || !project.tasks[mfgSelectedSeq - 1] || sched.tasks[mfgSelectedSeq - 1]?.is_summary) {
+        mfgSelectedSeq = leaves[0]?.seq || 1;
+      }
+      if (document.activeElement !== $('mfgProjTitleIn')) $('mfgProjTitleIn').value = project.meta.project_name || '';
+      $('mfgShiftCalSelect').value = String(project.meta.week || project.meta.workweek_days || '6');
+
+      const limitDays = Number(project.meta.contract_limit_days) || Math.max(30, sched.horizon);
+      if (!project.meta.contract_limit_days) project.meta.contract_limit_days = limitDays;
+      const dueDateStr = fmtDateUTC(sched.baseMs + (limitDays - 1) * MS_DAY);
+      if (document.activeElement !== $('mfgDueDateIn')) $('mfgDueDateIn').value = dueDateStr;
+
+      const onTimeOrders = leaves.filter(t => t.ef <= limitDays).length;
+      const otdPct = leaves.length ? Math.round((onTimeOrders / leaves.length) * 100) : 100;
+      $('mfgOtdVal').innerHTML = `<span class="mfg-lamp ${otdPct >= 100 ? 'green' : (otdPct >= 80 ? 'amber' : 'red')}"></span>${otdPct}% 准时 (${onTimeOrders}/${leaves.length}单)`;
+      $('mfgSpanSub').textContent = `排产跨度：${sched.start_date} ~ ${sched.end_date}（目标交期 ${dueDateStr}）`;
+
+      const { wcList, overTaskSeqs } = computeMfgWorkCenters(sched);
+      const bottleneck = [...wcList].sort((a, b) => b.peakPct - a.peakPct)[0];
+      if (bottleneck) {
+        const lampCls = bottleneck.peakPct > 100 ? 'red' : (bottleneck.peakPct > 85 ? 'amber' : 'green');
+        $('mfgBottleneckVal').innerHTML = `<span class="mfg-lamp ${lampCls}"></span>${escHtml(bottleneck.wc)} · ${bottleneck.peakPct}%`;
+        $('mfgOverDaysSub').textContent = bottleneck.overDays > 0 ? `🚨 检出 ${bottleneck.overDays} 个班次日超 100% 额定机台产能` : '✓ 全产线日负荷均 ≤ 100% 额定产能';
+      }
+      const rushCnt = project.tasks.filter(t => /急单/.test(`${t.name} ${t.note || ''}`)).length;
+      $('mfgOrderCountSub').textContent = `在制工单 ${leaves.length} 笔（含急单 ${rushCnt} 笔）· 首单齐套门禁 ${fmtDateUTC(sched.baseMs - 7 * MS_DAY)}`;
+
+      // Upper: Work-Center Dispatch Board
+      const board = $('mfgDispatchBoard');
+      const horizon = Math.max(1, sched.horizon);
+      const duePct = Math.min(99.2, Math.max(2, (limitDays / horizon) * 100));
+      board.replaceChildren();
+      for (const w of wcList) {
+        const row = document.createElement('div');
+        row.className = 'mfg-wc-row';
+        const lampCls = w.peakPct > 100 ? 'red' : (w.peakPct > 85 ? 'amber' : 'green');
+        const info = document.createElement('div');
+        info.className = 'mfg-wc-info';
+        info.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
+            <strong style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><span class="mfg-lamp ${lampCls}"></span>${escHtml(w.wc)}</strong>
+            <span style="font-size:11.5px;font-weight:800;color:${w.peakPct > 100 ? '#ef4444' : 'var(--text-muted)'}">${w.peakPct}%</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--text-muted);">
+            <span>额定机台/班组</span>
+            <input type="number" step="0.5" min="0.5" max="50" class="mfg-cap-in" aria-label="${escHtml(w.wc)}额定产能" value="${fmtNumG(w.cap)}" style="width:52px;height:22px;padding:1px 4px;border-radius:4px;border:1px solid var(--border-strong);background:var(--panel);">
+          </div>`;
+        info.querySelector('.mfg-cap-in').onchange = e => {
+          const v = Math.max(0.5, parseFloat(e.target.value) || 1);
+          project.meta.capacity_redlines = project.meta.capacity_redlines || {};
+          project.meta.capacity_redlines[`role:${w.wc}`] = v;
+          rebuildAll();
+        };
+        const lane = document.createElement('div');
+        lane.className = 'mfg-wc-lane';
+        lane.style.minHeight = `${Math.max(58, w.trackCount * 31 + 14)}px`;
+        lane.innerHTML = `<div class="mfg-due-flag" style="left:${duePct.toFixed(2)}%"></div>`;
+        for (const it of w.placed) {
+          const t = it.task;
+          const raw = project.tasks[t.seq - 1];
+          const fte = t.reg_fte > 0 ? t.reg_fte : (t.reg_workers || 1);
+          const isRush = /急单/.test(`${raw.name} ${raw.note || ''}`);
+          const bar = document.createElement('button');
+          bar.type = 'button';
+          bar.className = ['mfg-wo-bar', isRush ? 'is-rush' : '', it.isOver ? 'is-over' : ''].filter(Boolean).join(' ');
+          bar.style.left = `${((t.es / horizon) * 100).toFixed(2)}%`;
+          bar.style.width = `${Math.max(3, ((t.ef - t.es) / horizon) * 100).toFixed(2)}%`;
+          bar.style.top = `${9 + it.track * 30}px`;
+          if (mfgSelectedSeq === t.seq) bar.style.outline = '2.5px solid #f59e0b';
+          bar.title = `[#${t.seq}] ${t.name} · ${w.wc} (占用 ${fmtNumG(fte)}/${fmtNumG(w.cap)}) · ${t.start_date}~${t.end_date}`;
+          bar.innerHTML = `<span class="setup-cap" title="换线准备 Setup"></span><span style="padding:0 7px;overflow:hidden;text-overflow:ellipsis;">${isRush ? '🔥' : ''}${escHtml(t.name)} (${fmtNumG(fte)}台·${t.duration}d)</span>`;
+          bar.onclick = () => { mfgSelectedSeq = t.seq; renderManufacturingWorkspace(); };
+          lane.appendChild(bar);
+        }
+        row.append(info, lane);
+        board.appendChild(row);
+      }
+
+      // Sync Inline Work-Order Inspector
+      const selRaw = project.tasks[mfgSelectedSeq - 1];
+      if (selRaw) {
+        if (document.activeElement !== $('mfgInspName')) $('mfgInspName').value = selRaw.name || '';
+        if (document.activeElement !== $('mfgInspWc')) $('mfgInspWc').value = selRaw.role || '';
+        if (document.activeElement !== $('mfgInspFte')) $('mfgInspFte').value = fmtNumG(getTaskEffectiveFteJs(selRaw) || 1);
+        if (document.activeElement !== $('mfgInspDur')) $('mfgInspDur').value = String(selRaw.duration || 1);
+        if (document.activeElement !== $('mfgInspQty')) $('mfgInspQty').value = selRaw.quantity || '';
+        if (document.activeElement !== $('mfgInspPred')) $('mfgInspPred').value = selRaw.predecessors || '';
+      }
+
+      // Lower: Daily Machine Capacity Load Histogram
+      const filterSel = $('mfgHistWcFilter');
+      const prevF = filterSel.value || 'all';
+      filterSel.replaceChildren(new Option('全部工作中心峰值负荷包络 (%)', 'all'));
+      for (const w of wcList) filterSel.add(new Option(`${w.wc}（峰值 ${w.peakPct}%）`, w.wc));
+      if ([...filterSel.options].some(o => o.value === prevF)) filterSel.value = prevF;
+      const activeWc = filterSel.value === 'all' ? null : wcList.find(w => w.wc === filterSel.value);
+
+      const bucketCnt = Math.min(48, horizon);
+      const barsHtml = ['<div class="mfg-hist-redline"><span>100% 额定满载红线</span></div>'];
+      for (let b = 0; b < bucketCnt; b++) {
+        const d0 = Math.floor((b * horizon) / bucketCnt);
+        const d1 = Math.max(d0 + 1, Math.floor(((b + 1) * horizon) / bucketCnt));
+        let maxPct = 0;
+        let whoPeak = '';
+        for (let d = d0; d < d1; d++) {
+          if (activeWc) {
+            if (activeWc.dailyPct[d] > maxPct) { maxPct = activeWc.dailyPct[d]; whoPeak = activeWc.wc; }
+          } else {
+            for (const w of wcList) {
+              if (w.dailyPct[d] > maxPct) { maxPct = w.dailyPct[d]; whoPeak = w.wc; }
+            }
+          }
+        }
+        // 100% corresponds to 76px height (matching .mfg-hist-redline bottom: 76px)
+        const hPx = Math.max(3, Math.min(118, Math.round((maxPct / 100) * 76)));
+        const cls = maxPct > 100 ? 'is-over' : (maxPct > 85 ? 'is-warn' : '');
+        const dt = fmtDateUTC(sched.baseMs + d0 * MS_DAY);
+        barsHtml.push(`<div class="mfg-hbar ${cls}" data-load-pct="${maxPct}" style="height:${hPx}px" title="${dt} · ${whoPeak || '产线'} 负荷 ${maxPct}%"></div>`);
+      }
+      $('mfgLoadHistogram').innerHTML = barsHtml.join('');
+      $('mfgHistAxisLabels').innerHTML = `<span>${sched.start_date} (投产起算)</span><span>目标交期红线：${dueDateStr}</span><span>${sched.end_date} (当前完工)</span>`;
+      const _ = overTaskSeqs;
+    }
+
+    $('mfgProjTitleIn').onchange = e => { project.meta.project_name = e.target.value.trim() || project.meta.project_name; syncMetaInputs(); rebuildAll(); };
+    $('mfgShiftCalSelect').onchange = e => {
+      project.meta.week = e.target.value;
+      project.meta.workweek_days = Number(e.target.value) || 6;
+      rebuildAll();
+      toast('已切换车间班次日历并重算机台排程');
+    };
+    $('mfgDueDateIn').onchange = e => {
+      if (!e.target.value) return;
+      const daysDiff = Math.max(5, Math.round((parseDateUTC(e.target.value) - sched.baseMs) / MS_DAY) + 1);
+      project.meta.contract_limit_days = daysDiff;
+      syncMetaInputs();
+      rebuildAll();
+    };
+    $('mfgHistWcFilter').onchange = () => renderManufacturingWorkspace();
+    $('mfgBtnAddOrder').onclick = () => {
+      const last = [...sched.tasks].reverse().find(t => !t.is_summary && !t.milestone);
+      const n = project.tasks.length + 1;
+      project.tasks.push({
+        seq: n, wbs: '', level: 2, name: `WO-${300 + n} 新增批次机加工单`, role: 'CNC 精密加工组',
+        quantity: '80件', duration: 6, predecessors: last ? String(last.seq) : '',
+        workers_per_shift: 1, workers_fte: 1, shifts: 1, milestone: false
+      });
+      mfgSelectedSeq = n;
+      rebuildAll();
+    };
+    $('mfgBtnInsertRush').onclick = () => {
+      const firstCnc = sched.tasks.find(t => !t.is_summary && !t.milestone);
+      const n = project.tasks.length + 1;
+      project.tasks.push({
+        seq: n, wbs: '', level: 2, name: `WO-99${n} 【急单】战略客户加急插单组件`, role: 'CNC 精密加工组',
+        quantity: '50套加急', duration: 7, predecessors: firstCnc ? `${firstCnc.seq}SS+1` : '',
+        workers_per_shift: 2, workers_fte: 1.5, shifts: 1, milestone: false, note: '急单'
+      });
+      mfgSelectedSeq = n;
+      rebuildAll();
+      toast('🔥 已插入急单工单，底部机台负荷图已实时标红超载班次！');
+    };
+    (() => {
+      const applyMfg = fn => {
+        const raw = project.tasks[mfgSelectedSeq - 1];
+        if (!raw || sched.tasks[mfgSelectedSeq - 1]?.is_summary) return;
+        fn(raw);
+        rebuildAll();
+      };
+      $('mfgInspName').onchange = e => applyMfg(r => { r.name = e.target.value.trim() || r.name; });
+      $('mfgInspWc').onchange = e => applyMfg(r => { r.role = e.target.value.trim() || '总装老化线'; });
+      $('mfgInspFte').onchange = e => applyMfg(r => {
+        const fv = Math.max(0, Math.round((parseFloat(e.target.value) || 0) * 100) / 100);
+        r.workers_fte = fv;
+        r.workers_per_shift = (fv > 0 && fv < 1) ? 1 : Math.round(fv);
+      });
+      $('mfgInspDur').onchange = e => applyMfg(r => {
+        const d = Math.max(0, parseInt(e.target.value, 10) || 0);
+        r.duration = d; r.milestone = d === 0;
+      });
+      $('mfgInspQty').onchange = e => applyMfg(r => { r.quantity = e.target.value.trim(); });
+      $('mfgInspPred').onchange = e => applyMfg(r => { r.predecessors = e.target.value.trim(); });
+      $('mfgInspToggleRush').onclick = () => applyMfg(r => {
+        const isR = /急单/.test(`${r.name} ${r.note || ''}`);
+        if (isR) { r.name = r.name.replace(/【急单】/g, '').trim(); r.note = (r.note || '').replace(/急单/g, '').trim(); }
+        else { r.note = `${r.note || ''} 急单`.trim(); if (!r.name.includes('急单')) r.name = `【急单】${r.name}`; }
+      });
+      $('mfgInspDelete').onclick = () => {
+        if (project.tasks.length <= 1) return;
+        spliceTask(mfgSelectedSeq - 1);
+        mfgSelectedSeq = 0;
+      };
+    })();
+    $('mfgBtnFiniteCap').onclick = () => {
+      project.meta.capacity_redlines = project.meta.capacity_redlines || {};
+      const { wcList } = computeMfgWorkCenters(sched);
+      for (const w of wcList) {
+        if (!(Number(project.meta.capacity_redlines[`role:${w.wc}`]) > 0)) {
+          project.meta.capacity_redlines[`role:${w.wc}`] = w.cap;
+        }
+      }
+      const res = levelManpowerHardCapQueueJs('roles');
+      const box = $('mfgExplainBox');
+      box.hidden = false;
+      box.innerHTML = `<strong>⚙️ 有限产能自动排产调单白盒清单：</strong><br>${res.explainableLog.map(escHtml).join('<br>')}`;
+      if (res.shiftedCnt > 0) {
+        editing = null;
+        project = res.trial;
+        syncMetaInputs();
+        rebuildAll();
+        toast(`⚙️ 已按机台额定产能自动削峰排产：顺延 ${res.shiftedCnt} 笔超载工单，全产线负荷 ≤ 100%（Ctrl+Z 可撤销）`);
+      } else {
+        toast('当前所有产线机台负荷均 ≤ 100%，无需顺延调单');
+      }
+    };
+    $('mfgBtnZeroDelay').onclick = () => {
+      const res = levelResourceIntensityJs('roles');
+      const box = $('mfgExplainBox');
+      box.hidden = false;
+      box.innerHTML = `<strong>🛡️ 保交期零延误错峰日志：</strong><br>${res.explainableLog.map(escHtml).join('<br>')}`;
+      if (res.shiftedCnt > 0) { editing = null; project = res.trial; syncMetaInputs(); rebuildAll(); toast(`保交期零延误平移 ${res.shiftedCnt} 笔非关键工单`); }
+      else toast('超载工单位于关键产线(TF=0)，请点左侧「⚙️ 有限产能自动排产削峰」');
+    };
+    $('mfgExpDispatchCsv').onclick = () => {
+      const lines = ['工单序号,工作中心/产线,生产工单名称,排产批量,占用机台/班组(FTE),排产工期(天),上线日期,下线日期,前置工单,优先级'];
+      for (const t of sched.tasks) {
+        if (t.is_summary) continue;
+        const raw = project.tasks[t.seq - 1];
+        const isRush = /急单/.test(`${raw.name} ${raw.note || ''}`);
+        lines.push([t.seq, `"${t.role || '产线'}"`, `"${t.name.replace(/"/g, '""')}"`, `"${t.quantity || ''}"`, fmtNumG(t.reg_fte || t.reg_workers), t.duration, t.start_date, t.end_date, `"${t.predecessors_fmt || ''}"`, isRush ? '急单优先' : (t.is_critical ? '关键主线' : '常规排产')].join(','));
+      }
+      downloadBlob(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), `${safeStem()}_车间工序派工单.csv`);
+      toast('已导出车间 MES 工序派工单 (.csv)');
+    };
+    $('mfgExpLoadMd').onclick = () => {
+      const { wcList } = computeMfgWorkCenters(sched);
+      const endMs = parseDateUTC(sched.end_date);
+      const md = [
+        `# 《${project.meta.project_name}》产线有限产能负荷与 T-N 齐套倒计时报表`,
+        '',
+        `- **总排产周期**：${sched.start_date} ~ ${sched.end_date}（共 ${sched.horizon} 日历天）`,
+        '',
+        '## 一、各工作中心/机台额定产能与峰值负荷表',
+        '',
+        '| 工作中心 / 产线 | 额定机台上限 | 峰值负荷率 | 超载班次天数 | 排产工单数 |',
+        '| --- | --- | --- | --- | --- |',
+        ...wcList.map(w => `| ${w.wc} | ${fmtNumG(w.cap)} | **${w.peakPct}%** | ${w.overDays}天 | ${w.placed.length}单 |`),
+        '',
+        '## 二、生产工单 T-N 齐套门禁与上线时间表',
+        '',
+        '| 倒计时 | BOM最晚齐套日(T-7d) | 工单名称 | 工作中心 | 上线~下线日期 |',
+        '| --- | --- | --- | --- | --- |',
+        ...sched.tasks.filter(t => !t.is_summary && !t.milestone).map(t => {
+          const tm = Math.max(0, Math.round((endMs - parseDateUTC(t.start_date)) / MS_DAY));
+          const kitDt = fmtDateUTC(parseDateUTC(t.start_date) - 7 * MS_DAY);
+          return `| T-${tm}d | ${kitDt} | ${t.name} | ${t.role || '产线'} | ${t.start_date}~${t.end_date} |`;
+        })
+      ].join('\n');
+      downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), `${safeStem()}_产线产能负荷与齐套报表.md`);
+      toast('已导出产线产能负荷与齐套倒计时报表 (.md)');
+    };
+    $('mfgExpGanttSvg').onclick = () => {
+      const prev = viewMode; viewMode = 'roadmap';
+      const svg = renderSvg(sched, adm);
+      viewMode = prev;
+      downloadBlob(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `${safeStem()}_APS工作中心排产甘特图.svg`);
+      toast('已导出 APS 工作中心排产甘特图 (.svg)');
+    };
+    $('mfgExpJson').onclick = () => downloadProjectJsonClean();
+
+    function renderActiveDomainWorkspace() {
+      if (activeWorkspace === 'software') renderSoftwareWorkspace();
+      else if (activeWorkspace === 'gov') renderGovWorkspace();
+      else if (activeWorkspace === 'research') renderResearchWorkspace();
+      else if (activeWorkspace === 'manufacturing') renderManufacturingWorkspace();
+    }
+
     document.addEventListener('keydown', e => {
       if (e.key !== 'Escape') return;
       const dlg = document.querySelector('dialog[open]');
       if (dlg) { e.preventDefault(); dlg.close('cancel'); }
     });
-    syncMetaInputs();
-    rebuildAll();
+
+    // Boot: Default to Portal Home Hub when no #hash / ?domain= is present!
+    const initialWs = resolveWorkspaceFromUrl();
+    if (initialWs === 'portal') {
+      activeWorkspace = 'portal';
+      syncWorkspaceShellUI();
+      refreshPortalDraftButton();
+      syncMetaInputs();
+      rebuildAll();
+    } else {
+      let restoredDraft = false;
+      try {
+        const draft = JSON.parse(localStorage.getItem(draftKey));
+        const expectedDom = wsIdToDomain(initialWs);
+        const draftDom = draft?.meta?.domain || 'construction';
+        if (draft?.tasks?.length && draft.meta && draftDom === expectedDom) {
+          project = draft;
+          restoredDraft = true;
+        }
+      } catch (_) {}
+      enterWorkspace(initialWs, { keepProject: restoredDraft, updateHash: false });
+    }
   })();
   </script>
 </body>
