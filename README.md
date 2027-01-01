@@ -8,7 +8,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Core-100%25%20Rust-b7410e?style=flat-square&logo=rust" alt="100% Rust">
   <img src="https://img.shields.io/badge/Runtime%20Deps-Zero%20(No%20Python%20%2F%20No%20Java%20%2F%20No%20Chrome)-0f766e?style=flat-square" alt="Zero Runtime Deps">
-  <img src="https://img.shields.io/badge/Formats-.mpp%20%7C%20.xer%20%7C%20.gzp%20%7C%20.xlsx%20%7C%20.xml%20%7C%20.dxf%20%7C%20.svg%20%7C%20.png-1d4ed8?style=flat-square" alt="Formats">
+  <img src="https://img.shields.io/badge/Formats-.mpp%20%7C%20.xer%20%7C%20.gzp%20%7C%20.xlsx%20%7C%20.mmd%20%7C%20.ics%20%7C%20.dxf%20%7C%20.svg-1d4ed8?style=flat-square" alt="Formats">
   <img src="https://img.shields.io/badge/MCP-Stdio%20%26%20Skill%20Ready-7c3aed?style=flat-square" alt="MCP Ready">
   <img src="https://img.shields.io/badge/License-AGPL--3.0--only-111827?style=flat-square" alt="AGPL-3.0">
   <a href="https://glama.ai/mcp/servers/yqy624/open-zebra"><img src="https://glama.ai/mcp/servers/yqy624/open-zebra/badges/score.svg" alt="OpenZebra MCP server"></a>
@@ -89,6 +89,14 @@ Open [web/open-zebra.html](./web/open-zebra.html) (or try the [Live GitHub Pages
 - **Auto-Draft & 100-Step Undo/Redo**: Drafts persist automatically in `localStorage`; press `Ctrl+Z` / `Ctrl+Y` to undo/redo up to 100 edits, and paste multi-row ranges directly from Excel into the grid.
 - **Direct Canvas Bar & Dependency Dragging**: Drag any Gantt bar horizontally to adjust earliest start dates, drag left/right handles to resize duration, or toggle **Connect Tasks (`连接工序`)** to visually drag `FS / SS / FF / SF` links between bars.
 - **Project Calendars, Productivity Sizing & Baseline Tracking**: Configure custom non-working intervals (`2027-03-03~2027-03-04`) and makeup workdays (`+2027-03-06`), compute durations from equipment productivity, and snapshot **Baselines** (gray baseline bars vs. green actual bars with status-date variance and per-shift labor ceiling checks).
+- **Practitioner Pain-Point Solvers Across All 5 Domains + Open-Source Interoperability (v2.9)**:
+  - **Bidirectional `Mermaid gantt` + `Jira/Feishu/Zentao` Agile CSV + `.ics` iCalendar + White-Box Leveling Log**: Paste any GitHub/Notion/Feishu/Obsidian `Mermaid gantt` block straight into OpenZebra (or export ready-to-paste `.mmd` code), export Agile tracker CSVs with Sprint buckets & Story Points, export RFC 5545 `.ics` milestone feeds, and inspect a **White-Box Explainable Leveling Log** explaining every task shift (`TF` consumed & zero-delay proof);
+  - **5 Domain-Specific Practitioner Toolkits (`zebra_domain_toolkit`)**:
+    1. **Construction (`冬雨季工效折减 & TIA 工期索赔推演`)**: Outdoor winter/rainy efficiency derating + Time Impact Analysis (TIA) extension-of-time claim calculator (`TF` absorption, critical-path migration & formal EoT claim report);
+    2. **Software / AI (`PERT 三点估时 · P85高置信上线日 & 双周 Sprint 容量`)**: Defeats developer pure-coding-time optimism via PERT `(O+4M+P)/6` + Focus Factor + `P50 / P85 (+1.04σ)` ship-date confidence + bi-weekly Sprint Story Points & role capacity matrix;
+    3. **Gov/Enterprise Bidding (`技术标★防废标体检 · 一键暗标无痕脱敏 & 资质社保联动总表`)**: Checks RFP `★` duration redlines & trial-run minimums, strips corporate-name leaks in 1 click for Blind-Bid (`暗标`) compliance, and generates a 100%-synced Staffing + Qualification Certificates (`高项/PMP/CISP/HCIE`) + 6-Month Social-Security Proof table;
+    4. **Scientific Research (`国自然“年均12人月形审红线”校验 & 目标相关性预算说明书`)**: Flags `>12 person-months/yr` formal-review disqualification risks & PI under-commitment (`<3m/yr`), audits Equipment Ratio caps, and writes task-anchored direct-cost budget justification narratives;
+    5. **General / Manufacturing / Events (`BOM齐套门禁死线 · 紧急插单冲击沙盘 & T-N 倒计时作战表`)**: Computes latest material/approval Kitting Lock-Dates (`开工日 - 提前期`), simulates What-If Rush Orders (`紧急插单`) non-destructively before committing, and outputs a wall-ready `T-N` (`T-45d .. T-0 D-Day`) Countdown Run-of-Show.
 - **Five Parallel Project Scheduling Domains, Role Manpower Matrix & Role Swimlane Roadmap (v2.8)**:
   - **5 Top-Level Parallel Scheduling Modes (`工程施工横道图 | 软件/AI研发排期 | 政企招投标与集成 | 科研课题与立项 | 通用项目/制造运营`)**: One deterministic CPM/leveling core driving 5 isolated domain workspaces with 17 industry templates, domain-native terminology, workweek calendars (`5d / 6d / 7d`), `@数字员工` quick commands, and URL deep-linking (`?domain=software|integration|research|general`);
   - **Role Manpower Workload Matrix & Zero-Delay Role Peak-Shaving (`排人力/工时 & 岗位一键错峰`)**: Computes per-role Man-Days (`人天`), standardized FTE Person-Months (`折合人月`), and monthly concurrency peaks; supports per-role headcount redline caps and 1-click zero-delay role concurrency smoothing across non-critical slack (`TF > 0`);
@@ -114,7 +122,7 @@ Open [web/open-zebra.html](./web/open-zebra.html) (or try the [Live GitHub Pages
 
 ## 🔍 Glama MCP Directory & Online Inspector
 
-You can inspect OpenZebra's 6 MCP tool schemas (`zebra_generate_from_template`, `zebra_import_and_convert`, `zebra_build_custom_schedule`, `zebra_mutate_schedule`, `zebra_extract_subschedule`, `zebra_attach_boq`) on the [Glama MCP Server Directory](https://glama.ai/mcp/servers/yqy624/open-zebra):
+You can inspect OpenZebra's 7 MCP tool schemas (`zebra_generate_from_template`, `zebra_import_and_convert`, `zebra_build_custom_schedule`, `zebra_mutate_schedule`, `zebra_extract_subschedule`, `zebra_attach_boq`, `zebra_domain_toolkit`) on the [Glama MCP Server Directory](https://glama.ai/mcp/servers/yqy624/open-zebra):
 - Browse the server's tools, input schemas, and check its quality score at [glama.ai/mcp/servers/yqy624/open-zebra](https://glama.ai/mcp/servers/yqy624/open-zebra);
 - Test MCP JSON-RPC calls interactively using [Glama MCP Inspector](https://glama.ai/mcp/inspector).
 

@@ -2224,14 +2224,32 @@ pub fn level_resource_intensity(
     let (after_peak, after_over_cnt, _) = get_metric(&after_sched);
 
     let mut shifted_tasks = Vec::new();
+    let mut explainable_log = Vec::new();
     for (bt, at) in base_sched.tasks.iter().zip(after_sched.tasks.iter()) {
         if !bt.is_summary && bt.es != at.es {
+            let delta = at.es - bt.es;
+            let reason = format!(
+                "[#{}] {}（{}）：原 {} → 新 {}（利用原总时差 TF={}d 向后错峰 {:+}d，剩余 TF={}d，总工期零延误）",
+                bt.seq,
+                bt.name,
+                if bt.role.is_empty() { "综合岗" } else { &bt.role },
+                bt.start_date,
+                at.start_date,
+                bt.tf,
+                delta,
+                at.tf
+            );
+            explainable_log.push(reason.clone());
             shifted_tasks.push(json!({
                 "seq": bt.seq,
                 "name": bt.name,
+                "role": bt.role,
+                "orig_tf": bt.tf,
+                "remaining_tf": at.tf,
                 "before_start": bt.start_date,
                 "after_start": at.start_date,
-                "shift_work_days": at.es - bt.es,
+                "shift_work_days": delta,
+                "reason": reason,
             }));
         }
     }
@@ -2256,6 +2274,7 @@ pub fn level_resource_intensity(
         "duration_unchanged": after_sched.total_work_days == base_sched.total_work_days,
         "shifted_count": shifted_tasks.len(),
         "shifted_tasks": shifted_tasks,
+        "explainable_log": explainable_log,
     })
 }
 

@@ -2371,7 +2371,16 @@ pub fn import_schedule_file(path: &Path, auto_link: bool) -> Result<(SchedulePro
             res
         }
         "pdf" => import_pdf_schedule_table(path, auto_link),
-        "csv" | "tsv" | "txt" => {
+        "mmd" | "mermaid" => {
+            let txt = fs::read_to_string(path)?;
+            let proj = crate::domain_toolkits::import_mermaid_gantt(&txt)?;
+            let cnt = proj.tasks.len();
+            Ok((
+                proj,
+                json!({"format": "mermaid-gantt", "imported_tasks": cnt, "auto_linked_tasks": 0}),
+            ))
+        }
+        "csv" | "tsv" | "txt" | "md" => {
             let raw_bytes = fs::read(path)?;
             let stripped_bom = raw_bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&raw_bytes);
             let text = match std::str::from_utf8(stripped_bom) {
@@ -2381,6 +2390,18 @@ pub fn import_schedule_file(path: &Path, auto_link: bool) -> Result<(SchedulePro
                     cow.into_owned()
                 }
             };
+            let trimmed_low = text.trim_start().to_ascii_lowercase();
+            if trimmed_low.starts_with("gantt")
+                || trimmed_low.starts_with("```mermaid")
+                || text.lines().any(|l| l.trim().eq_ignore_ascii_case("gantt"))
+            {
+                let proj = crate::domain_toolkits::import_mermaid_gantt(&text)?;
+                let cnt = proj.tasks.len();
+                return Ok((
+                    proj,
+                    json!({"format": "mermaid-gantt", "imported_tasks": cnt, "auto_linked_tasks": 0}),
+                ));
+            }
             let first_line = text.lines().next().unwrap_or("");
             let delim = if ext == "tsv" || first_line.matches('\t').count() >= 2 {
                 '\t'
@@ -2407,7 +2428,7 @@ pub fn import_schedule_file(path: &Path, auto_link: bool) -> Result<(SchedulePro
         }
         "gzp" | "zpet" => probe_import_zebra_gzp(path, auto_link),
         _ => bail!(
-            "暂不支持的文件后缀 .{}（支持 .mpp [MS Project] / .xer [Primavera P6] / .xlsx / .xls / .csv / .xml / .pdf / .json）",
+            "暂不支持的文件后缀 .{}（支持 .mpp [MS Project] / .xer [Primavera P6] / .xlsx / .xls / .csv / .mmd [Mermaid] / .xml / .pdf / .json）",
             ext
         ),
     }

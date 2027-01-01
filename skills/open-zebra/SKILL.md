@@ -1,54 +1,42 @@
 ---
 name: open-zebra
-description: 全场景项目排工期·排人力·排资源与开源斑马级施工网络图纯 Rust 引擎（OpenZebra v2.8）。支持五大平级并列排期领域（①工程施工横道图与国标 JGJ/T 121 双代号时标网络图/AutoCAD .dxf；②软件研发与 AI 智能体项目排期；③政企招投标与系统集成交付；④科研课题申报立项；⑤通用项目/制造排产/运营活动）。当用户需要排任何项目的工期里程碑、核算分岗位人天/人月负荷与零延误岗位错峰、输出角色泳道路线图（Roadmap）、把 MS Project (.mpp/.xml)/Oracle P6 (.xer)/斑马 (.gzp)/Excel (.xlsx) 转为审定版横道图或双代号网络图、导入《工程量清单 (BoQ)》智能挂量、月度强度一键削峰填谷、总控抽专项子网、`@数字员工` 自然语言改期、导出原生 AutoCAD .dxf / A0~A4 矢量 PDF、或生成施工方案第3/4章全套表及各行业立项/技术标进度人力预算计划书时调用。
+description: 全场景项目排工期·排人力·排资源与五大行业从业者痛点求解纯 Rust 引擎（OpenZebra v2.9）。支持五大平级并列排期领域及专属痛点工具箱（①工程施工横道图、国标 JGJ/T 121 双代号时标网络图、AutoCAD .dxf、冬雨季降效折减与 TIA 工期索赔举证；②软件研发与 AI 智能体排期、PERT 三点估时 P85 承诺上线日与双周 Sprint 容量；③政企招投标与系统集成、★防废标体检、一键暗标无痕脱敏与资质社保联动总表；④科研课题申报立项、年均12人月形审红线校验与目标相关性预算说明书；⑤通用项目/制造排产/运营活动、BOM齐套门禁死线、紧急插单冲击沙盘与 T-N 倒计时作战表）。支持 MS Project (.mpp/.xml)、Oracle P6 (.xer)、斑马 (.gzp)、Excel (.xlsx)、Mermaid 甘特 (.mmd)、Jira/飞书敏捷 (.csv) 与日历提醒 (.ics) 互通及白盒可解释错峰决策日志。
 ---
 
-# OpenZebra · 全场景项目排期（排工期·排人力·排资源）与双代号时标网络图引擎（纯 Rust v2.8）
+# OpenZebra · 全场景项目排期（排工期·排人力·排资源）与五大行业痛点求解引擎（纯 Rust v2.9）
 
-## 核心能力（1 个确定性调度底座 + 5 大平级并列行业模式）
+## 核心能力（1 个确定性调度底座 + 5 大平级并列行业模式 & 专属一线痛点工具箱）
 
-0. **五大平级并列排期模式（v2.8 新增，`domain` 参数与顶栏一键切换）**：
-   - `construction`（**工程施工横道图**）、`software`（**软件/AI研发排期**，5天双休，7大研发岗位人天/人月与 GPU 算力云预算）、`integration`（**政企招投标与系统集成**，驻场人天、软硬件到货与阶段回款节点）、`research`（**科研课题与立项**，PI/博硕人月、仪器与化验算力经费曲线）、`general`（**通用项目/制造排产/运营**，产线台时、BOM物料与活动预算）；
-   - 内置 17 套跨行业母板、**按岗位角色人天（Man-Day）/ 折合人月（Person-Month）负荷矩阵**、**紧缺岗位并发红线与零延误一键错峰平滑**、**「角色泳道路线图（`roadmap`）」**及各行业三表合一立项/投标计划书。
+0. **五大平级并列排期模式 + 从业者一线痛点工具箱（v2.9 新增，`domain` 参数、`zebra_domain_toolkit` 与顶栏一键切换）**：
+   - `construction`（**工程施工横道图**）：内置**冬雨季/高温露天工效折减** + **TIA 工期延误索赔冲击推演与关键线路转移举证计算书**；
+   - `software`（**软件/AI研发排期**）：5天双休，7大研发岗位人天/人月与 GPU 算力预算，内置 **PERT 三点估时校准（扣除站会/CR有效专注度） + P50/P85 高置信度承诺上线日 + 双周 Sprint 故事点容量规划**；
+   - `integration`（**政企招投标与系统集成**）：内置 **技术标 `★` 实质性工期/试运行防废标体检 + 一键暗标无痕脱敏 + 拟派团队驻场人天/高项PMP/CISP/HCIE资质证书与近6个月社保佐证联动总表**；
+   - `research`（**科研课题与立项**）：内置 **国自然/纵向课题“年均 12 人月形审初筛红线 & PI 投入下限”校验 + 紧扣“目标相关性”的直接经费分项测算依据说明书**；
+   - `general`（**通用项目/制造排产/运营**）：内置 **BOM 物料/审批最晚齐套锁单日门禁 + 紧急插单（Rush Order）无损交期冲击沙盘 + `T-N`（`T-45d .. T-0 D-Day`）贴墙倒计时作战表**；
+   - **跨生态无缝互通 + 白盒可解释错峰日志**：双向支持 GitHub/飞书/Notion/Obsidian **`Mermaid gantt` (`.mmd`)** 语法导入导出、**Jira/飞书项目/禅道敏捷看板 `.csv`**、**`.ics` 日历里程碑提醒**，并在岗位错峰/资源削峰时输出逐条透明的**白盒可解释决策日志**。
 
-1. **1:1 现场审定版全视图同轴输出（横道图 + 双代号网络图 + 劳动力曲线 + 月度施工强度图 + 线性时空斜率图 + S曲线/香蕉图）**：同一自然日历时间标尺同步生成 **9 列标准分部分项横道图（双环里程碑标识、并列关键线路统计） + 国标 `JGJ/T 121` 红黑双代号时标网络图（`①→②` 拓扑节点、一级 WBS 分区水平泳道、父子网络收拢/展开联动、水平波形线自由时差 `(FF)`、虚箭线虚工作、红线关键线路） + 下部同轴《劳动力动态分布曲线图》 + 同轴《主要工程量月度施工强度分布图》 + 线性工程《形象进度时空斜率图（`K0+000~...` 桩号-时间斜率图 + 最小安全流水步距碰撞预警）》 + 《累计完成百分比 S 曲线与最早/最晚香蕉包络图（Banana Curve）》**。
-2. **《工程量清单 (BoQ)》智能匹配挂量、月度施工强度「一键削峰填谷」与拌合站/砂石骨料平衡核算（v2.7 新增）**：
-   - 自动解析 Excel/CSV《工程量清单》（自动定位项目编码、项目名称、项目特征、计量单位、清单工程量与桩号区间），基于 16 类专业工法词根与双字语义相似度一键批量挂入进度工序；
-   - 支持设置月产能红线（虚线阈值与超红线柱体亮警），并在**严格不延长总工期（零延误）**前提下利用非关键工序总时差（`TF > 0`）执行「一键削峰填谷（资源平滑）」；
-   - 自动按 C25/C30 常态泵送/喷射混凝土基准配比派生核算胶凝材料（水泥 + 粉煤灰）、机制砂、级配碎石与砂石加工系统毛料开采吨位平衡。
-3. **Project `.mpp`、Primavera P6 `.xer`、斑马 `.gzp` 与 Excel 公式表双向互通**：纯 Rust 单文件二进制原生直读 **MS Project 二进制 `.mpp`** / `.xml`、**Oracle Primavera P6 `.xer`（自动识别中文 `GB18030` 与 `UTF-8`）**、**斑马 `.gzp` / `.zpet` 开放容器（支持 ZIP/GZIP/ZLIB/SQLite 直读、开放 `.gzp` 双向导出回读，以及商业云端 DRM v2 信封精准诊断引导）**、工程 Excel `.xlsx` / `.xls` / `.csv`（自动跳过隐藏辅助列并解析 `=F4+1`、`=E3+3` 单元格公式）及进度表 `.pdf`。
-4. **总控大计划 ⇄ 专项施工方案「一键抽子网 · 工序拆细 · 总控节点红线卡控」（v2.7 新增）**：从数百道工序的 P6 `.xer` 或 Project `.mpp` 总控母计划中一键剥离任意一级/二级 WBS 分部生成独立的《专项施工方案子进度计划》，自动锁定总控开工/完工里程碑红线（超期自动亮红灯预警），并支持将粗颗粒总控工序按工艺一键拆细为 3 道工期与工程量 100% 闭合的专项施工步序。
-5. **`@数字员工` 自然语言增量改图引擎 & 现场五大动态管控工作流**：
-   - 支持复合中文工程指令一键改图（如 `国庆停工7天；把二衬工期压缩一半；混凝土月红线设为2200并一键削峰填谷`），实时返回变更前后总工期与月强度峰值对比；
-   - 内置**双代号网络图前锋线 + 一键拉直纠偏**、**WBS 分区泳道 & 父子网络折叠**、**周/月计划截取与现场派工单**、**国标 `JGJ/T 121` 逻辑体检医生与一键收口**、以及**按目标完工死线以终为始倒排开工日期**。
-6. **全格式无浏览器工程交付 & 施工方案《第 3 章 + 第 4 章资源配置计划》合册直出**：一次调用通过内置 `resvg` 与 `svg2pdf` 纯内存直接生成 `300DPI 高清 PNG`、`A0~A4` 矢量 `.pdf`、无损 `SVG`、**原生分图层 AutoCAD `.dxf`（含 `11_INTENSITY_CHART`、`12_SCURVE_BANANA`、`13_SPACETIME_SLOPE` 图层）**、双向 `P6 .xer` / `Project .xml` / `开放包 .gzp`、四工作表 `Excel .xlsx`、以及施工方案第 3 章《`表3.1-1`》《`表3.2-1`》与**第 4 章《`表4.1-1 按工种分月劳动力计划表`》《`表4.2-1 主力机械设备进退场配置表`》《`表4.3-1 主材及砂石骨料分月进场供应表`》《`表4.4-1 测量监控及试验检测仪器配置表`》**和 `resource_bus.json`。
+1. **1:1 现场审定版全视图同轴输出**：同一时间标尺同步生成 **9 列标准横道图 + 国标 `JGJ/T 121` 红黑双代号时标网络图 + 角色泳道路线图（`roadmap`） + 下部同轴《劳动力/并发人力动态曲线图》 + 同轴《月度资源/算力/预算强度图》 + 线性工程《形象进度时空斜率图》 + 《累计完成百分比 S 曲线与最早/最晚香蕉包络图》**。
+2. **《工程量清单 (BoQ)》智能匹配挂量、月度强度「一键削峰填谷」与砂石骨料平衡核算**。
+3. **Project `.mpp`、Primavera P6 `.xer`（自动识别 `GB18030` / `UTF-8`）、斑马 `.gzp`、Excel 公式表与 Mermaid `.mmd` 双向互通**。
+4. **总控大计划 ⇄ 专项施工方案「一键抽子网 · 工序拆细 · 总控节点红线卡控」**。
+5. **`@数字员工` 自然语言增量改图引擎 & 现场五大动态管控工作流**（前锋线纠偏、WBS 分区泳道 & 父子折叠、周/月计划截取、逻辑体检医生、以终为始倒排开工日）。
+6. **全格式无浏览器工程交付**：纯内存生成 `300DPI PNG`、`A0~A4` 矢量 `.pdf`、无损 `SVG`、**原生分图层 AutoCAD `.dxf`**、`P6 .xer` / `Project .xml` / `.gzp` / `.mmd` / `.ics` / `敏捷 .csv`、四工作表 `Excel .xlsx` 及施工方案第 3/4 章六表或各行业立项/技术标三表计划书。
 
 ## 调用方式
 
-### 方式 1：MCP 工具调用（6 个原生工具）
-- `zebra_generate_from_template`：按工艺母板（`tunnel` 抽蓄/隧洞钻爆、`pit` 深基坑、`building` 房建高支模、`steel` 钢结构厂房、`road` 市政道路管网）+ 主控规模自动排期出全套图与第 3/4 章表；
-- `zebra_import_and_convert`：把 `.mpp` / `.xer` / `.gzp` / `.xlsx` / `.csv` / `.xml` / `.pdf` 一键转为全套视图 + `.dxf` + 第 3/4 章方案表；
-- `zebra_build_custom_schedule`：按图纸提取的分部分项工序列表（支持多级 WBS、工效算工期、桩号区间 `station_start_m/end_m`、`1SS+5` 搭接速记）确定性排期出全套图；
-- `zebra_mutate_schedule`：对已有进度计划执行自然语言复合改期或一键削峰填谷，并重新导出全套图纸与前后对比摘要；
-- `zebra_extract_subschedule`：从总控大计划（`.xer` / `.mpp` / `.json`）按 WBS 编码或分部关键词一键抽取专项施工方案子计划并锁定总控红线；
-- `zebra_attach_boq`：将 Excel/CSV《工程量清单 (BoQ)》智能语义匹配挂入进度计划（可选自动执行一键削峰填谷）并重出月度强度图与第 3/4 章表。
+### 方式 1：MCP 工具调用（7 个原生工具）
+- `zebra_generate_from_template`：按五大领域 17 套母板 + 主控规模自动排期并导出全套图纸、Mermaid/ICS/CSV 与计划书；
+- `zebra_import_and_convert`：把 `.mpp` / `.xer` / `.gzp` / `.xlsx` / `.csv` / `.mmd` / `.xml` / `.pdf` 一键转为全套视图 + `.dxf` + 计划书；
+- `zebra_build_custom_schedule`：按自定义任务列表确定性排期出全套图；
+- `zebra_mutate_schedule`：对已有进度计划执行自然语言复合改期或白盒零延误削峰/错峰；
+- `zebra_extract_subschedule`：从总控大计划按 WBS 抽取专项子计划并锁定总控红线；
+- `zebra_attach_boq`：将 Excel/CSV《工程量清单 (BoQ)》智能语义匹配挂入进度计划；
+- `zebra_domain_toolkit`：调用五大领域从业者一线痛点专用引擎（`weather_derating` | `claim_tia` | `software_pert_sprint` | `bidding_audit` | `blind_bid` | `research_grant_audit` | `rush_order_countdown`）。
 
 ### 方式 2：CLI 命令行直调（原生 Rust 单文件 `open-zebra`）
 ```bash
-# 1. 按工艺母板排期并输出全套交付物（含横道图/网络图/强度图/时空斜率图/香蕉图 + CAD .dxf + .gzp + 第3/4章合册表）
-open-zebra template --type tunnel --name "XX隧洞施工总进度计划" --length 850 --start 2027-03-01 --out-dir ./schedule_out
-
-# 2. 导入任意 .mpp / .xer / .gzp / .xlsx 自动补链并转为全套双图、CAD .dxf 与第 3/4 章表
-open-zebra import ./施工总进度计划.mpp --out-dir ./schedule_out
-
-# 3. 自然语言一键改图 + 削峰填谷并重出全套交付物
-open-zebra mutate ./schedule_out/XX隧洞施工总进度计划_project.json --instruction "国庆停工7天；把二衬工期压缩一半；一键削峰填谷" --out-dir ./schedule_out_v2
-
-# 4. 从总控大计划抽取专项方案子计划 / 导入工程量清单智能挂量
-open-zebra subnet ./总控进度计划.xer --query "主洞" --out-dir ./special_plan_out
-open-zebra boq ./schedule_out/XX隧洞施工总进度计划_project.json ./工程量清单.xlsx --level --out-dir ./boq_out
-
-# 5. 将 SVG 生成 A0~A4 单页矢量 PDF / 释放免安装离线单文件 HTML 工作台
-open-zebra pdf ./schedule_out/XX隧洞施工总进度计划_施工进度横道图.svg --paper A3 -o ./schedule_out/施工进度横道图_A3.pdf
-open-zebra bundle-html -o ./OpenZebra-进度计划工作台.html
+open-zebra template --domain software --type ai_agent --out-dir ./schedule_out
+open-zebra import ./roadmap.mmd --out-dir ./schedule_out
+open-zebra tool zebra_domain_toolkit --args-json '{"input_file":"./schedule_out/企业级大模型智能体_AI_Agent_与_RAG_知识库平台研发交付排期.json","action":"software_pert_sprint","apply_changes":true,"out_dir":"./pert_out"}'
+open-zebra bundle-html -o ./OpenZebra-全场景项目排期工作台.html
 ```

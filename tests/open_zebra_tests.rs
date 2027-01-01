@@ -728,7 +728,7 @@ fn test_full_deliverables_native_png_dxf_verified_by_cad_and_mcp_stdio() {
     assert_eq!(resp_lines.len(), 3);
     assert_eq!(
         resp_lines[1]["result"]["tools"].as_array().unwrap().len(),
-        6
+        7
     );
     let call_txt = resp_lines[2]["result"]["content"][0]["text"]
         .as_str()
@@ -1437,4 +1437,145 @@ fn test_zebra_v28_five_parallel_domains_role_workloads_and_roadmap() {
     )
     .unwrap();
     assert!(res["files"]["svg_role_roadmap"].as_str().is_some());
+}
+
+#[test]
+fn test_zebra_v29_five_domain_pain_point_toolkits_and_mermaid_ics_csv() {
+    use open_zebra::cpm::level_resource_intensity;
+    use open_zebra::domain_toolkits::{
+        analyze_and_calibrate_software_schedule, analyze_construction_claim_tia,
+        apply_blind_bid_desensitization, apply_seasonal_weather_derating,
+        audit_bidding_compliance_and_staffing, audit_research_grant_compliance,
+        export_agile_tracker_csv, export_icalendar_ics, export_mermaid_gantt,
+        import_mermaid_gantt, simulate_rush_order_and_countdown,
+    };
+    use open_zebra::mcp_server::handle_mcp_tool_call;
+
+    let td = tempdir().unwrap();
+
+    // 0. Cross-domain Mermaid Gantt export & re-import roundtrip + .ics + Agile CSV + Explainable Leveling Log
+    let mut sw = generate_from_engineering_template("ai_agent", "AI智能体研发排期", "2027-03-01", 600.0, 0, false);
+    let sw_sc = compute_schedule(&sw);
+    let mmd = export_mermaid_gantt(&sw_sc);
+    assert!(mmd.starts_with("gantt"));
+    assert!(mmd.contains("excludes weekends"));
+    assert!(mmd.contains("section "));
+    assert!(mmd.contains(":crit"));
+
+    let mmd_path = td.path().join("roadmap.mmd");
+    fs::write(&mmd_path, &mmd).unwrap();
+    let (re_proj, re_rep) = import_schedule_file(&mmd_path, false).unwrap();
+    assert_eq!(re_rep["format"].as_str(), Some("mermaid-gantt"));
+    assert_eq!(re_proj.meta.workweek_days, 5);
+    assert_eq!(re_proj.tasks.len(), sw.tasks.len());
+    let re_sc = compute_schedule(&re_proj);
+    assert!(re_sc.warnings.is_empty());
+
+    let parsed_direct = import_mermaid_gantt(&format!("```mermaid\n{}\n```", mmd)).unwrap();
+    assert_eq!(parsed_direct.tasks.len(), sw.tasks.len());
+
+    let ics = export_icalendar_ics(&sw_sc, true);
+    assert!(ics.contains("BEGIN:VCALENDAR") && ics.contains("BEGIN:VEVENT") && ics.contains("END:VCALENDAR"));
+    let csv_ag = export_agile_tracker_csv(&sw_sc, 10);
+    assert!(csv_ag.starts_with("Issue Type,WBS,Summary,Epic/Phase,Assignee Role,Sprint,Story Points"));
+    assert!(csv_ag.contains("Sprint 1"));
+
+    // White-Box Explainable Leveling Log
+    let mut lvl_proj = open_zebra::models::ScheduleProject::from_json(&serde_json::json!({
+        "meta": { "domain": "software", "project_name": "白盒错峰测试", "start_date": "2027-03-01", "workweek_days": 5, "role_caps": { "后端架构": 5 } },
+        "tasks": [
+            { "name": "网关主干A", "duration": 8, "role": "后端架构", "workers": 4 },
+            { "name": "网关主干B", "duration": 8, "predecessors": "1", "role": "后端架构", "workers": 2 },
+            { "name": "旁路迁移脚本", "duration": 5, "role": "后端架构", "workers": 3 }
+        ]
+    }));
+    let lvl_rep = level_resource_intensity(&mut lvl_proj, "role:后端架构", None);
+    let exp_logs = lvl_rep["explainable_log"].as_array().unwrap();
+    assert!(!exp_logs.is_empty());
+    assert!(exp_logs[0].as_str().unwrap().contains("利用原总时差 TF="));
+
+    // 1. Domain 1 (`construction`): Seasonal Weather Derating & Time Impact Claim (TIA)
+    let mut pit = generate_from_engineering_template("pit", "市政深基坑工程", "2027-06-01", 600.0, 0, false);
+    let pit_before = compute_schedule(&pit);
+    let w_rep = apply_seasonal_weather_derating(&mut pit, "主汛期梅雨降效", "2027-06-10", "2027-07-15", 0.75, true);
+    assert!(w_rep["affected_count"].as_u64().unwrap() > 0);
+    assert!(w_rep["after_total_calendar_days"].as_i64().unwrap() > pit_before.total_calendar_days as i64);
+
+    let pit_sc = compute_schedule(&pit);
+    let crit_leaf = pit_sc.tasks.iter().find(|t| !t.is_summary && !t.milestone && t.is_critical).unwrap().seq;
+    let tia = analyze_construction_claim_tia(&pit, crit_leaf, 12, "发包人原因（施工图纸迟延交付）", "支护深化变更图纸晚到12天").unwrap();
+    assert!(tia["claimable_calendar_days"].as_i64().unwrap() >= 12);
+    assert!(tia["report_markdown"].as_str().unwrap().contains("工期延误冲击推演（TIA）与索赔举证计算书"));
+
+    // 2. Domain 2 (`software`): PERT 3-Point Estimation (`P50` & `P85`) + Bi-Weekly Sprint Capacity
+    let pert_rep = analyze_and_calibrate_software_schedule(&mut sw, "medium", 0.80, 10, true);
+    assert!(pert_rep["applied"].as_bool().unwrap());
+    assert!(pert_rep["p85_buffer_work_days"].as_i64().unwrap() >= 1);
+    assert!(!pert_rep["sprints"].as_array().unwrap().is_empty());
+    assert!(pert_rep["report_markdown"].as_str().unwrap().contains("双周敏捷 Sprint 迭代容量与交付物排期表"));
+
+    // 3. Domain 3 (`integration`): Bidding `★` Redline Audit + 1-Click Blind-Bid Desensitization
+    let mut bid = generate_from_engineering_template("smart_campus", "某政务园区信息化建设项目", "2027-03-01", 600.0, 120, false);
+    bid.meta.builder_unit = "某某数字科技股份有限公司".to_string();
+    let bid_sc1 = compute_schedule(&bid);
+    let audit1 = audit_bidding_compliance_and_staffing(&bid_sc1, 60, 30, true);
+    assert!(audit1["fatal_redlines"].as_u64().unwrap() >= 2); // Over 60d limit + corporate name leak in blind bid!
+    apply_blind_bid_desensitization(&mut bid);
+    assert_eq!(bid.meta.builder_unit, "投标人");
+    let bid_sc2 = compute_schedule(&bid);
+    let audit2 = audit_bidding_compliance_and_staffing(&bid_sc2, 300, 15, true);
+    assert_eq!(audit2["fatal_redlines"].as_u64(), Some(0));
+    assert!(audit2["report_markdown"].as_str().unwrap().contains("近6个月社保局参保证明"));
+
+    // 4. Domain 4 (`research`): NSFC Annual Person-Month (`<=12m/yr`) & Target-Linked Budget Justification
+    let nsfc = generate_from_engineering_template("nsfc_topic", "国家自然科学基金面上项目", "2027-01-01", 600.0, 0, false);
+    let nsfc_sc = compute_schedule(&nsfc);
+    let grant_rep = audit_research_grant_compliance(&nsfc_sc, 55.0, 30.0);
+    assert!(grant_rep["direct_budget_total_wan"].as_f64().unwrap() >= 55.0);
+    assert!(!grant_rep["role_audits"].as_array().unwrap().is_empty());
+    assert!(grant_rep["report_markdown"].as_str().unwrap().contains("紧扣“目标相关性”的直接经费分项测算依据说明"));
+
+    // 5. Domain 5 (`general`): BOM Kitting Gate + Rush Order Simulation + `T-N` Countdown
+    let mut mfg = generate_from_engineering_template("mfg_order", "非标产线交付排产", "2027-03-01", 600.0, 0, false);
+    let mfg_sc_before = compute_schedule(&mfg);
+    let last_work_seq = mfg_sc_before
+        .tasks
+        .iter()
+        .rev()
+        .find(|t| !t.is_summary && !t.milestone)
+        .unwrap()
+        .seq;
+    let rush_rep = simulate_rush_order_and_countdown(
+        &mut mfg,
+        7,
+        "海外VIP客户加急定制模组",
+        10,
+        4,
+        "总装调试班",
+        last_work_seq,
+        true,
+    );
+    assert!(!rush_rep["kitting_gates"].as_array().unwrap().is_empty());
+    assert!(rush_rep["rush_order_simulation"]["delivery_delay_calendar_days"].as_i64().unwrap() >= 10);
+    assert!(rush_rep["report_markdown"].as_str().unwrap().contains("T-N 倒计时里程碑作战推进单"));
+
+    // 6. Verify 7th MCP tool `zebra_domain_toolkit` end-to-end
+    let bid_json = td.path().join("bid.json");
+    fs::write(&bid_json, serde_json::to_string(&bid.to_json_value()).unwrap()).unwrap();
+    let mcp_tk_out = td.path().join("mcp_tk_out");
+    let tk_res = handle_mcp_tool_call(
+        "zebra_domain_toolkit",
+        &serde_json::json!({
+            "input_file": bid_json.to_string_lossy(),
+            "action": "bidding_audit",
+            "blind_bid_mode": true,
+            "out_dir": mcp_tk_out.to_string_lossy()
+        }),
+    )
+    .unwrap();
+    assert_eq!(tk_res["ok"].as_bool(), Some(true));
+    assert!(tk_res["files"]["mermaid_gantt_mmd"].as_str().is_some());
+    assert!(tk_res["files"]["icalendar_ics"].as_str().is_some());
+    assert!(tk_res["files"]["agile_tracker_csv"].as_str().is_some());
+    assert!(tk_res["files"]["domain_toolkit_report_md"].as_str().is_some());
 }

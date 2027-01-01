@@ -12,6 +12,7 @@ pub mod adm;
 pub mod boq_matcher;
 pub mod cpm;
 pub mod domain_profiles;
+pub mod domain_toolkits;
 pub mod export_dxf;
 pub mod http_service;
 pub mod importers;

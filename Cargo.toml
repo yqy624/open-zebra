@@ -1,6 +1,6 @@
 [package]
 name = "open-zebra"
-version = "2.8.0"
+version = "2.9.0"
 edition = "2021"
 rust-version = "1.80"
 description = "High-performance pure-Rust construction engineering schedule engine: MS Project (.mpp/.xml), Primavera P6 (.xer), Zebra (.gzp) & Excel/BoQ (.xlsx) -> 1:1 WBS Gantt, JGJ/T 121 Dual-Code Network, Peak-Shaving Resource Leveling, Master-to-Subschedule Slicing, Linear Time-Location Slope & Banana S-Curves, Natural-Language Schedule Mutator, Plan Chapters 3 & 4 Tables, AutoCAD DXF, 300-DPI PNG, and AI Agent MCP server."

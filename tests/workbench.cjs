@@ -533,6 +533,103 @@ const path = require('node:path');
     assert.match(await p.inputValue('#txtPlanMd'), /项目总体进度排期与里程碑节点表[\s\S]*累计工时\(人天\)[\s\S]*折合人月/);
     await p.keyboard.press('Escape');
 
+    // === Verify v2.9.0 Five-Domain Practitioner Pain-Point Toolkits, White-Box Leveling Log & Mermaid/ICS/CSV Interop ===
+    // 1) White-Box Explainable Leveling Log inside #roleDialog
+    await p.setInputFiles('#fileImportInput', {
+      name: 'sw_whitebox_lvl.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({
+        meta: { domain: 'software', project_name: '白盒错峰验证', start_date: '2027-03-01', week: '5', workweek_days: 5, capacity_redlines: { 'role:后端架构': 5 } },
+        tasks: [
+          { name: '核心网关A', duration: 8, role: '后端架构', workers_per_shift: 4 },
+          { name: '核心网关B', duration: 8, predecessors: '1', role: '后端架构', workers_per_shift: 2 },
+          { name: '旁路脚本C', duration: 5, role: '后端架构', workers_per_shift: 3 }
+        ]
+      }))
+    });
+    await p.waitForFunction(() => document.querySelectorAll('#gridTbody tr').length === 3);
+    await p.click('#roleOpen');
+    await p.click('#btnLevelRoles');
+    assert.ok(await p.isVisible('#roleLevelLog'));
+    assert.match(await p.textContent('#roleLevelLog'), /白盒可解释错峰决策日志[\s\S]*利用原总时差 TF=/);
+    await p.keyboard.press('Escape');
+
+    // 2) Software Domain Toolkit: PERT 3-Point Calibration (`P50` & `P85`) + Bi-Weekly Sprint Capacity
+    await p.click('.domain-tab[data-domain="software"]');
+    assert.equal(await p.textContent('#lblDomainToolkitOpen'), 'PERT估时/Sprint');
+    const swPertDaysBefore = await days();
+    await p.click('#domainToolkitOpen');
+    assert.ok(await p.isVisible('#domainToolkitDialog[open]'));
+    assert.match(await p.textContent('#domainToolkitSummary'), /P85 高置信度对外承诺上线日/);
+    assert.ok(await p.locator('#domainToolkitTbody tr').count() >= 2);
+    await p.click('#btnApplyPert');
+    assert.notEqual(await days(), swPertDaysBefore);
+    await p.keyboard.press('Escape');
+    await p.click('#undo');
+    assert.equal(await days(), swPertDaysBefore);
+
+    // 3) Integration/Bidding Domain Toolkit: `★` Redline Audit + 1-Click Blind-Bid Desensitization
+    await p.click('.domain-tab[data-domain="integration"]');
+    assert.equal(await p.textContent('#lblDomainToolkitOpen'), '防废标/暗标脱敏');
+    await p.evaluate(() => { document.getElementById('inBuilder').value = '某某科技股份有限公司'; document.getElementById('inBuilder').dispatchEvent(new Event('input')); });
+    await p.click('#domainToolkitOpen');
+    assert.match(await p.textContent('#domainToolkitSummary'), /废标红线/);
+    await p.click('#btnApplyBlindBid');
+    assert.match(await p.textContent('#domainToolkitSummary'), /零废标红线通过/);
+    assert.match(await p.inputValue('#txtDomainToolkitMd'), /近6个月社保证明/);
+    await p.keyboard.press('Escape');
+
+    // 4) Research/NSFC Domain Toolkit: `<=12m/yr` Person-Month Formal Audit + Target-Linked Direct Budget Justification
+    await p.click('.domain-tab[data-domain="research"]');
+    assert.equal(await p.textContent('#lblDomainToolkitOpen'), '人月红线/经费书');
+    await p.click('#domainToolkitOpen');
+    assert.match(await p.textContent('#domainToolkitSummary'), /12 个月\/年/);
+    assert.match(await p.inputValue('#txtDomainToolkitMd'), /紧扣“目标相关性”的直接经费分项测算依据/);
+    await p.keyboard.press('Escape');
+
+    // 5) General/Mfg/Event Domain Toolkit: BOM Kitting Gate + What-If Rush Order Simulator + `T-N` Countdown
+    await p.click('.domain-tab[data-domain="general"]');
+    assert.equal(await p.textContent('#lblDomainToolkitOpen'), '齐套/插单/倒计时');
+    const mfgRowsBefore = await p.locator('#gridTbody tr').count();
+    await p.click('#domainToolkitOpen');
+    assert.match(await p.textContent('#domainToolkitSummary'), /D-Day 总交付目标日/);
+    assert.match(await p.inputValue('#txtDomainToolkitMd'), /T-0\(D-Day\)/);
+    await p.click('#btnCommitRushOrder');
+    assert.equal(await p.locator('#gridTbody tr').count(), mfgRowsBefore + 1);
+    await p.keyboard.press('Escape');
+
+    // 6) Construction Domain Toolkit: Seasonal Weather Derating + Time Impact Analysis (TIA) Claim Calculator
+    await p.click('.domain-tab[data-domain="construction"]');
+    assert.equal(await p.textContent('#lblDomainToolkitOpen'), '冬雨季/索赔推演');
+    await p.click('#domainToolkitOpen');
+    assert.match(await p.textContent('#domainToolkitSummary'), /索赔举证成立/);
+    assert.match(await p.inputValue('#txtDomainToolkitMd'), /工期延误冲击推演（TIA）与索赔举证计算书/);
+    await p.keyboard.press('Escape');
+
+    // 7) Cross-Ecosystem Exports (Mermaid .mmd, Agile Jira/Feishu .csv, iCalendar .ics) + Mermaid Paste Re-Import Roundtrip
+    const mmdDl = p.waitForEvent('download', { timeout: 10000 });
+    await p.evaluate(() => document.getElementById('btnExportMermaid').click());
+    const mmdTxt = require('node:fs').readFileSync(await (await mmdDl).path(), 'utf8');
+    assert.match(mmdTxt, /^gantt\s+title /);
+
+    const csvDl = p.waitForEvent('download', { timeout: 10000 });
+    await p.evaluate(() => document.getElementById('btnExportAgileCsv').click());
+    const csvTxt = require('node:fs').readFileSync(await (await csvDl).path(), 'utf8');
+    assert.match(csvTxt, /Issue Type,WBS,Summary,Epic\/Phase,Assignee Role,Sprint,Story Points/);
+
+    const icsDl = p.waitForEvent('download', { timeout: 10000 });
+    await p.evaluate(() => document.getElementById('btnExportIcs').click());
+    const icsTxt = require('node:fs').readFileSync(await (await icsDl).path(), 'utf8');
+    assert.match(icsTxt, /BEGIN:VCALENDAR[\s\S]*BEGIN:VEVENT/);
+
+    await load([{ name: '单行占位', duration: 1 }]);
+    assert.equal(await p.locator('#gridTbody tr').count(), 1);
+    await p.evaluate(() => document.getElementById('btnPasteExcel').click());
+    assert.ok(await p.isVisible('#dlgPaste[open]'));
+    await p.fill('#txtPasteArea', '```mermaid\n' + mmdTxt + '\n```');
+    await p.click('#btnConfirmPaste');
+    await p.waitForFunction(() => document.querySelectorAll('#gridTbody tr').length >= 15);
+
     // Mobile 375px check with 5-domain switcher bar, toolbar controls & NL command bar
     await p.setViewportSize({ width: 375, height: 812 });
     assert.ok(await p.locator('.domain-bar').evaluate(el => el.clientWidth <= 375));

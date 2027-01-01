@@ -10,6 +10,13 @@ use serde_json::{json, Value};
 use crate::adm::build_adm_network;
 use crate::boq_matcher::import_and_attach_boq_file;
 use crate::cpm::{compute_schedule, level_resource_intensity};
+use crate::domain_toolkits::{
+    analyze_and_calibrate_software_schedule, analyze_construction_claim_tia,
+    apply_blind_bid_desensitization, apply_seasonal_weather_derating,
+    audit_bidding_compliance_and_staffing, audit_research_grant_compliance,
+    export_agile_tracker_csv, export_icalendar_ics, export_mermaid_gantt,
+    simulate_rush_order_and_countdown,
+};
 use crate::export_dxf::export_schedule_dxf;
 use crate::importers::{
     export_msproject_xml, export_open_gzp, import_schedule_file, write_xlsx_schedule,
@@ -145,6 +152,15 @@ pub fn export_all_deliverables(
         serde_json::to_string_pretty(&build_resource_bus_payload(&sched))?,
     )?;
 
+    let mmd_path = out.join(format!("{}_Mermaid甘特代码.mmd", safe_stem));
+    fs::write(&mmd_path, export_mermaid_gantt(&sched))?;
+
+    let ics_path = out.join(format!("{}_里程碑日历提醒.ics", safe_stem));
+    fs::write(&ics_path, export_icalendar_ics(&sched, true))?;
+
+    let agile_csv_path = out.join(format!("{}_敏捷看板互通.csv", safe_stem));
+    fs::write(&agile_csv_path, export_agile_tracker_csv(&sched, 10))?;
+
     let mut files = serde_json::Map::new();
     files.insert("project_json".into(), json!(json_path.to_string_lossy()));
     files.insert("svg_primary".into(), json!(svg_path.to_string_lossy()));
@@ -177,6 +193,18 @@ pub fn export_all_deliverables(
         json!(p6_xer_path.to_string_lossy()),
     );
     files.insert("open_zebra_gzp".into(), json!(gzp_path.to_string_lossy()));
+    files.insert(
+        "mermaid_gantt_mmd".into(),
+        json!(mmd_path.to_string_lossy()),
+    );
+    files.insert(
+        "icalendar_ics".into(),
+        json!(ics_path.to_string_lossy()),
+    );
+    files.insert(
+        "agile_tracker_csv".into(),
+        json!(agile_csv_path.to_string_lossy()),
+    );
     files.insert(
         "plan_ch3_markdown".into(),
         json!(ch3_md_path.to_string_lossy()),
@@ -335,6 +363,36 @@ pub fn mcp_tools_schema() -> Value {
                 },
                 "required": ["schedule_file", "boq_file", "out_dir"]
             }
+        },
+        {
+            "name": "zebra_domain_toolkit",
+            "description": "五大领域从业者一线痛点专用引擎：①工程施工（冬雨季工效折减 weather_derating / 工期延误索赔冲击推演 TIA claim_tia）；②软件AI研发（PERT三点估时校准+P85上线日+双周Sprint角色容量 software_pert_sprint）；③政企招投标（★废标红线体检+资质社保联动表 bidding_audit / 一键暗标无痕脱敏 blind_bid）；④科研基金申报（年均12人月形审红线+目标相关性直接经费测算依据说明书 research_grant_audit）；⑤通用制造活动（BOM齐套门禁死线+紧急插单冲击推演+T-N倒计时作战表 rush_order_countdown）。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "input_file": {"type": "string", "description": "输入进度文件路径 (.json / .mpp / .xer / .xlsx / .mmd / .xml)"},
+                    "action": {
+                        "type": "string",
+                        "description": "痛点工具动作: weather_derating | claim_tia | software_pert_sprint | bidding_audit | blind_bid | research_grant_audit | rush_order_countdown"
+                    },
+                    "impacted_seq": {"type": "integer", "description": "claim_tia 受阻工序序号"},
+                    "delay_days": {"type": "integer", "description": "claim_tia 受阻延误天数 / rush_order_countdown 插单工期"},
+                    "cause_category": {"type": "string", "description": "claim_tia 责任类别（如：发包人原因/极端罕见气候）"},
+                    "event_desc": {"type": "string", "description": "claim_tia 事件简述 / rush_order_countdown 插单名称"},
+                    "season_start": {"type": "string", "description": "weather_derating 冬雨季开始日 YYYY-MM-DD"},
+                    "season_end": {"type": "string", "description": "weather_derating 冬雨季结束日 YYYY-MM-DD"},
+                    "efficiency_ratio": {"type": "number", "description": "weather_derating 折减工效系数 0.4~0.95 / software_pert_sprint 专注度系数 0.5~1.0"},
+                    "uncertainty_level": {"type": "string", "description": "software_pert_sprint 不确定性档位 low | medium | high"},
+                    "apply_changes": {"type": "boolean", "description": "是否将校准或插单直接写入进度计划（默认 false）"},
+                    "bid_max_calendar_days": {"type": "integer", "description": "bidding_audit 招标文件要求最大日历工期"},
+                    "min_trial_run_days": {"type": "integer", "description": "bidding_audit 要求最少试运行天数"},
+                    "blind_bid_mode": {"type": "boolean", "description": "bidding_audit 是否按暗标规则严查亮标企业词"},
+                    "target_direct_budget_wan": {"type": "number", "description": "research_grant_audit 目标直接经费总额(万元)"},
+                    "kitting_lead_days": {"type": "integer", "description": "rush_order_countdown 物料/审批齐套提前期天数"},
+                    "out_dir": {"type": "string", "description": "交付文件输出目录路径"}
+                },
+                "required": ["input_file", "action", "out_dir"]
+            }
         }
     ])
 }
@@ -486,6 +544,151 @@ pub fn handle_mcp_tool_call(name: &str, arguments: &Value) -> Result<Value> {
             let mut res = export_all_deliverables(&proj, out_dir, "", "combo", true)?;
             if let Some(obj) = res.as_object_mut() {
                 obj.insert("boq_match_report".to_string(), boq_rep.to_json_value());
+            }
+            Ok(res)
+        }
+        "zebra_domain_toolkit" => {
+            let input_file = arguments
+                .get("input_file")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| anyhow!("缺少必需参数 input_file"))?;
+            let action = arguments
+                .get("action")
+                .and_then(|v| v.as_str())
+                .unwrap_or("bidding_audit");
+            let apply_changes = arguments
+                .get("apply_changes")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let (mut proj, _) = import_schedule_file(Path::new(input_file), true)?;
+            let tk_report = match action {
+                "weather_derating" => {
+                    let s1 = arguments
+                        .get("season_start")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("2027-06-15");
+                    let s2 = arguments
+                        .get("season_end")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("2027-08-15");
+                    let eff = arguments
+                        .get("efficiency_ratio")
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(0.78);
+                    apply_seasonal_weather_derating(&mut proj, "冬雨季施工降效", s1, s2, eff, true)
+                }
+                "claim_tia" => {
+                    let seq = arguments
+                        .get("impacted_seq")
+                        .and_then(|v| v.as_u64())
+                        .unwrap_or(2) as usize;
+                    let delay = arguments
+                        .get("delay_days")
+                        .and_then(|v| v.as_i64())
+                        .unwrap_or(10) as i32;
+                    let cause = arguments
+                        .get("cause_category")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("发包人原因（图纸/场地移交迟延）");
+                    let desc = arguments
+                        .get("event_desc")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("发包人前置条件迟延导致工序受阻");
+                    analyze_construction_claim_tia(&proj, seq, delay, cause, desc)?
+                }
+                "software_pert_sprint" => {
+                    let unc = arguments
+                        .get("uncertainty_level")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("medium");
+                    let ff = arguments
+                        .get("efficiency_ratio")
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(0.80);
+                    analyze_and_calibrate_software_schedule(&mut proj, unc, ff, 10, apply_changes)
+                }
+                "blind_bid" => {
+                    apply_blind_bid_desensitization(&mut proj);
+                    let sc = compute_schedule(&proj);
+                    audit_bidding_compliance_and_staffing(&sc, 0, 15, true)
+                }
+                "bidding_audit" => {
+                    let sc = compute_schedule(&proj);
+                    let max_d = arguments
+                        .get("bid_max_calendar_days")
+                        .and_then(|v| v.as_i64())
+                        .unwrap_or(0) as i32;
+                    let min_tr = arguments
+                        .get("min_trial_run_days")
+                        .and_then(|v| v.as_i64())
+                        .unwrap_or(15) as i32;
+                    let blind = arguments
+                        .get("blind_bid_mode")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    audit_bidding_compliance_and_staffing(&sc, max_d, min_tr, blind)
+                }
+                "research_grant_audit" => {
+                    let sc = compute_schedule(&proj);
+                    let budget = arguments
+                        .get("target_direct_budget_wan")
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(50.0);
+                    audit_research_grant_compliance(&sc, budget, 30.0)
+                }
+                "rush_order_countdown" => {
+                    let lead = arguments
+                        .get("kitting_lead_days")
+                        .and_then(|v| v.as_i64())
+                        .unwrap_or(7) as i32;
+                    let r_name = arguments
+                        .get("event_desc")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    let r_dur = arguments
+                        .get("delay_days")
+                        .and_then(|v| v.as_i64())
+                        .unwrap_or(0) as i32;
+                    let pred_seq = arguments
+                        .get("impacted_seq")
+                        .and_then(|v| v.as_u64())
+                        .unwrap_or(0) as usize;
+                    simulate_rush_order_and_countdown(
+                        &mut proj,
+                        lead,
+                        r_name,
+                        r_dur,
+                        2,
+                        "",
+                        pred_seq,
+                        apply_changes,
+                    )
+                }
+                other => return Err(anyhow!("未知 action: {}", other)),
+            };
+
+            let primary_view = if proj.meta.domain == "construction" {
+                "combo"
+            } else {
+                "roadmap"
+            };
+            let mut res = export_all_deliverables(&proj, out_dir, "", primary_view, true)?;
+            fs::create_dir_all(out_dir)?;
+            let rep_md = tk_report
+                .get("report_markdown")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| serde_json::to_string_pretty(&tk_report).unwrap_or_default());
+            let tk_md_path = out_dir.join("专项痛点诊断与业务核算报告.md");
+            fs::write(&tk_md_path, rep_md)?;
+            if let Some(obj) = res.as_object_mut() {
+                obj.insert("toolkit_report".to_string(), tk_report);
+                if let Some(fmap) = obj.get_mut("files").and_then(|f| f.as_object_mut()) {
+                    fmap.insert(
+                        "domain_toolkit_report_md".to_string(),
+                        json!(tk_md_path.to_string_lossy()),
+                    );
+                }
             }
             Ok(res)
         }
