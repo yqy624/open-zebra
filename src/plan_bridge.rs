@@ -880,10 +880,10 @@ pub fn generate_domain_project_plan_markdown(sched: &ComputedSchedule) -> String
             t.start_date,
             t.end_date,
             pred,
-            if t.is_summary || t.total_registered_workers <= 0 {
+            if t.is_summary || t.effective_registered_fte() <= 0.0 {
                 "—".to_string()
             } else {
-                format!("{}人", t.total_registered_workers)
+                format!("{}人", fmt_g(t.effective_registered_fte()))
             },
             crit_tag
         ));
@@ -914,26 +914,36 @@ pub fn generate_domain_project_plan_markdown(sched: &ComputedSchedule) -> String
         let m_cells = if sched.intensity_months.is_empty() {
             "—".to_string()
         } else {
-            rw.monthly_peaks
+            rw.monthly_peak_ftes
                 .iter()
-                .zip(rw.monthly_person_days.iter())
+                .zip(rw.monthly_fte_days.iter())
                 .map(|(&pk, &pd)| {
-                    if pd <= 0 {
+                    if pd <= 0.0 {
                         "—".to_string()
                     } else {
-                        format!("{}人/{}人天", pk, pd)
+                        format!("{}人/{}人天", fmt_g(pk), fmt_g(pd))
                     }
                 })
                 .collect::<Vec<_>>()
                 .join(" | ")
         };
+        let eff_pd = if rw.fte_person_days > 0.0 {
+            fmt_g(rw.fte_person_days)
+        } else {
+            rw.person_days.to_string()
+        };
+        let eff_pk = if rw.peak_concurrent_fte > 0.0 {
+            fmt_g(rw.peak_concurrent_fte)
+        } else {
+            rw.peak_concurrent.to_string()
+        };
         lines.push(format!(
             "| **{}** | {}项 | **{}** | {} | {}人 | {} | {} |",
             clean(&rw.role),
             rw.task_count,
-            rw.person_days,
+            eff_pd,
             fmt_g(rw.person_months),
-            rw.peak_concurrent,
+            eff_pk,
             m_cells,
             clean(&rw.sample_tasks.join("、"))
         ));
@@ -991,6 +1001,7 @@ pub fn generate_construction_plan_ch3_ch4_combined_markdown(sched: &ComputedSche
 }
 
 pub fn build_resource_bus_payload(sched: &ComputedSchedule) -> Value {
+    let is_const = crate::domain_profiles::normalize_domain(&sched.meta.domain) == "construction";
     let equip_list: Vec<String> = sched
         .tasks
         .iter()
@@ -1000,8 +1011,7 @@ pub fn build_resource_bus_payload(sched: &ComputedSchedule) -> Value {
         .into_iter()
         .collect();
     let avg_rounded = (sched.avg_single_shift_workers * 10.0).round_ties_even() / 10.0;
-    let ch4 = build_chapter4_resource_plan(sched);
-    json!({
+    let mut payload = json!({
         "domain": sched.meta.domain,
         "project_name": sched.meta.project_name,
         "start_date": sched.start_date,
@@ -1024,10 +1034,21 @@ pub fn build_resource_bus_payload(sched: &ComputedSchedule) -> Value {
             "monthly_points": sched.banana_curve.monthly_points,
             "envelope_status": sched.banana_curve.envelope_status,
         },
-        "spacetime_summary": {
-            "total_length_m": sched.spacetime.total_length_m,
-            "step_checks": sched.spacetime.step_checks,
-        },
-        "chapter4_resource_plan": ch4,
-    })
+    });
+    if is_const {
+        if let Some(obj) = payload.as_object_mut() {
+            obj.insert(
+                "spacetime_summary".to_string(),
+                json!({
+                    "total_length_m": sched.spacetime.total_length_m,
+                    "step_checks": sched.spacetime.step_checks,
+                }),
+            );
+            obj.insert(
+                "chapter4_resource_plan".to_string(),
+                json!(build_chapter4_resource_plan(sched)),
+            );
+        }
+    }
+    payload
 }

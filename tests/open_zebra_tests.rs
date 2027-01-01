@@ -1579,3 +1579,194 @@ fn test_zebra_v29_five_domain_pain_point_toolkits_and_mermaid_ics_csv() {
     assert!(tk_res["files"]["agile_tracker_csv"].as_str().is_some());
     assert!(tk_res["files"]["domain_toolkit_report_md"].as_str().is_some());
 }
+
+#[test]
+fn test_zebra_v30_clean_domain_exports_role_fte_roundtrip_and_hard_cap_queue() {
+    use open_zebra::cpm::{level_manpower_hard_cap_queue, level_resource_intensity};
+    use open_zebra::domain_toolkits::export_mermaid_gantt;
+    use open_zebra::importers::import_schedule_file_with_domain;
+    use open_zebra::nl_mutator::mutate_schedule_by_instruction;
+
+    let td = tempdir().unwrap();
+
+    // 1. A1 & A3: Non-construction deliverable export must have ZERO construction/concrete/tunnel leaks
+    for (dom, tid, expected_doc_no) in [
+        ("software", "ai_agent", "PMO-PLAN-01"),
+        ("integration", "smart_campus", "BID-PLAN-01"),
+        ("research", "nsfc_topic", "RES-PLAN-01"),
+        ("general", "mfg_order", "OPS-PLAN-01"),
+    ] {
+        let proj = generate_from_engineering_template(tid, "", "2027-03-01", 600.0, 0, false);
+        assert_eq!(proj.meta.domain, dom);
+        assert_eq!(proj.meta.drawing_no, expected_doc_no);
+
+        let out_dir = td.path().join(format!("export_{}", dom));
+        let res = export_all_deliverables(&proj, &out_dir, "", "roadmap", false).unwrap();
+        assert_eq!(res["ok"].as_bool(), Some(true));
+        assert_eq!(res["domain"].as_str(), Some(dom));
+        assert!(res["files"].get("plan_ch3_markdown").is_none());
+        assert!(res["files"].get("plan_ch4_markdown").is_none());
+        assert!(res["files"].get("svg_spacetime_slope").is_none());
+        assert!(res["files"]["project_plan_markdown"].as_str().is_some());
+        assert!(res["files"]["domain_toolkit_report_md"].as_str().is_some());
+
+        for entry in fs::read_dir(&out_dir).unwrap().flatten() {
+            let fname = entry.file_name().to_string_lossy().to_string();
+            for forbidden_name in ["施工", "时空斜率", "斑马开放包"] {
+                assert!(
+                    !fname.contains(forbidden_name),
+                    "Domain {} leaked construction filename: {}",
+                    dom,
+                    fname
+                );
+            }
+            let p = entry.path();
+            if let Some(ext) = p.extension().and_then(|s| s.to_str()) {
+                if matches!(ext, "md" | "json" | "svg" | "dxf" | "mmd") {
+                    let body = fs::read_to_string(&p).unwrap();
+                    for forbidden_txt in [
+                        "混凝土",
+                        "细骨料",
+                        "拌合站",
+                        "施组-进度-01",
+                        "建设单位",
+                        "监理单位",
+                        "施工总承包单位",
+                        "项目总工",
+                    ] {
+                        assert!(
+                            !body.contains(forbidden_txt),
+                            "Domain {} file {} leaked construction string '{}'",
+                            dom,
+                            fname,
+                            forbidden_txt
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. A2 & B2 & B4: CSV + XLSX + Mermaid import/export roundtrip with `负责角色/负责人`, fractional `0.5` FTE, and `工作量(人天)` -> duration
+    let csv_path = td.path().join("team_schedule.csv");
+    let csv_text = concat!(
+        "任务名称,工期,前置,负责角色,人数,工作量\n",
+        "混合检索(RAG)与多路重排引擎开发,10,,后端架构,2,\n",
+        "管理后台兼职前端联调,8,1SS+2,张三,0.5,\n",
+        "评测基准集清洗(按工作量推算),,1,张三,0.5,3\n",
+        "高并发压测优化(按20人天÷4人算工期),,2,后端架构,4,20\n"
+    );
+    fs::write(&csv_path, csv_text).unwrap();
+
+    let (sw_imp, imp_rep) =
+        import_schedule_file_with_domain(&csv_path, false, Some("software")).unwrap();
+    assert_eq!(imp_rep["imported_tasks"].as_u64(), Some(4));
+    assert_eq!(sw_imp.meta.domain, "software");
+    assert_eq!(sw_imp.meta.workweek_days, 5);
+    assert_eq!(sw_imp.meta.drawing_no, "PMO-PLAN-01");
+    assert_eq!(sw_imp.tasks[0].role, "后端架构");
+    assert!((sw_imp.tasks[0].effective_fte() - 2.0).abs() < 1e-6);
+    assert_eq!(sw_imp.tasks[1].role, "张三");
+    assert!((sw_imp.tasks[1].effective_fte() - 0.5).abs() < 1e-6);
+    assert_eq!(sw_imp.tasks[2].duration, 6); // 3 person-days / 0.5 FTE = 6 workdays
+    assert_eq!(sw_imp.tasks[3].duration, 5); // 20 person-days / 4 FTE = 5 workdays
+
+    let sw_imp_sc = compute_schedule(&sw_imp);
+    // Verify roadmap SVG clean card truncation (no half-cut unmatched opening parenthesis like `混合检索(RA (10d`)
+    let rm_svg = render_schedule_svg(&sw_imp_sc, None, "roadmap", 0);
+    assert!(!rm_svg.contains("混合检索(RA ("));
+    assert!(rm_svg.contains("<title>[1] 混合检索(RAG)与多路重排引擎开发"));
+
+    // Verify XLSX roundtrip preserves `负责角色` and has zero concrete Sheet 4 in software domain
+    let sw_xlsx = write_xlsx_schedule(&sw_imp_sc, &td.path().join("sw_roundtrip.xlsx")).unwrap();
+    let (xlsx_re, _) =
+        import_schedule_file_with_domain(&sw_xlsx, false, Some("software")).unwrap();
+    assert_eq!(xlsx_re.tasks[0].role, "后端架构");
+    assert_eq!(xlsx_re.tasks[1].role, "张三");
+
+    // Verify Mermaid `.mmd` lossless role + fractional 0.5 FTE + software domain roundtrip
+    let mmd_str = export_mermaid_gantt(&sw_imp_sc);
+    assert!(mmd_str.contains("%% open-zebra-domain: software"));
+    assert!(mmd_str.contains("fte=0.5"));
+    let mmd_file = td.path().join("sw_roundtrip.mmd");
+    fs::write(&mmd_file, &mmd_str).unwrap();
+    let (mmd_re, _) = import_schedule_file_with_domain(&mmd_file, false, None).unwrap();
+    assert_eq!(mmd_re.meta.domain, "software");
+    let mmd_re_sc = compute_schedule(&mmd_re);
+    let mmd_leaves: Vec<_> = mmd_re_sc.tasks.iter().filter(|t| !t.is_summary).collect();
+    assert_eq!(mmd_leaves.len(), 4);
+    assert_eq!(mmd_leaves[0].role, "后端架构");
+    assert_eq!(mmd_leaves[1].role, "张三");
+    assert!((mmd_leaves[1].effective_registered_fte() - 0.5).abs() < 1e-6);
+
+    // 3. B1 & B2: Two parallel `TF=0` critical tasks (`10d`, `2` `后端架构` each) with team cap of ONLY `2` backend devs!
+    let base_parallel = ScheduleProject::from_json(&json!({
+        "meta": {
+            "domain": "software",
+            "project_name": "2名后端排期死锁实测",
+            "start_date": "2027-03-01",
+            "workweek_days": 5,
+            "role_caps": { "后端架构": 2 }
+        },
+        "tasks": [
+            { "name": "核心支付网关重构", "duration": 10, "role": "后端架构", "workers": 2 },
+            { "name": "核心订单账务引擎", "duration": 10, "role": "后端架构", "workers": 2 },
+            { "name": "张三兼职脚本A", "duration": 5, "role": "张三", "workers_fte": 0.6 },
+            { "name": "张三兼职脚本B", "duration": 5, "role": "张三", "workers_fte": 0.8 }
+        ]
+    }));
+    let sc_init = compute_schedule(&base_parallel);
+    assert_eq!(sc_init.total_work_days, 10);
+    // Verify individual assignee `张三` concurrent FTE 0.6 + 0.8 = 1.4 > 1.0 triggers `分身撞车预警`
+    assert!(sc_init.warnings.iter().any(|w| w.contains("分身撞车预警") && w.contains("张三")));
+
+    // Mode ①: Zero-Delay Peak Shaving -> cannot move TF=0 tasks without delaying deadline, so must emit `shortage_gaps` (`人力缺口协调清单`)
+    let mut p_mode1 = base_parallel.clone();
+    let rep_m1 = level_resource_intensity(&mut p_mode1, "role:后端架构", Some(2.0));
+    assert_eq!(rep_m1["total_work_days"].as_i64(), Some(10));
+    let gaps = rep_m1["shortage_gaps"].as_array().unwrap();
+    assert!(!gaps.is_empty());
+    assert_eq!(gaps[0]["shortage_fte"].as_f64(), Some(2.0));
+    assert_eq!(gaps[0]["shortage_person_days"].as_f64(), Some(20.0));
+    assert!(rep_m1["explainable_log"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|s| s.as_str().unwrap_or("").contains("人力缺口协调清单")));
+
+    // Mode ②: Hard Manpower Cap Auto-Queueing -> strictly enforces `后端架构 <= 2` & `张三 <= 1`, extending finish date to true deliverable date!
+    let mut p_mode2 = base_parallel.clone();
+    let rep_m2 = level_manpower_hard_cap_queue(&mut p_mode2, "role_all", None);
+    assert_eq!(rep_m2["mode"].as_str(), Some("hard_cap_queue"));
+    assert_eq!(rep_m2["after_work_days"].as_i64(), Some(20)); // +10 workdays queued!
+    assert_eq!(rep_m2["added_work_days"].as_i64(), Some(10));
+    let sc_m2 = compute_schedule(&p_mode2);
+    let be_after = sc_m2
+        .role_workloads
+        .roles
+        .iter()
+        .find(|r| r.role == "后端架构")
+        .unwrap();
+    assert_eq!(be_after.peak_concurrent, 2);
+    assert_eq!(be_after.over_cap_days, 0);
+    let zs_after = sc_m2
+        .role_workloads
+        .roles
+        .iter()
+        .find(|r| r.role == "张三")
+        .unwrap();
+    assert!(zs_after.peak_concurrent_fte <= 1.0 + 1e-6);
+    assert_eq!(zs_after.over_cap_days, 0);
+    assert!(rep_m2["explainable_log"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|s| s.as_str().unwrap_or("").contains("真实最快可交付完工日为")));
+
+    // Also test `@数字员工` NL instruction trigger for Mode ②
+    let mut p_nl = base_parallel.clone();
+    let nl_rep = mutate_schedule_by_instruction(&mut p_nl, "后端架构硬上限2人自动排队顺延").unwrap();
+    assert!(nl_rep["applied_count"].as_u64().unwrap() >= 1);
+    let sc_nl = compute_schedule(&p_nl);
+    assert_eq!(sc_nl.total_work_days, 20);
+}

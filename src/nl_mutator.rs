@@ -13,8 +13,8 @@ use regex::Regex;
 use serde_json::{json, Value};
 
 use crate::cpm::{
-    back_schedule_to_target_end, compute_schedule, level_resource_intensity,
-    parse_predecessor_links, EngineeringCalendar,
+    back_schedule_to_target_end, compute_schedule, level_manpower_hard_cap_queue,
+    level_resource_intensity, parse_predecessor_links, EngineeringCalendar,
 };
 use crate::master_subnet::refine_task_into_substeps;
 use crate::models::{HolidayRange, PredecessorLink, ScheduleProject, ScheduleTask};
@@ -235,7 +235,7 @@ pub fn mutate_schedule_by_instruction(
         Regex::new(r"^(.+?)(?:的?工期)\s*(?:改为|设为|调整为|定为)\s*(\d+)\s*天").unwrap()
     });
     let re_workers = RE_WORKERS.get_or_init(|| {
-        Regex::new(r"^(.+?)(?:单班)?人数\s*(改为|设为|增加到|调整为|增加|减少)\s*(\d+)\s*人?").unwrap()
+        Regex::new(r"^(.+?)(?:单班|投入)?人数\s*(改为|设为|增加到|调整为|增加|减少)\s*(\d+(?:\.\d+)?)\s*人?").unwrap()
     });
     let re_lag_shift = RE_LAG_SHIFT.get_or_init(|| {
         Regex::new(r"^(.+?)\s*(推迟|延后|滞后|顺延|提前)\s*(\d+)\s*天").unwrap()
@@ -427,7 +427,7 @@ pub fn mutate_schedule_by_instruction(
         // 6. Capacity redline, role concurrency cap & 1-click peak-shaving resource leveling
         static RE_ROLE_CAP: OnceLock<Regex> = OnceLock::new();
         let re_role_cap = RE_ROLE_CAP.get_or_init(|| {
-            Regex::new(r"^([^\s，；;]{2,12}?)\s*(?:岗位|角色)?(?:并发|同时)?(?:人数)?上限\s*(?:设为|改为|定为|限制在)?\s*(\d+)\s*人?").unwrap()
+            Regex::new(r"^([^\s，；;]{2,14}?)\s*(?:岗位|角色)?(?:硬|并发|同时)?(?:人数|人力)?上限\s*(?:设为|改为|定为|限制在|锁死)?\s*(\d+(?:\.\d+)?)\s*人?").unwrap()
         });
         let mut target_role_for_level: Option<String> = None;
         if let Some(rc) = re_role_cap.captures(c) {
@@ -484,6 +484,28 @@ pub fn mutate_schedule_by_instruction(
                 applied_actions.push(format!("已将{}月红线设为 {}", kind, fmt_g(val)));
                 matched_this = true;
             }
+        }
+        let is_hard_queue_cmd = c.contains("硬上限")
+            || c.contains("锁人数")
+            || c.contains("排队顺延")
+            || c.contains("不招人")
+            || c.contains("允许顺延")
+            || c.contains("真实交付");
+        if is_hard_queue_cmd {
+            let cat_owned = target_role_for_level.unwrap_or_else(|| "roles".to_string());
+            let rep = level_manpower_hard_cap_queue(project, &cat_owned, None);
+            let b_pk = rep["before_peak"].as_f64().unwrap_or(0.0);
+            let a_pk = rep["after_peak"].as_f64().unwrap_or(0.0);
+            let cnt = rep["shifted_count"].as_u64().unwrap_or(0);
+            let a_end = rep["after_end_date"].as_str().unwrap_or("");
+            applied_actions.push(format!(
+                "已执行锁人数硬上限自动排队顺延（排队调整 {} 项任务，峰值 {} → {} 人，真实可交付完工日 {}）",
+                cnt,
+                fmt_g(b_pk),
+                fmt_g(a_pk),
+                a_end
+            ));
+            continue;
         }
         if c.contains("削峰")
             || c.contains("错峰")
@@ -707,23 +729,30 @@ pub fn mutate_schedule_by_instruction(
             }
         }
 
-        // 13. Workers per shift change
+        // 13. Workers per shift / FTE change (supports decimal FTE like 0.5人)
         if let Some(caps) = re_workers.captures(c) {
             let seqs = match_target_task_seqs(project, &caps[1]);
             let op = &caps[2];
-            let num = caps[3].parse::<i32>().unwrap_or(0).max(0);
+            let num_f = caps[3].parse::<f64>().unwrap_or(0.0).max(0.0);
             if !seqs.is_empty() {
                 for &sq in &seqs {
                     let t = &mut project.tasks[sq - 1];
-                    t.workers_per_shift = if op == "增加" {
-                        t.workers_per_shift + num
+                    let cur_f = t.effective_fte();
+                    let next_f = if op == "增加" {
+                        cur_f + num_f
                     } else if op == "减少" {
-                        (t.workers_per_shift - num).max(1)
+                        (cur_f - num_f).max(0.1)
                     } else {
-                        num
+                        num_f
+                    };
+                    t.workers_fte = (next_f * 100.0).round() / 100.0;
+                    t.workers_per_shift = if next_f > 0.0 && next_f < 1.0 {
+                        1
+                    } else {
+                        py_round(next_f).max(0) as i32
                     };
                 }
-                applied_actions.push(format!("已调整 {} 道工序单班作业人数", seqs.len()));
+                applied_actions.push(format!("已调整 {} 项任务投入人数", seqs.len()));
                 continue;
             }
         }
@@ -796,18 +825,35 @@ pub fn mutate_schedule_by_instruction(
         "总工期不变".to_string()
     };
 
-    let summary_text = format!(
-        "已执行 {} 项改图指令（{}）｜总工期：{}d → {}d（{}），完工日期：{} → {}｜混凝土月峰值：{}m³ → {}m³",
-        applied_actions.len(),
-        applied_actions.join("；"),
-        before.total_calendar_days,
-        after.total_calendar_days,
-        delta_str,
-        before.end_date,
-        after.end_date,
-        fmt_g(before_conc_peak),
-        fmt_g(after_conc_peak)
-    );
+    let summary_text = if project.meta.domain == "construction" {
+        format!(
+            "已执行 {} 项改图指令（{}）｜总工期：{}d → {}d（{}），完工日期：{} → {}｜混凝土月峰值：{}m³ → {}m³",
+            applied_actions.len(),
+            applied_actions.join("；"),
+            before.total_calendar_days,
+            after.total_calendar_days,
+            delta_str,
+            before.end_date,
+            after.end_date,
+            fmt_g(before_conc_peak),
+            fmt_g(after_conc_peak)
+        )
+    } else {
+        format!(
+            "已执行 {} 项排期指令（{}）｜总工期：{}d（净{}工作日） → {}d（净{}工作日，{}），完工日期：{} → {}｜最高并发人力：{}人 → {}人",
+            applied_actions.len(),
+            applied_actions.join("；"),
+            before.total_calendar_days,
+            before.total_work_days,
+            after.total_calendar_days,
+            after.total_work_days,
+            delta_str,
+            before.end_date,
+            after.end_date,
+            before.peak_registered_workers,
+            after.peak_registered_workers
+        )
+    };
 
     Ok(json!({
         "ok": true,

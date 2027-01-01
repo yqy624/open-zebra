@@ -24,7 +24,8 @@ use crate::util::{fmt_g, parse_date};
    0. CROSS-DOMAIN OPEN-SOURCE INTEROPERABILITY (Mermaid Gantt / ICS / CSV)
    ========================================================================= */
 
-/// Export any computed schedule into ready-to-paste `Mermaid gantt` syntax for GitHub / Feishu / Notion / Obsidian.
+/// Export any computed schedule into ready-to-paste `Mermaid gantt` syntax for GitHub / Feishu / Notion / Obsidian,
+/// carrying lossless `%%` metadata comments for domain, role/assignee & fractional FTE (`0.5`, `2`, etc.).
 pub fn export_mermaid_gantt(sched: &ComputedSchedule) -> String {
     let clean_title = sched
         .meta
@@ -32,9 +33,11 @@ pub fn export_mermaid_gantt(sched: &ComputedSchedule) -> String {
         .replace([':', ';', '\n', '#'], " ")
         .trim()
         .to_string();
+    let dom = normalize_domain(&sched.meta.domain);
     let mut lines = vec![
         "gantt".to_string(),
         format!("    title {}", clean_title),
+        format!("    %% open-zebra-domain: {}", dom),
         "    dateFormat YYYY-MM-DD".to_string(),
         "    axisFormat %m-%d".to_string(),
     ];
@@ -59,6 +62,14 @@ pub fn export_mermaid_gantt(sched: &ComputedSchedule) -> String {
         if !has_section {
             lines.push("    section 项目计划".to_string());
             has_section = true;
+        }
+        let fte = t.effective_registered_fte();
+        if !t.role.is_empty() || fte > 0.0 {
+            lines.push(format!(
+                "    %% oz-meta: role={} | fte={}",
+                t.role.replace(['|', '\n'], " ").trim(),
+                fmt_g(fte)
+            ));
         }
         let mut tags: Vec<&str> = Vec::new();
         if t.is_critical {
@@ -100,27 +111,52 @@ pub fn export_mermaid_gantt(sched: &ComputedSchedule) -> String {
     lines.join("\n")
 }
 
-/// Parse a `Mermaid gantt` block back into a full `ScheduleProject` with WBS sections, dependencies, milestones & workweek!
+/// Parse a `Mermaid gantt` block back into a full `ScheduleProject` with WBS sections, dependencies, milestones, roles, fractional FTE & workweek!
 pub fn import_mermaid_gantt(raw: &str) -> Result<ScheduleProject> {
-    let mut title = "Mermaid 导入项目进度计划".to_string();
-    let mut workweek_days = 7i32;
+    let mut title = "Mermaid 导入项目排期计划".to_string();
+    let mut workweek_days = 0i32;
+    let mut explicit_domain = String::new();
     let mut tasks: Vec<ScheduleTask> = Vec::new();
     let mut id_to_seq: HashMap<String, usize> = HashMap::new();
     let mut pending_after: Vec<(usize, Vec<String>)> = Vec::new();
     let mut earliest_start: Option<String> = None;
     let mut in_section = false;
+    let mut next_role = String::new();
+    let mut next_fte: Option<f64> = None;
 
     static RE_DATE: OnceLock<Regex> = OnceLock::new();
     static RE_DUR: OnceLock<Regex> = OnceLock::new();
+    static RE_INLINE_META: OnceLock<Regex> = OnceLock::new();
     let re_date = RE_DATE.get_or_init(|| Regex::new(r"^\d{4}-\d{1,2}-\d{1,2}$").unwrap());
     let re_dur = RE_DUR.get_or_init(|| Regex::new(r"(?i)^(\d+)\s*([dwmh]?)$").unwrap());
+    let re_inline = RE_INLINE_META.get_or_init(|| {
+        Regex::new(r"^(.*?)\s*[\[【@]([^\]】·|]+?)(?:[·|\s]+(\d+(?:\.\d+)?)\s*(?:人|FTE|fte))?[\]】]?\s*$").unwrap()
+    });
 
     for raw_line in raw.lines() {
         let line = raw_line.trim();
-        if line.is_empty()
-            || line.starts_with("%%")
-            || line.starts_with("```")
-            || line.eq_ignore_ascii_case("gantt")
+        if line.is_empty() || line.starts_with("```") {
+            continue;
+        }
+        if let Some(comment) = line.strip_prefix("%%") {
+            let c = comment.trim();
+            if let Some(dom_rest) = c.strip_prefix("open-zebra-domain:") {
+                explicit_domain = normalize_domain(dom_rest.trim()).to_string();
+            } else if let Some(meta_rest) = c.strip_prefix("oz-meta:") {
+                for part in meta_rest.split('|') {
+                    let p = part.trim();
+                    if let Some(rv) = p.strip_prefix("role=") {
+                        next_role = rv.trim().to_string();
+                    } else if let Some(fv) = p.strip_prefix("fte=") {
+                        if let Ok(f) = fv.trim().parse::<f64>() {
+                            next_fte = Some(f.max(0.0));
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+        if line.eq_ignore_ascii_case("gantt")
             || line.to_ascii_lowercase().starts_with("dateformat ")
             || line.to_ascii_lowercase().starts_with("axisformat ")
             || line.to_ascii_lowercase().starts_with("tickinterval ")
@@ -156,15 +192,31 @@ pub fn import_mermaid_gantt(raw: &str) -> Result<ScheduleProject> {
                     ..ScheduleTask::default()
                 });
                 in_section = true;
+                next_role.clear();
+                next_fte = None;
             }
             continue;
         }
         let Some((name_part, spec_part)) = line.split_once(':') else {
             continue;
         };
-        let task_name = name_part.trim();
+        let mut task_name = name_part.trim().to_string();
         if task_name.is_empty() {
             continue;
+        }
+        // Support optional inline `[后端架构·0.5人]` or `@张三` suffix in hand-authored Mermaid files
+        if next_role.is_empty() && (task_name.ends_with(']') || task_name.ends_with('】') || task_name.contains('@')) {
+            if let Some(caps) = re_inline.captures(&task_name.clone()) {
+                let base_nm = caps[1].trim();
+                let r_cand = caps[2].trim();
+                if !base_nm.is_empty() && !r_cand.is_empty() {
+                    task_name = base_nm.to_string();
+                    next_role = r_cand.to_string();
+                    if let Some(fm) = caps.get(3).and_then(|m| m.as_str().parse::<f64>().ok()) {
+                        next_fte = Some(fm);
+                    }
+                }
+            }
         }
         let tokens: Vec<&str> = spec_part.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).collect();
         let mut is_ms = false;
@@ -184,6 +236,7 @@ pub fn import_mermaid_gantt(raw: &str) -> Result<ScheduleProject> {
         let mut fixed_start = String::new();
         let mut after_ids: Vec<String> = Vec::new();
         let mut dur_days = 5i32;
+        let eff_ww_tmp = if workweek_days > 0 { workweek_days } else { 5 };
 
         for tok in &rest {
             let t_low = tok.to_ascii_lowercase();
@@ -203,7 +256,6 @@ pub fn import_mermaid_gantt(raw: &str) -> Result<ScheduleProject> {
                     }
                     fixed_start = iso;
                 } else {
-                    // End date specified instead of duration
                     let d1 = parse_date(&fixed_start, None);
                     let d2 = parse_date(tok, Some(d1));
                     dur_days = ((d2 - d1).num_days() as i32 + 1).max(1);
@@ -212,7 +264,7 @@ pub fn import_mermaid_gantt(raw: &str) -> Result<ScheduleProject> {
                 let n = caps[1].parse::<i32>().unwrap_or(1);
                 let u = caps.get(2).map(|m| m.as_str().to_ascii_lowercase()).unwrap_or_default();
                 dur_days = match u.as_str() {
-                    "w" => (n * workweek_days).max(1),
+                    "w" => (n * eff_ww_tmp).max(1),
                     "m" => (n * 22).max(1),
                     "h" => ((n as f64 / 8.0).ceil() as i32).max(1),
                     _ => n.max(0),
@@ -232,18 +284,33 @@ pub fn import_mermaid_gantt(raw: &str) -> Result<ScheduleProject> {
         if !after_ids.is_empty() {
             pending_after.push((seq, after_ids));
         }
+        let fte_val = if is_ms {
+            0.0
+        } else {
+            next_fte.unwrap_or(2.0)
+        };
+        let wps_int = if fte_val <= 0.0 {
+            0
+        } else if fte_val < 1.0 {
+            1
+        } else {
+            fte_val.round() as i32
+        };
         tasks.push(ScheduleTask {
             seq,
-            name: task_name.to_string(),
+            name: task_name,
             level: if in_section { 2 } else { 1 },
             duration: if is_ms { 0 } else { dur_days.max(1) },
             fixed_start,
-            workers_per_shift: if is_ms { 0 } else { 2 },
+            role: std::mem::take(&mut next_role),
+            workers_per_shift: wps_int,
+            workers_fte: fte_val,
             shifts: 1,
             progress_pct: pct,
             milestone: is_ms,
             ..ScheduleTask::default()
         });
+        next_fte = None;
     }
 
     if tasks.iter().filter(|t| t.level >= 1).count() == 0 {
@@ -261,27 +328,62 @@ pub fn import_mermaid_gantt(raw: &str) -> Result<ScheduleProject> {
             tasks[seq - 1].fixed_start.clear();
         }
     }
-    // Clear redundant fixed_start when equal to project start on first task
     for t in &mut tasks {
         if t.fixed_start == proj_start && t.predecessors.is_empty() {
             t.fixed_start.clear();
         }
     }
 
-    Ok(ScheduleProject {
-        meta: ProjectMeta {
-            domain: if workweek_days == 5 {
-                "software".to_string()
-            } else {
-                "general".to_string()
-            },
-            project_name: title,
-            start_date: proj_start,
-            workweek_days,
-            ..ProjectMeta::default()
-        },
-        tasks,
-    })
+    let resolved_dom = if !explicit_domain.is_empty() {
+        explicit_domain
+    } else if workweek_days == 5 {
+        "software".to_string()
+    } else {
+        "general".to_string()
+    };
+    let mut meta = ProjectMeta::for_domain(&resolved_dom);
+    meta.project_name = title;
+    meta.start_date = proj_start;
+    if workweek_days > 0 {
+        meta.workweek_days = workweek_days;
+    }
+
+    Ok(ScheduleProject { meta, tasks })
+}
+
+/// Generate the default domain-specific pain-point toolkit Markdown report for clean domain deliverable bundles.
+pub fn generate_default_domain_toolkit_markdown(
+    project: &ScheduleProject,
+    sched: &ComputedSchedule,
+) -> String {
+    match normalize_domain(&sched.meta.domain) {
+        "software" => {
+            let mut clone_p = project.clone();
+            analyze_and_calibrate_software_schedule(&mut clone_p, "medium", 0.80, 10, false)
+                .get("report_markdown")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_string()
+        }
+        "integration" => audit_bidding_compliance_and_staffing(sched, 0, 15, false)
+            .get("report_markdown")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string(),
+        "research" => audit_research_grant_compliance(sched, 55.0, 30.0)
+            .get("report_markdown")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string(),
+        _ => {
+            let mut clone_p = project.clone();
+            simulate_rush_order_and_countdown(&mut clone_p, 7, "", 0, 2, "", 0, false)
+                .get("report_markdown")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_string()
+        }
+    }
 }
 
 /// Export RFC 5545 `.ics` calendar file for milestones & critical deadlines (importable into Feishu / Outlook / Apple / Google Calendar).

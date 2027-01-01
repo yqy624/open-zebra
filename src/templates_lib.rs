@@ -325,30 +325,15 @@ pub fn generate_from_engineering_template(
         (pn, rows)
     };
 
-    let prof = crate::domain_profiles::get_domain_profile(inferred_domain);
-    let meta = ProjectMeta {
-        domain: inferred_domain.to_string(),
-        project_name: pname,
-        owner_unit: prof.owner_label.to_string(),
-        supervision_unit: prof.supervision_label.to_string(),
-        builder_unit: prof.builder_label.to_string(),
-        drawing_no: match inferred_domain {
-            "software" => "RD-PLAN-01".to_string(),
-            "integration" => "BID-IMP-01".to_string(),
-            "research" => "RES-TOPIC-01".to_string(),
-            "general" => "PM-SCHED-01".to_string(),
-            _ => "施组-进度-01".to_string(),
-        },
-        start_date: if start_date.trim().is_empty() {
-            "2027-03-01".to_string()
-        } else {
-            start_date.trim().to_string()
-        },
-        workweek_days: prof.default_workweek,
-        contract_limit_days,
-        holidays,
-        ..ProjectMeta::default()
+    let mut meta = ProjectMeta::for_domain(inferred_domain);
+    meta.project_name = pname;
+    meta.start_date = if start_date.trim().is_empty() {
+        "2027-03-01".to_string()
+    } else {
+        start_date.trim().to_string()
     };
+    meta.contract_limit_days = contract_limit_days;
+    meta.holidays = holidays;
     let tasks = rows
         .iter()
         .enumerate()

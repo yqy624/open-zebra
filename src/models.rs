@@ -58,6 +58,10 @@ pub struct TaskResourceItem {
     pub quantity: f64,
 }
 
+fn is_zero_f64(v: &f64) -> bool {
+    *v <= 0.0
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ScheduleTask {
     pub seq: usize,
@@ -75,6 +79,10 @@ pub struct ScheduleTask {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub role: String,
     pub workers_per_shift: i32,
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub workers_fte: f64,
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub effort_person_days: f64,
     pub shifts: i32,
     pub equipment: String,
     pub progress_pct: f64,
@@ -86,6 +94,17 @@ pub struct ScheduleTask {
     pub station_start_m: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub station_end_m: Option<f64>,
+}
+
+impl ScheduleTask {
+    /// Effective per-shift FTE supporting fractional part-time allocation (e.g. `0.5` FTE).
+    pub fn effective_fte(&self) -> f64 {
+        if self.workers_fte > 0.0 {
+            self.workers_fte
+        } else {
+            self.workers_per_shift.max(0) as f64
+        }
+    }
 }
 
 impl Default for ScheduleTask {
@@ -105,6 +124,8 @@ impl Default for ScheduleTask {
             fixed_start: String::new(),
             role: String::new(),
             workers_per_shift: 0,
+            workers_fte: 0.0,
+            effort_person_days: 0.0,
             shifts: 1,
             equipment: String::new(),
             progress_pct: 0.0,
@@ -190,19 +211,47 @@ impl ScheduleTask {
         let numeric_qty = val_f64(get("numeric_qty")).unwrap_or(0.0);
         let productivity = val_f64(get("productivity")).unwrap_or(0.0);
         let auto_duration = val_bool(get("auto_duration"), false);
-        let wps = val_i64(get("workers_per_shift").or_else(|| get("workers")))
-            .unwrap_or(0)
-            .max(0) as i32;
+        let raw_workers_f = val_f64(
+            get("workers_fte")
+                .or_else(|| get("fte"))
+                .or_else(|| get("workers_per_shift"))
+                .or_else(|| get("workers")),
+        )
+        .unwrap_or(0.0)
+        .max(0.0);
+        let wps = if raw_workers_f > 0.0 && raw_workers_f < 1.0 {
+            1
+        } else {
+            py_round(raw_workers_f).max(0) as i32
+        };
+        let workers_fte = if raw_workers_f > 0.0 {
+            (raw_workers_f * 100.0).round() / 100.0
+        } else {
+            0.0
+        };
+        let effort_person_days = val_f64(
+            get("effort_person_days")
+                .or_else(|| get("effort"))
+                .or_else(|| get("man_days"))
+                .or_else(|| get("person_days")),
+        )
+        .unwrap_or(0.0)
+        .max(0.0);
         let shifts = val_i64(get("shifts"))
             .filter(|&x| x > 0)
             .unwrap_or(1)
             .clamp(1, 3) as i32;
+        if !ms && dur_opt.is_none() && effort_person_days > 0.0 && raw_workers_f > 0.0 {
+            dur = (effort_person_days / (raw_workers_f * shifts as f64))
+                .ceil()
+                .max(1.0) as i32;
+        }
         let pct = val_f64(get("progress_pct"))
             .unwrap_or(0.0)
             .clamp(0.0, 100.0);
         let raw_name = val_str(get("name"));
         let name = if raw_name.is_empty() {
-            format!("工序 {}", seq)
+            format!("任务 {}", seq)
         } else {
             raw_name
         };
@@ -247,8 +296,16 @@ impl ScheduleTask {
             auto_duration,
             predecessors: val_str(get("predecessors").or_else(|| get("pred"))),
             fixed_start: val_str(get("fixed_start").or_else(|| get("fixedStart"))),
-            role: val_str(get("role").or_else(|| get("owner_role")).or_else(|| get("team"))),
+            role: val_str(
+                get("role")
+                    .or_else(|| get("assignee"))
+                    .or_else(|| get("owner"))
+                    .or_else(|| get("owner_role"))
+                    .or_else(|| get("team")),
+            ),
             workers_per_shift: wps,
+            workers_fte,
+            effort_person_days,
             shifts,
             equipment: val_str(get("equipment")),
             progress_pct: pct,
@@ -315,6 +372,71 @@ impl Default for ProjectMeta {
 }
 
 impl ProjectMeta {
+    pub fn for_domain(domain: &str) -> Self {
+        let dom = crate::domain_profiles::normalize_domain(domain);
+        let prof = crate::domain_profiles::get_domain_profile(dom);
+        Self {
+            domain: dom.to_string(),
+            project_name: prof.default_project_name.to_string(),
+            owner_unit: prof.owner_label.to_string(),
+            supervision_unit: prof.supervision_label.to_string(),
+            builder_unit: prof.builder_label.to_string(),
+            drawing_no: prof.default_drawing_no.to_string(),
+            author: prof.default_author.to_string(),
+            reviewer: prof.default_reviewer.to_string(),
+            approver: prof.default_approver.to_string(),
+            start_date: "2027-03-01".to_string(),
+            contract_limit_days: 0,
+            status_date: String::new(),
+            workweek_days: prof.default_workweek,
+            holidays: Vec::new(),
+            unit_caps: BTreeMap::new(),
+            capacity_redlines: BTreeMap::new(),
+            master_baseline: None,
+        }
+    }
+
+    /// Apply a target domain and scrub any leftover construction-default boilerplate strings.
+    pub fn apply_domain_override(&mut self, domain_hint: &str) {
+        let trimmed = domain_hint.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        let dom = crate::domain_profiles::normalize_domain(trimmed);
+        let old_dom = self.domain.clone();
+        let prof = crate::domain_profiles::get_domain_profile(dom);
+        self.domain = dom.to_string();
+        if old_dom != dom {
+            self.workweek_days = prof.default_workweek;
+        }
+        if dom != "construction" {
+            if self.project_name.is_empty() || self.project_name == "新建工程施工总进度计划" {
+                self.project_name = prof.default_project_name.to_string();
+            }
+            if self.owner_unit.is_empty() || self.owner_unit == "建设单位" {
+                self.owner_unit = prof.owner_label.to_string();
+            }
+            if self.supervision_unit.is_empty() || self.supervision_unit == "监理单位" {
+                self.supervision_unit = prof.supervision_label.to_string();
+            }
+            if self.builder_unit.is_empty() || self.builder_unit == "施工总承包单位" {
+                self.builder_unit = prof.builder_label.to_string();
+            }
+            if self.drawing_no.is_empty() || self.drawing_no == "施组-进度-01" {
+                self.drawing_no = prof.default_drawing_no.to_string();
+            }
+            if self.author.is_empty() || self.author == "技术负责人" || self.author == "技术部" {
+                self.author = prof.default_author.to_string();
+            }
+            if self.reviewer.is_empty() || self.reviewer == "项目总工" {
+                self.reviewer = prof.default_reviewer.to_string();
+            }
+            if self.approver.is_empty() || self.approver == "项目经理" {
+                self.approver = prof.default_approver.to_string();
+            }
+        }
+    }
+
     pub fn from_json(raw: &Value) -> Self {
         let obj = raw.as_object();
         let get = |k: &str| obj.and_then(|m| m.get(k));
@@ -372,6 +494,18 @@ impl ProjectMeta {
                 }
             }
         }
+        if let Some(Value::Object(m)) = get("role_caps") {
+            for (k, v) in m {
+                if let Some(fv) = val_f64(Some(v)).filter(|&x| x > 0.0) {
+                    let rk = if k.trim().starts_with("role:") {
+                        k.trim().to_string()
+                    } else {
+                        format!("role:{}", k.trim())
+                    };
+                    capacity_redlines.insert(rk, fv);
+                }
+            }
+        }
         let master_baseline = get("master_baseline").and_then(|v| {
             let bm = v.as_object()?;
             let ms = val_str(bm.get("master_start_date"));
@@ -390,21 +524,22 @@ impl ProjectMeta {
         });
 
         let domain = crate::domain_profiles::normalize_domain(&val_str(get("domain"))).to_string();
-        let def_ww = crate::domain_profiles::get_domain_profile(&domain).default_workweek as i64;
+        let prof = crate::domain_profiles::get_domain_profile(&domain);
+        let def_ww = prof.default_workweek as i64;
 
-        Self {
-            domain,
+        let mut meta = Self {
+            domain: domain.clone(),
             project_name: str_or(
                 get("project_name").or_else(|| get("projName")),
-                "新建工程施工总进度计划",
+                prof.default_project_name,
             ),
             owner_unit: str_or(get("owner_unit").or_else(|| get("ownerUnit")), ""),
             supervision_unit: str_or(get("supervision_unit"), ""),
             builder_unit: str_or(get("builder_unit").or_else(|| get("builderUnit")), ""),
-            drawing_no: str_or(get("drawing_no"), "施组-进度-01"),
-            author: str_or(get("author"), "技术部"),
-            reviewer: str_or(get("reviewer"), "项目总工"),
-            approver: str_or(get("approver"), "项目经理"),
+            drawing_no: str_or(get("drawing_no"), prof.default_drawing_no),
+            author: str_or(get("author"), prof.default_author),
+            reviewer: str_or(get("reviewer"), prof.default_reviewer),
+            approver: str_or(get("approver"), prof.default_approver),
             start_date,
             contract_limit_days: val_i64(get("contract_limit_days")).unwrap_or(0).max(0) as i32,
             status_date: str_or(get("status_date"), ""),
@@ -416,7 +551,11 @@ impl ProjectMeta {
             unit_caps,
             capacity_redlines,
             master_baseline,
+        };
+        if domain != "construction" {
+            meta.apply_domain_override(&domain);
         }
+        meta
     }
 }
 

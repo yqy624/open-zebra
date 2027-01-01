@@ -1,7 +1,7 @@
 {
   "name": "open-zebra",
-  "version": "2.9.0",
-  "description": "Pure-Rust OpenZebra v2.9 five-domain project scheduling & practitioner pain-point engine: Construction ADM/DXF/Claims + Software PERT/Sprint + Bidding Blind-Bid + Research NSFC Audit + Mfg Rush-Order/T-Minus + Mermaid/Jira/ICS",
+  "version": "3.0.0",
+  "description": "Pure-Rust OpenZebra v3.0 universal project timeline, team manpower & resource scheduling engine: Software/AI + Bidding + Research + Manufacturing/Ops + Construction ADM/DXF, dual manpower leveling (zero-delay & hard-cap auto-queue), fractional FTE & Mermaid/Jira/ICS/MPP/XER interop",
   "mcpServers": {
     "open-zebra": {
       "command": "open-zebra",

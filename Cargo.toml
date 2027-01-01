@@ -1,14 +1,14 @@
 [package]
 name = "open-zebra"
-version = "2.9.0"
+version = "3.0.0"
 edition = "2021"
 rust-version = "1.80"
-description = "High-performance pure-Rust construction engineering schedule engine: MS Project (.mpp/.xml), Primavera P6 (.xer), Zebra (.gzp) & Excel/BoQ (.xlsx) -> 1:1 WBS Gantt, JGJ/T 121 Dual-Code Network, Peak-Shaving Resource Leveling, Master-to-Subschedule Slicing, Linear Time-Location Slope & Banana S-Curves, Natural-Language Schedule Mutator, Plan Chapters 3 & 4 Tables, AutoCAD DXF, 300-DPI PNG, and AI Agent MCP server."
+description = "High-performance pure-Rust universal project timeline, team manpower & resource scheduling engine (OpenZebra v3.0): 5 parallel domains (Software/AI R&D, Gov/Enterprise Bidding, Scientific Research, Manufacturing/Ops & Civil Construction) with Role/Assignee FTE & Hard-Cap Auto-Queueing, MS Project (.mpp/.xml)/Primavera P6 (.xer)/Mermaid (.mmd)/Excel (.xlsx) interop, JGJ/T 121 Dual-Code Network, AutoCAD DXF, 300-DPI PNG & MCP server."
 readme = "README.md"
 license = "AGPL-3.0-only"
 authors = ["yqy624"]
 repository = "https://github.com/yqy624/open-zebra"
-keywords = ["construction", "gantt", "cpm", "dxf", "mcp"]
+keywords = ["gantt", "cpm", "project-management", "mcp", "dxf"]
 categories = ["command-line-utilities", "science", "visualization"]
 
 [lib]

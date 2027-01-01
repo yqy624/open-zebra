@@ -9,17 +9,17 @@ use serde_json::{json, Value};
 
 use crate::adm::build_adm_network;
 use crate::boq_matcher::import_and_attach_boq_file;
-use crate::cpm::{compute_schedule, level_resource_intensity};
+use crate::cpm::{compute_schedule, level_manpower_hard_cap_queue, level_resource_intensity};
 use crate::domain_toolkits::{
     analyze_and_calibrate_software_schedule, analyze_construction_claim_tia,
     apply_blind_bid_desensitization, apply_seasonal_weather_derating,
     audit_bidding_compliance_and_staffing, audit_research_grant_compliance,
     export_agile_tracker_csv, export_icalendar_ics, export_mermaid_gantt,
-    simulate_rush_order_and_countdown,
+    generate_default_domain_toolkit_markdown, simulate_rush_order_and_countdown,
 };
 use crate::export_dxf::export_schedule_dxf;
 use crate::importers::{
-    export_msproject_xml, export_open_gzp, import_schedule_file, write_xlsx_schedule,
+    export_msproject_xml, export_open_gzp, import_schedule_file_with_domain, write_xlsx_schedule,
 };
 use crate::master_subnet::extract_wbs_subproject;
 use crate::models::ScheduleProject;
@@ -27,6 +27,7 @@ use crate::nl_mutator::mutate_schedule_by_instruction;
 use crate::plan_bridge::{
     build_resource_bus_payload, generate_construction_plan_ch3_ch4_combined_markdown,
     generate_construction_plan_ch3_markdown, generate_construction_plan_ch4_markdown,
+    generate_domain_project_plan_markdown,
 };
 use crate::render_svg::{export_svg_to_png, render_schedule_svg};
 use crate::templates_lib::generate_from_engineering_template;
@@ -43,7 +44,14 @@ pub fn export_all_deliverables(
     fs::create_dir_all(out_dir)?;
     let out = fs::canonicalize(out_dir).unwrap_or_else(|_| out_dir.to_path_buf());
 
-    let sched = compute_schedule(project);
+    let dom = crate::domain_profiles::normalize_domain(&project.meta.domain);
+    let is_const = dom == "construction";
+    let mut clean_proj = project.clone();
+    if !is_const {
+        clean_proj.meta.apply_domain_override(dom);
+    }
+
+    let sched = compute_schedule(&clean_proj);
     let adm = build_adm_network(&sched);
 
     let raw_stem = if !stem.trim().is_empty() {
@@ -71,179 +79,344 @@ pub fn export_all_deliverables(
         safe_stem = "schedule".to_string();
     }
 
+    let eff_view = if is_const {
+        if view.trim().is_empty() {
+            "combo"
+        } else {
+            view
+        }
+    } else if view.trim().is_empty() || view == "combo" {
+        "roadmap"
+    } else {
+        view
+    };
+
     let json_path = out.join(format!("{}.json", safe_stem));
     fs::write(
         &json_path,
-        serde_json::to_string_pretty(&project.to_json_value())?,
+        serde_json::to_string_pretty(&clean_proj.to_json_value())?,
     )?;
-
-    let svg_combo = render_schedule_svg(&sched, Some(&adm), view, 0);
-    let svg_path = out.join(format!("{}_{}.svg", safe_stem, view));
-    fs::write(&svg_path, &svg_combo)?;
-
-    let svg_gantt_path = out.join(format!("{}_施工进度横道图.svg", safe_stem));
-    let svg_gantt_str = render_schedule_svg(&sched, Some(&adm), "gantt", 0);
-    fs::write(&svg_gantt_path, &svg_gantt_str)?;
-
-    let svg_net_path = out.join(format!("{}_双代号时标网络图.svg", safe_stem));
-    let svg_net_str = render_schedule_svg(&sched, Some(&adm), "network", 0);
-    fs::write(&svg_net_path, &svg_net_str)?;
-
-    let svg_intensity_path = out.join(format!("{}_施工强度分布图.svg", safe_stem));
-    let svg_intensity_str = render_schedule_svg(&sched, Some(&adm), "intensity", 0);
-    fs::write(&svg_intensity_path, &svg_intensity_str)?;
-
-    let svg_banana_path = out.join(format!("{}_S曲线与香蕉包络图.svg", safe_stem));
-    let svg_banana_str = render_schedule_svg(&sched, Some(&adm), "banana", 0);
-    fs::write(&svg_banana_path, &svg_banana_str)?;
-
-    let svg_spacetime_path = out.join(format!("{}_形象进度时空斜率图.svg", safe_stem));
-    let svg_spacetime_str = render_schedule_svg(&sched, Some(&adm), "spacetime", 0);
-    fs::write(&svg_spacetime_path, &svg_spacetime_str)?;
-
-    let svg_roadmap_path = out.join(format!("{}_角色泳道路线图.svg", safe_stem));
-    let svg_roadmap_str = render_schedule_svg(&sched, Some(&adm), "roadmap", 0);
-    fs::write(&svg_roadmap_path, &svg_roadmap_str)?;
-
-    let dxf_path = export_schedule_dxf(
-        &sched,
-        &out.join(format!("{}_CAD双图施工附图.dxf", safe_stem)),
-        view,
-    )?;
-    let xlsx_path = write_xlsx_schedule(
-        &sched,
-        &out.join(format!("{}_进度与劳动力台账.xlsx", safe_stem)),
-    )?;
-    let msp_xml_path = export_msproject_xml(
-        &sched,
-        &out.join(format!("{}_MSProject互通.xml", safe_stem)),
-    )?;
-    let p6_xer_path = export_primavera_xer(
-        &sched,
-        &out.join(format!("{}_PrimaveraP6互通.xer", safe_stem)),
-    )?;
-    let gzp_path = export_open_gzp(
-        project,
-        &sched,
-        &out.join(format!("{}_斑马开放包.gzp", safe_stem)),
-    )?;
-
-    let ch3_md_path = out.join(format!("{}_施工方案第3章表3.1-1.md", safe_stem));
-    fs::write(
-        &ch3_md_path,
-        generate_construction_plan_ch3_markdown(&sched),
-    )?;
-
-    let ch4_md_path = out.join(format!("{}_施工方案第4章资源配置计划.md", safe_stem));
-    fs::write(
-        &ch4_md_path,
-        generate_construction_plan_ch4_markdown(&sched),
-    )?;
-
-    let ch34_md_path = out.join(format!("{}_施工方案第3及4章进度资源合册.md", safe_stem));
-    fs::write(
-        &ch34_md_path,
-        generate_construction_plan_ch3_ch4_combined_markdown(&sched),
-    )?;
-
-    let res_bus_path = out.join("resource_bus.json");
-    fs::write(
-        &res_bus_path,
-        serde_json::to_string_pretty(&build_resource_bus_payload(&sched))?,
-    )?;
-
-    let mmd_path = out.join(format!("{}_Mermaid甘特代码.mmd", safe_stem));
-    fs::write(&mmd_path, export_mermaid_gantt(&sched))?;
-
-    let ics_path = out.join(format!("{}_里程碑日历提醒.ics", safe_stem));
-    fs::write(&ics_path, export_icalendar_ics(&sched, true))?;
-
-    let agile_csv_path = out.join(format!("{}_敏捷看板互通.csv", safe_stem));
-    fs::write(&agile_csv_path, export_agile_tracker_csv(&sched, 10))?;
 
     let mut files = serde_json::Map::new();
     files.insert("project_json".into(), json!(json_path.to_string_lossy()));
-    files.insert("svg_primary".into(), json!(svg_path.to_string_lossy()));
-    files.insert("svg_gantt".into(), json!(svg_gantt_path.to_string_lossy()));
-    files.insert("svg_network".into(), json!(svg_net_path.to_string_lossy()));
-    files.insert(
-        "svg_intensity".into(),
-        json!(svg_intensity_path.to_string_lossy()),
-    );
-    files.insert(
-        "svg_banana_scurve".into(),
-        json!(svg_banana_path.to_string_lossy()),
-    );
-    files.insert(
-        "svg_spacetime_slope".into(),
-        json!(svg_spacetime_path.to_string_lossy()),
-    );
-    files.insert(
-        "svg_role_roadmap".into(),
-        json!(svg_roadmap_path.to_string_lossy()),
-    );
-    files.insert("autocad_dxf".into(), json!(dxf_path.to_string_lossy()));
-    files.insert("excel_xlsx".into(), json!(xlsx_path.to_string_lossy()));
-    files.insert(
-        "msproject_xml".into(),
-        json!(msp_xml_path.to_string_lossy()),
-    );
-    files.insert(
-        "primavera_p6_xer".into(),
-        json!(p6_xer_path.to_string_lossy()),
-    );
-    files.insert("open_zebra_gzp".into(), json!(gzp_path.to_string_lossy()));
-    files.insert(
-        "mermaid_gantt_mmd".into(),
-        json!(mmd_path.to_string_lossy()),
-    );
-    files.insert(
-        "icalendar_ics".into(),
-        json!(ics_path.to_string_lossy()),
-    );
-    files.insert(
-        "agile_tracker_csv".into(),
-        json!(agile_csv_path.to_string_lossy()),
-    );
-    files.insert(
-        "plan_ch3_markdown".into(),
-        json!(ch3_md_path.to_string_lossy()),
-    );
-    files.insert(
-        "plan_ch4_markdown".into(),
-        json!(ch4_md_path.to_string_lossy()),
-    );
-    files.insert(
-        "plan_ch3_ch4_combined_markdown".into(),
-        json!(ch34_md_path.to_string_lossy()),
-    );
-    files.insert(
-        "resource_bus_json".into(),
-        json!(res_bus_path.to_string_lossy()),
-    );
 
-    if include_png {
-        let primary_png = out.join(format!("{}_{}_300dpi.png", safe_stem, view));
-        let gantt_png = out.join(format!("{}_施工进度横道图_300dpi.png", safe_stem));
-        let net_png = out.join(format!("{}_双代号时标网络图_300dpi.png", safe_stem));
-        match (
-            export_svg_to_png(&svg_combo, &primary_png, 2.0),
-            export_svg_to_png(&svg_gantt_str, &gantt_png, 2.0),
-            export_svg_to_png(&svg_net_str, &net_png, 2.0),
-        ) {
-            (Ok(p1), Ok(p2), Ok(p3)) => {
-                files.insert("png_primary_300dpi".into(), json!(p1.to_string_lossy()));
-                files.insert("png_gantt_300dpi".into(), json!(p2.to_string_lossy()));
-                files.insert("png_network_300dpi".into(), json!(p3.to_string_lossy()));
+    if is_const {
+        let svg_combo = render_schedule_svg(&sched, Some(&adm), eff_view, 0);
+        let svg_path = out.join(format!("{}_{}.svg", safe_stem, eff_view));
+        fs::write(&svg_path, &svg_combo)?;
+
+        let svg_gantt_path = out.join(format!("{}_施工进度横道图.svg", safe_stem));
+        let svg_gantt_str = render_schedule_svg(&sched, Some(&adm), "gantt", 0);
+        fs::write(&svg_gantt_path, &svg_gantt_str)?;
+
+        let svg_net_path = out.join(format!("{}_双代号时标网络图.svg", safe_stem));
+        let svg_net_str = render_schedule_svg(&sched, Some(&adm), "network", 0);
+        fs::write(&svg_net_path, &svg_net_str)?;
+
+        let svg_intensity_path = out.join(format!("{}_施工强度分布图.svg", safe_stem));
+        let svg_intensity_str = render_schedule_svg(&sched, Some(&adm), "intensity", 0);
+        fs::write(&svg_intensity_path, &svg_intensity_str)?;
+
+        let svg_banana_path = out.join(format!("{}_S曲线与香蕉包络图.svg", safe_stem));
+        let svg_banana_str = render_schedule_svg(&sched, Some(&adm), "banana", 0);
+        fs::write(&svg_banana_path, &svg_banana_str)?;
+
+        let svg_spacetime_path = out.join(format!("{}_形象进度时空斜率图.svg", safe_stem));
+        let svg_spacetime_str = render_schedule_svg(&sched, Some(&adm), "spacetime", 0);
+        fs::write(&svg_spacetime_path, &svg_spacetime_str)?;
+
+        let svg_roadmap_path = out.join(format!("{}_角色泳道路线图.svg", safe_stem));
+        let svg_roadmap_str = render_schedule_svg(&sched, Some(&adm), "roadmap", 0);
+        fs::write(&svg_roadmap_path, &svg_roadmap_str)?;
+
+        let dxf_path = export_schedule_dxf(
+            &sched,
+            &out.join(format!("{}_CAD双图施工附图.dxf", safe_stem)),
+            eff_view,
+        )?;
+        let xlsx_path = write_xlsx_schedule(
+            &sched,
+            &out.join(format!("{}_进度与劳动力台账.xlsx", safe_stem)),
+        )?;
+        let msp_xml_path = export_msproject_xml(
+            &sched,
+            &out.join(format!("{}_MSProject互通.xml", safe_stem)),
+        )?;
+        let p6_xer_path = export_primavera_xer(
+            &sched,
+            &out.join(format!("{}_PrimaveraP6互通.xer", safe_stem)),
+        )?;
+        let gzp_path = export_open_gzp(
+            &clean_proj,
+            &sched,
+            &out.join(format!("{}_斑马开放包.gzp", safe_stem)),
+        )?;
+
+        let ch3_md_path = out.join(format!("{}_施工方案第3章表3.1-1.md", safe_stem));
+        fs::write(
+            &ch3_md_path,
+            generate_construction_plan_ch3_markdown(&sched),
+        )?;
+
+        let ch4_md_path = out.join(format!("{}_施工方案第4章资源配置计划.md", safe_stem));
+        fs::write(
+            &ch4_md_path,
+            generate_construction_plan_ch4_markdown(&sched),
+        )?;
+
+        let ch34_md_path = out.join(format!("{}_施工方案第3及4章进度资源合册.md", safe_stem));
+        fs::write(
+            &ch34_md_path,
+            generate_construction_plan_ch3_ch4_combined_markdown(&sched),
+        )?;
+
+        let res_bus_path = out.join("resource_bus.json");
+        fs::write(
+            &res_bus_path,
+            serde_json::to_string_pretty(&build_resource_bus_payload(&sched))?,
+        )?;
+
+        let mmd_path = out.join(format!("{}_Mermaid甘特代码.mmd", safe_stem));
+        fs::write(&mmd_path, export_mermaid_gantt(&sched))?;
+
+        let ics_path = out.join(format!("{}_里程碑日历提醒.ics", safe_stem));
+        fs::write(&ics_path, export_icalendar_ics(&sched, true))?;
+
+        let agile_csv_path = out.join(format!("{}_敏捷看板互通.csv", safe_stem));
+        fs::write(&agile_csv_path, export_agile_tracker_csv(&sched, 10))?;
+
+        files.insert("svg_primary".into(), json!(svg_path.to_string_lossy()));
+        files.insert("svg_gantt".into(), json!(svg_gantt_path.to_string_lossy()));
+        files.insert("svg_network".into(), json!(svg_net_path.to_string_lossy()));
+        files.insert(
+            "svg_intensity".into(),
+            json!(svg_intensity_path.to_string_lossy()),
+        );
+        files.insert(
+            "svg_banana_scurve".into(),
+            json!(svg_banana_path.to_string_lossy()),
+        );
+        files.insert(
+            "svg_spacetime_slope".into(),
+            json!(svg_spacetime_path.to_string_lossy()),
+        );
+        files.insert(
+            "svg_role_roadmap".into(),
+            json!(svg_roadmap_path.to_string_lossy()),
+        );
+        files.insert("autocad_dxf".into(), json!(dxf_path.to_string_lossy()));
+        files.insert("excel_xlsx".into(), json!(xlsx_path.to_string_lossy()));
+        files.insert(
+            "msproject_xml".into(),
+            json!(msp_xml_path.to_string_lossy()),
+        );
+        files.insert(
+            "primavera_p6_xer".into(),
+            json!(p6_xer_path.to_string_lossy()),
+        );
+        files.insert("open_zebra_gzp".into(), json!(gzp_path.to_string_lossy()));
+        files.insert(
+            "mermaid_gantt_mmd".into(),
+            json!(mmd_path.to_string_lossy()),
+        );
+        files.insert(
+            "icalendar_ics".into(),
+            json!(ics_path.to_string_lossy()),
+        );
+        files.insert(
+            "agile_tracker_csv".into(),
+            json!(agile_csv_path.to_string_lossy()),
+        );
+        files.insert(
+            "plan_ch3_markdown".into(),
+            json!(ch3_md_path.to_string_lossy()),
+        );
+        files.insert(
+            "plan_ch4_markdown".into(),
+            json!(ch4_md_path.to_string_lossy()),
+        );
+        files.insert(
+            "plan_ch3_ch4_combined_markdown".into(),
+            json!(ch34_md_path.to_string_lossy()),
+        );
+        files.insert(
+            "resource_bus_json".into(),
+            json!(res_bus_path.to_string_lossy()),
+        );
+
+        if include_png {
+            let primary_png = out.join(format!("{}_{}_300dpi.png", safe_stem, eff_view));
+            let gantt_png = out.join(format!("{}_施工进度横道图_300dpi.png", safe_stem));
+            let net_png = out.join(format!("{}_双代号时标网络图_300dpi.png", safe_stem));
+            match (
+                export_svg_to_png(&svg_combo, &primary_png, 2.0),
+                export_svg_to_png(&svg_gantt_str, &gantt_png, 2.0),
+                export_svg_to_png(&svg_net_str, &net_png, 2.0),
+            ) {
+                (Ok(p1), Ok(p2), Ok(p3)) => {
+                    files.insert("png_primary_300dpi".into(), json!(p1.to_string_lossy()));
+                    files.insert("png_gantt_300dpi".into(), json!(p2.to_string_lossy()));
+                    files.insert("png_network_300dpi".into(), json!(p3.to_string_lossy()));
+                }
+                (r1, r2, r3) => {
+                    let err_msg = r1
+                        .err()
+                        .or_else(|| r2.err())
+                        .or_else(|| r3.err())
+                        .map(|e| e.to_string())
+                        .unwrap_or_default();
+                    files.insert("png_warning".into(), json!(err_msg));
+                }
             }
-            (r1, r2, r3) => {
-                let err_msg = r1
-                    .err()
-                    .or_else(|| r2.err())
-                    .or_else(|| r3.err())
-                    .map(|e| e.to_string())
-                    .unwrap_or_default();
-                files.insert("png_warning".into(), json!(err_msg));
+        }
+    } else {
+        // Non-construction domains (`software` / `integration` / `research` / `general`):
+        // Strict domain-clean deliverable bundle — ZERO construction/concrete/tunnel filenames or content!
+        let svg_primary_str = render_schedule_svg(&sched, Some(&adm), eff_view, 0);
+        let svg_path = out.join(format!("{}_{}.svg", safe_stem, eff_view));
+        fs::write(&svg_path, &svg_primary_str)?;
+
+        let svg_roadmap_path = out.join(format!("{}_角色泳道路线图.svg", safe_stem));
+        let svg_roadmap_str = render_schedule_svg(&sched, Some(&adm), "roadmap", 0);
+        fs::write(&svg_roadmap_path, &svg_roadmap_str)?;
+
+        let svg_gantt_path = out.join(format!("{}_项目甘特进度图.svg", safe_stem));
+        let svg_gantt_str = render_schedule_svg(&sched, Some(&adm), "gantt", 0);
+        fs::write(&svg_gantt_path, &svg_gantt_str)?;
+
+        let svg_net_path = out.join(format!("{}_逻辑依赖网络图.svg", safe_stem));
+        let svg_net_str = render_schedule_svg(&sched, Some(&adm), "network", 0);
+        fs::write(&svg_net_path, &svg_net_str)?;
+
+        let svg_intensity_path = out.join(format!("{}_人力与资源负荷分布图.svg", safe_stem));
+        let svg_intensity_str = render_schedule_svg(&sched, Some(&adm), "intensity", 0);
+        fs::write(&svg_intensity_path, &svg_intensity_str)?;
+
+        let svg_banana_path = out.join(format!("{}_累计进度S曲线与香蕉图.svg", safe_stem));
+        let svg_banana_str = render_schedule_svg(&sched, Some(&adm), "banana", 0);
+        fs::write(&svg_banana_path, &svg_banana_str)?;
+
+        let dxf_path = export_schedule_dxf(
+            &sched,
+            &out.join(format!("{}_AutoCAD进度矢量图.dxf", safe_stem)),
+            "gantt",
+        )?;
+        let xlsx_path = write_xlsx_schedule(
+            &sched,
+            &out.join(format!("{}_排期与人力工时台账.xlsx", safe_stem)),
+        )?;
+        let msp_xml_path = export_msproject_xml(
+            &sched,
+            &out.join(format!("{}_MSProject互通.xml", safe_stem)),
+        )?;
+        let p6_xer_path = export_primavera_xer(
+            &sched,
+            &out.join(format!("{}_PrimaveraP6互通.xer", safe_stem)),
+        )?;
+        let gzp_path = export_open_gzp(
+            &clean_proj,
+            &sched,
+            &out.join(format!("{}_开放项目存档包.gzp", safe_stem)),
+        )?;
+
+        let plan_md_path = out.join(format!("{}_项目排期与人力工时总册.md", safe_stem));
+        fs::write(&plan_md_path, generate_domain_project_plan_markdown(&sched))?;
+
+        let toolkit_md_path = out.join(format!("{}_领域专项报告.md", safe_stem));
+        fs::write(
+            &toolkit_md_path,
+            generate_default_domain_toolkit_markdown(&clean_proj, &sched),
+        )?;
+
+        let res_bus_path = out.join("resource_bus.json");
+        fs::write(
+            &res_bus_path,
+            serde_json::to_string_pretty(&build_resource_bus_payload(&sched))?,
+        )?;
+
+        let mmd_path = out.join(format!("{}_Mermaid甘特代码.mmd", safe_stem));
+        fs::write(&mmd_path, export_mermaid_gantt(&sched))?;
+
+        let ics_path = out.join(format!("{}_里程碑日历提醒.ics", safe_stem));
+        fs::write(&ics_path, export_icalendar_ics(&sched, true))?;
+
+        let agile_csv_path = out.join(format!("{}_敏捷看板互通.csv", safe_stem));
+        fs::write(&agile_csv_path, export_agile_tracker_csv(&sched, 10))?;
+
+        files.insert("svg_primary".into(), json!(svg_path.to_string_lossy()));
+        files.insert(
+            "svg_role_roadmap".into(),
+            json!(svg_roadmap_path.to_string_lossy()),
+        );
+        files.insert("svg_gantt".into(), json!(svg_gantt_path.to_string_lossy()));
+        files.insert("svg_network".into(), json!(svg_net_path.to_string_lossy()));
+        files.insert(
+            "svg_intensity".into(),
+            json!(svg_intensity_path.to_string_lossy()),
+        );
+        files.insert(
+            "svg_banana_scurve".into(),
+            json!(svg_banana_path.to_string_lossy()),
+        );
+        files.insert("autocad_dxf".into(), json!(dxf_path.to_string_lossy()));
+        files.insert("excel_xlsx".into(), json!(xlsx_path.to_string_lossy()));
+        files.insert(
+            "msproject_xml".into(),
+            json!(msp_xml_path.to_string_lossy()),
+        );
+        files.insert(
+            "primavera_p6_xer".into(),
+            json!(p6_xer_path.to_string_lossy()),
+        );
+        files.insert("open_zebra_gzp".into(), json!(gzp_path.to_string_lossy()));
+        files.insert(
+            "mermaid_gantt_mmd".into(),
+            json!(mmd_path.to_string_lossy()),
+        );
+        files.insert(
+            "icalendar_ics".into(),
+            json!(ics_path.to_string_lossy()),
+        );
+        files.insert(
+            "agile_tracker_csv".into(),
+            json!(agile_csv_path.to_string_lossy()),
+        );
+        files.insert(
+            "project_plan_markdown".into(),
+            json!(plan_md_path.to_string_lossy()),
+        );
+        files.insert(
+            "domain_toolkit_report_md".into(),
+            json!(toolkit_md_path.to_string_lossy()),
+        );
+        files.insert(
+            "resource_bus_json".into(),
+            json!(res_bus_path.to_string_lossy()),
+        );
+
+        if include_png {
+            let primary_png = out.join(format!("{}_{}_300dpi.png", safe_stem, eff_view));
+            let roadmap_png = out.join(format!("{}_角色泳道路线图_300dpi.png", safe_stem));
+            let gantt_png = out.join(format!("{}_项目甘特进度图_300dpi.png", safe_stem));
+            match (
+                export_svg_to_png(&svg_primary_str, &primary_png, 2.0),
+                export_svg_to_png(&svg_roadmap_str, &roadmap_png, 2.0),
+                export_svg_to_png(&svg_gantt_str, &gantt_png, 2.0),
+            ) {
+                (Ok(p1), Ok(p2), Ok(p3)) => {
+                    files.insert("png_primary_300dpi".into(), json!(p1.to_string_lossy()));
+                    files.insert("png_roadmap_300dpi".into(), json!(p2.to_string_lossy()));
+                    files.insert("png_gantt_300dpi".into(), json!(p3.to_string_lossy()));
+                }
+                (r1, r2, r3) => {
+                    let err_msg = r1
+                        .err()
+                        .or_else(|| r2.err())
+                        .or_else(|| r3.err())
+                        .map(|e| e.to_string())
+                        .unwrap_or_default();
+                    files.insert("png_warning".into(), json!(err_msg));
+                }
             }
         }
     }
@@ -251,6 +424,7 @@ pub fn export_all_deliverables(
     Ok(json!({
         "ok": true,
         "engine": "open-zebra-rust",
+        "domain": sched.meta.domain,
         "project_name": sched.meta.project_name,
         "start_date": sched.start_date,
         "end_date": sched.end_date,
@@ -295,42 +469,46 @@ pub fn mcp_tools_schema() -> Value {
         },
         {
             "name": "zebra_import_and_convert",
-            "description": "将任意 Microsoft Project 二进制源文件 (.mpp) 或 (.xml)、Oracle Primavera P6 (.xer，自动识别 GB18030/UTF-8 编码)、工程 Excel (.xlsx/.xls/.csv) 工期表、进度表 (.pdf) 或 JSON 直接导入 OpenZebra Rust 引擎；自动解析公式与层级并补齐 FS/SS+Lag 逻辑链，一键导出三图同轴高清 PNG/SVG、双代号时标网络图、原生分图层 AutoCAD .dxf、Project .xml 与施工方案《表3.1-1》。",
+            "description": "将任意 Microsoft Project (.mpp/.xml)、Oracle Primavera P6 (.xer)、Excel/CSV (.xlsx/.xls/.csv，支持负责角色/负责人、小数FTE人力、工作量列)、Mermaid (.mmd)、进度表 (.pdf) 或 JSON 导入 OpenZebra v3.0 Rust 引擎，按所属领域 (domain) 一键导出全套进度、人力与互通交付包。",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "input_file": {"type": "string", "description": "输入文件路径 (.mpp / .xer / .xlsx / .xls / .csv / .xml / .pdf / .json)"},
+                    "input_file": {"type": "string", "description": "输入文件路径 (.mpp / .xer / .xlsx / .xls / .csv / .mmd / .xml / .pdf / .json)"},
+                    "domain": {"type": "string", "description": "可选排期领域覆盖: construction | software | integration | research | general"},
                     "out_dir": {"type": "string", "description": "交付文件输出目录路径"},
-                    "auto_link": {"type": "boolean", "description": "若缺失前置关系是否自动推导施工逻辑链（默认 true）"}
+                    "auto_link": {"type": "boolean", "description": "若缺失前置关系是否自动推导逻辑链（默认 true）"}
                 },
                 "required": ["input_file", "out_dir"]
             }
         },
         {
             "name": "zebra_build_custom_schedule",
-            "description": "传入自定义工序列表（支持多级 WBS level、工程量÷日工效确定性算工期、1SS+5/2FS-1 速记搭接、单班人数与两班制、里程碑），精确计算 CPM 六时参数并生成横道图 + 双代号时标网络图 + 劳动力动态曲线 + AutoCAD .dxf + 方案第3章表3.1-1 全套交付文件。",
+            "description": "传入自定义项目排期与人力列表（支持五大领域 domain、多级 WBS level、负责角色/具体人名、小数 FTE 兼职人力、工作量(人天)÷人数自动算工期、1SS+5/2FS-1 速记搭接、里程碑），精确计算 CPM 六时参数并按领域生成全套交付文件。",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "project": {
                         "type": "object",
-                        "description": "包含 meta (project_name, start_date, owner_unit, builder_unit, contract_limit_days...) 与 tasks 数组的完整进度对象"
+                        "description": "包含 meta (domain, project_name, start_date, workweek_days, role_caps...) 与 tasks 数组的完整进度对象"
                     },
+                    "domain": {"type": "string", "description": "可选排期领域覆盖: construction | software | integration | research | general"},
                     "out_dir": {"type": "string", "description": "交付文件输出目录路径"},
-                    "view": {"type": "string", "description": "主视图模式: combo | gantt | network | labor"}
+                    "view": {"type": "string", "description": "主视图模式: roadmap | combo | gantt | network | labor"}
                 },
                 "required": ["project", "out_dir"]
             }
         },
         {
             "name": "zebra_mutate_schedule",
-            "description": "@数字员工 自然语言工程改图与一键削峰填谷工具：对已有进度文件 (.json/.mpp/.xer/.xlsx/.gzp) 执行中文工程指令（如『国庆停工7天』『把二衬工期压缩一半』『把开挖推迟5天』『混凝土红线设为5000并削峰填谷』『总工期压缩到210天』），自动重算 CPM、对比改前/改后工期与强度峰值，并导出全套图纸及方案第3、4章表格。",
+            "description": "@数字员工 自然语言改排期与双模式排人力引擎：对已有进度文件执行中文指令（支持『保死线零延误错峰+缺口清单』与『锁人数硬人力上限自动排队顺延算真实交付日』），自动重算 CPM 并按领域导出全套交付物。",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "input_file": {"type": "string", "description": "输入进度文件路径 (.json / .mpp / .xer / .xlsx / .xml / .gzp)"},
-                    "instruction": {"type": "string", "description": "中文工程改期指令（支持分号分隔多条复合指令）"},
-                    "level_category": {"type": "string", "description": "可选：额外执行一键削峰填谷的资源类别 (concrete | earthwork | rebar_steel | workers)"},
+                    "input_file": {"type": "string", "description": "输入进度文件路径 (.json / .mpp / .xer / .xlsx / .csv / .mmd / .xml / .gzp)"},
+                    "domain": {"type": "string", "description": "可选排期领域覆盖: construction | software | integration | research | general"},
+                    "instruction": {"type": "string", "description": "中文改期或排人力指令（支持分号分隔多条复合指令）"},
+                    "level_category": {"type": "string", "description": "可选：执行排人力/资源调平类别 (role:角色名 | role_all | workers | concrete | earthwork | rebar_steel)"},
+                    "level_mode": {"type": "string", "description": "排人力决策模式: zero_delay (模式①保死线零延误+缺口清单) | hard_cap_queue (模式②锁人数硬上限自动排队顺延算真实交付日)"},
                     "out_dir": {"type": "string", "description": "交付文件输出目录路径"}
                 },
                 "required": ["input_file", "instruction", "out_dir"]
@@ -338,12 +516,13 @@ pub fn mcp_tools_schema() -> Value {
         },
         {
             "name": "zebra_extract_subschedule",
-            "description": "从全场总控进度大表（如几百道工序的 Primavera P6 .xer 或 MS Project .mpp）按 WBS 分部序号、WBS 编码或关键词一键抽取独立《专项施工方案子进度计划》，自动锁定总控开工/完工里程碑红线并导出全套附图及第3、4章表格。",
+            "description": "从全场总控进度大表（.xer/.mpp/.xlsx/.json）按 WBS 序号、编码或关键词一键抽取独立子项目/专项排期计划，自动锁定总控里程碑红线并按领域导出交付包。",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "input_file": {"type": "string", "description": "总控进度计划文件路径 (.xer / .mpp / .xlsx / .xml / .json)"},
-                    "selector": {"type": "string", "description": "要抽取的 WBS 分部序号、WBS 编码（如 '2' 或 '1.2'）或分部名称关键词（如 '主洞'）"},
+                    "domain": {"type": "string", "description": "可选排期领域覆盖: construction | software | integration | research | general"},
+                    "selector": {"type": "string", "description": "要抽取的 WBS 分部/阶段序号、编码（如 '2' 或 '1.2'）或名称关键词"},
                     "lock_master_milestones": {"type": "boolean", "description": "是否自动锁定总控节点死线红线（默认 true）"},
                     "out_dir": {"type": "string", "description": "交付文件输出目录路径"}
                 },
@@ -352,12 +531,13 @@ pub fn mcp_tools_schema() -> Value {
         },
         {
             "name": "zebra_attach_boq",
-            "description": "将造价/预算 Excel 或 CSV《工程量清单 (BoQ)》一键智能语义匹配并批量挂载到进度计划对应工序上，自动核算月度施工强度、拌合站/机械台套数与混凝土砂石骨料月度供需平衡，导出全套图纸与第3、4章表格。",
+            "description": "将 Excel 或 CSV 清单 (BoQ) 一键智能语义匹配并批量挂载到进度计划对应任务上，自动核算月度强度与资源配置，导出全套交付物。",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "schedule_file": {"type": "string", "description": "进度计划文件路径 (.json / .mpp / .xer / .xlsx / .xml)"},
-                    "boq_file": {"type": "string", "description": "工程量清单文件路径 (.xlsx / .csv / .tsv / .json)"},
+                    "boq_file": {"type": "string", "description": "清单文件路径 (.xlsx / .csv / .tsv / .json)"},
+                    "domain": {"type": "string", "description": "可选排期领域覆盖: construction | software | integration | research | general"},
                     "replace_existing": {"type": "boolean", "description": "是否清空原有挂量后重新挂载（默认 false 追加合并）"},
                     "out_dir": {"type": "string", "description": "交付文件输出目录路径"}
                 },
@@ -370,7 +550,8 @@ pub fn mcp_tools_schema() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "input_file": {"type": "string", "description": "输入进度文件路径 (.json / .mpp / .xer / .xlsx / .mmd / .xml)"},
+                    "input_file": {"type": "string", "description": "输入进度文件路径 (.json / .mpp / .xer / .xlsx / .csv / .mmd / .xml)"},
+                    "domain": {"type": "string", "description": "可选排期领域覆盖: construction | software | integration | research | general"},
                     "action": {
                         "type": "string",
                         "description": "痛点工具动作: weather_derating | claim_tia | software_pert_sprint | bidding_audit | blind_bid | research_grant_audit | rush_order_countdown"
@@ -441,8 +622,7 @@ pub fn handle_mcp_tool_call(name: &str, arguments: &Value) -> Result<Value> {
             let mut proj =
                 generate_from_engineering_template(tid, pname, sdate, len_m, limit, false);
             if !dom_hint.trim().is_empty() {
-                proj.meta.domain =
-                    crate::domain_profiles::normalize_domain(dom_hint).to_string();
+                proj.meta.apply_domain_override(dom_hint);
             }
             let primary_view = if proj.meta.domain == "construction" {
                 "combo"
@@ -456,12 +636,22 @@ pub fn handle_mcp_tool_call(name: &str, arguments: &Value) -> Result<Value> {
                 .get("input_file")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| anyhow!("缺少必需参数 input_file"))?;
+            let dom_opt = arguments
+                .get("domain")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.trim().is_empty());
             let auto_link = arguments
                 .get("auto_link")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(true);
-            let (proj, rep) = import_schedule_file(Path::new(input_file), auto_link)?;
-            let mut res = export_all_deliverables(&proj, out_dir, "", "combo", true)?;
+            let (proj, rep) =
+                import_schedule_file_with_domain(Path::new(input_file), auto_link, dom_opt)?;
+            let primary_view = if proj.meta.domain == "construction" {
+                "combo"
+            } else {
+                "roadmap"
+            };
+            let mut res = export_all_deliverables(&proj, out_dir, "", primary_view, true)?;
             if let Some(obj) = res.as_object_mut() {
                 obj.insert("import_report".to_string(), rep);
             }
@@ -469,11 +659,24 @@ pub fn handle_mcp_tool_call(name: &str, arguments: &Value) -> Result<Value> {
         }
         "zebra_build_custom_schedule" => {
             let proj_val = arguments.get("project").unwrap_or(&Value::Null);
-            let proj = ScheduleProject::from_json(proj_val);
+            let mut proj = ScheduleProject::from_json(proj_val);
+            if let Some(dom) = arguments
+                .get("domain")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.trim().is_empty())
+            {
+                proj.meta.apply_domain_override(dom);
+            }
+            let default_view = if proj.meta.domain == "construction" {
+                "combo"
+            } else {
+                "roadmap"
+            };
             let view = arguments
                 .get("view")
                 .and_then(|v| v.as_str())
-                .unwrap_or("combo");
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or(default_view);
             export_all_deliverables(&proj, out_dir, "", view, true)
         }
         "zebra_mutate_schedule" => {
@@ -481,22 +684,42 @@ pub fn handle_mcp_tool_call(name: &str, arguments: &Value) -> Result<Value> {
                 .get("input_file")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| anyhow!("缺少必需参数 input_file"))?;
+            let dom_opt = arguments
+                .get("domain")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.trim().is_empty());
             let instruction = arguments
                 .get("instruction")
                 .and_then(|v| v.as_str())
                 .unwrap_or("");
-            let (mut proj, _) = import_schedule_file(Path::new(input_file), true)?;
+            let (mut proj, _) =
+                import_schedule_file_with_domain(Path::new(input_file), true, dom_opt)?;
             let mut_rep = if !instruction.trim().is_empty() {
                 mutate_schedule_by_instruction(&mut proj, instruction)?
             } else {
                 json!({"ok": true, "applied_count": 0})
             };
+            let level_mode = arguments
+                .get("level_mode")
+                .and_then(|v| v.as_str())
+                .unwrap_or("zero_delay");
             let lvl_rep = arguments
                 .get("level_category")
                 .and_then(|v| v.as_str())
                 .filter(|s| !s.trim().is_empty())
-                .map(|cat| level_resource_intensity(&mut proj, cat, None));
-            let mut res = export_all_deliverables(&proj, out_dir, "", "combo", true)?;
+                .map(|cat| {
+                    if level_mode == "hard_cap_queue" {
+                        level_manpower_hard_cap_queue(&mut proj, cat, None)
+                    } else {
+                        level_resource_intensity(&mut proj, cat, None)
+                    }
+                });
+            let primary_view = if proj.meta.domain == "construction" {
+                "combo"
+            } else {
+                "roadmap"
+            };
+            let mut res = export_all_deliverables(&proj, out_dir, "", primary_view, true)?;
             if let Some(obj) = res.as_object_mut() {
                 obj.insert("mutation_report".to_string(), mut_rep);
                 if let Some(lr) = lvl_rep {
@@ -510,6 +733,10 @@ pub fn handle_mcp_tool_call(name: &str, arguments: &Value) -> Result<Value> {
                 .get("input_file")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| anyhow!("缺少必需参数 input_file"))?;
+            let dom_opt = arguments
+                .get("domain")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.trim().is_empty());
             let selector = arguments
                 .get("selector")
                 .and_then(|v| v.as_str())
@@ -518,9 +745,15 @@ pub fn handle_mcp_tool_call(name: &str, arguments: &Value) -> Result<Value> {
                 .get("lock_master_milestones")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(true);
-            let (master_proj, _) = import_schedule_file(Path::new(input_file), true)?;
+            let (master_proj, _) =
+                import_schedule_file_with_domain(Path::new(input_file), true, dom_opt)?;
             let (sub_proj, sub_rep) = extract_wbs_subproject(&master_proj, selector, lock_ms)?;
-            let mut res = export_all_deliverables(&sub_proj, out_dir, "", "combo", true)?;
+            let primary_view = if sub_proj.meta.domain == "construction" {
+                "combo"
+            } else {
+                "roadmap"
+            };
+            let mut res = export_all_deliverables(&sub_proj, out_dir, "", primary_view, true)?;
             if let Some(obj) = res.as_object_mut() {
                 obj.insert("subschedule_report".to_string(), sub_rep);
             }
@@ -535,13 +768,23 @@ pub fn handle_mcp_tool_call(name: &str, arguments: &Value) -> Result<Value> {
                 .get("boq_file")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| anyhow!("缺少必需参数 boq_file"))?;
+            let dom_opt = arguments
+                .get("domain")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.trim().is_empty());
             let replace_ex = arguments
                 .get("replace_existing")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
-            let (mut proj, _) = import_schedule_file(Path::new(sched_file), true)?;
+            let (mut proj, _) =
+                import_schedule_file_with_domain(Path::new(sched_file), true, dom_opt)?;
             let boq_rep = import_and_attach_boq_file(&mut proj, Path::new(boq_file), replace_ex)?;
-            let mut res = export_all_deliverables(&proj, out_dir, "", "combo", true)?;
+            let primary_view = if proj.meta.domain == "construction" {
+                "combo"
+            } else {
+                "roadmap"
+            };
+            let mut res = export_all_deliverables(&proj, out_dir, "", primary_view, true)?;
             if let Some(obj) = res.as_object_mut() {
                 obj.insert("boq_match_report".to_string(), boq_rep.to_json_value());
             }
@@ -552,6 +795,10 @@ pub fn handle_mcp_tool_call(name: &str, arguments: &Value) -> Result<Value> {
                 .get("input_file")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| anyhow!("缺少必需参数 input_file"))?;
+            let dom_opt = arguments
+                .get("domain")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.trim().is_empty());
             let action = arguments
                 .get("action")
                 .and_then(|v| v.as_str())
@@ -560,7 +807,8 @@ pub fn handle_mcp_tool_call(name: &str, arguments: &Value) -> Result<Value> {
                 .get("apply_changes")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
-            let (mut proj, _) = import_schedule_file(Path::new(input_file), true)?;
+            let (mut proj, _) =
+                import_schedule_file_with_domain(Path::new(input_file), true, dom_opt)?;
             let tk_report = match action {
                 "weather_derating" => {
                     let s1 = arguments

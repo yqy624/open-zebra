@@ -9,7 +9,7 @@ use clap::{Parser, Subcommand};
 use serde_json::{json, Value};
 
 use open_zebra::http_service::serve_http;
-use open_zebra::importers::import_schedule_file;
+use open_zebra::importers::import_schedule_file_with_domain;
 use open_zebra::mcp_server::{export_all_deliverables, handle_mcp_tool_call, run_mcp_stdio_server};
 use open_zebra::models::ScheduleProject;
 use open_zebra::templates_lib::generate_from_engineering_template;
@@ -19,7 +19,7 @@ use open_zebra::EMBEDDED_WORKBENCH_HTML;
 #[command(
     name = "open-zebra",
     version,
-    about = "OpenZebra (开源斑马级施工进度 Rust 引擎): MS Project(.mpp/.xml)/Excel(.xlsx) -> 1:1 WBS横道图 + 国标双代号时标网络图 + 劳动力曲线 + 原生300DPI PNG + AutoCAD DXF + 施工方案表3.1-1"
+    about = "OpenZebra v3.0 (全行业通用排工期·排人力·排资源纯 Rust 引擎): 一套零依赖单文件离线双核引擎，打通软件/AI研发、政企招投标、科研立项、制造运营与工程施工五大领域（支持 MS Project .mpp/.xml、Primavera P6 .xer、Excel/CSV、Mermaid .mmd、AutoCAD .dxf、双模式排人力与 MCP 服务）"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -28,7 +28,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// 将工作台或引擎导出的 SVG 等比排入横向图纸，生成单页矢量 PDF
+    /// 将工作台或引擎导出的 SVG 等比排入横向版面，生成单页矢量 PDF
     Pdf {
         input: PathBuf,
         #[arg(short, long)]
@@ -36,11 +36,11 @@ enum Commands {
         #[arg(long, default_value = "A3", value_parser = ["A0","A1","A2","A3","A4"])]
         paper: String,
     },
-    /// 按五大并列项目域（工程横道图/软件AI/政企招投标/科研课题/通用排期）母板自动生成全套进度、人力与资源交付包
+    /// 按五大并列项目域（软件AI/政企招投标/科研课题/通用制造运营/工程施工）母板自动生成全套排期、人力与资源交付包
     Template {
         #[arg(long, default_value = "")]
         domain: String,
-        #[arg(long = "type", default_value = "tunnel")]
+        #[arg(long = "type", default_value = "")]
         template_type: String,
         #[arg(long, default_value = "")]
         name: String,
@@ -55,22 +55,26 @@ enum Commands {
         #[arg(long = "no-png")]
         no_png: bool,
     },
-    /// 导入任意 MS Project (.mpp/.xml)、Excel (.xlsx/.xls/.csv) 或进度表 PDF 并导出全套图纸与 CAD .dxf
+    /// 导入任意 MS Project (.mpp/.xml)、P6 (.xer)、Excel/CSV (.xlsx/.xls/.csv)、Mermaid (.mmd) 或 PDF 并按领域导出全套交付物
     Import {
         input_file: PathBuf,
         #[arg(long = "out-dir")]
         out_dir: PathBuf,
+        #[arg(long, default_value = "")]
+        domain: String,
         #[arg(long = "no-auto-link")]
         no_auto_link: bool,
         #[arg(long = "no-png")]
         no_png: bool,
     },
-    /// 从 OpenZebra JSON 工程文件导出全套交付物
+    /// 从 OpenZebra JSON 项目文件按领域导出全套交付物
     Export {
         json_file: PathBuf,
         #[arg(long = "out-dir")]
         out_dir: PathBuf,
-        #[arg(long, default_value = "combo")]
+        #[arg(long, default_value = "")]
+        domain: String,
+        #[arg(long, default_value = "")]
         view: String,
         #[arg(long = "no-png")]
         no_png: bool,
@@ -95,35 +99,41 @@ enum Commands {
         #[arg(long = "args-json", default_value = "")]
         args_json: String,
     },
-    /// @数字员工 自然语言改图或一键削峰填谷并导出全套交付物
+    /// @数字员工 自然语言改排期、双模式排人力（零延误错峰 / 硬人力上限排队顺延）并按领域导出交付物
     Mutate {
         input_file: PathBuf,
         #[arg(short = 'i', long = "instruction")]
         instruction: String,
         #[arg(long = "out-dir")]
         out_dir: PathBuf,
+        #[arg(long, default_value = "")]
+        domain: String,
         #[arg(long = "no-png")]
         no_png: bool,
     },
-    /// 从总控进度大表 (.xer/.mpp/.xlsx) 按 WBS 一键抽取专项施工方案子计划
+    /// 从总控进度大表 (.xer/.mpp/.xlsx/.json) 按 WBS 一键抽取子项目排期计划
     Subnet {
         input_file: PathBuf,
         #[arg(short = 's', long = "selector")]
         selector: String,
         #[arg(long = "out-dir")]
         out_dir: PathBuf,
+        #[arg(long, default_value = "")]
+        domain: String,
         #[arg(long = "no-lock")]
         no_lock: bool,
         #[arg(long = "no-png")]
         no_png: bool,
     },
-    /// 导入 Excel/CSV《工程量清单 (BoQ)》自动匹配挂载工程量并重算强度与资源表
+    /// 导入 Excel/CSV 清单 (BoQ) 自动匹配挂载工程量/规模指标并重算强度与资源表
     Boq {
         schedule_file: PathBuf,
         #[arg(long = "boq")]
         boq_file: PathBuf,
         #[arg(long = "out-dir")]
         out_dir: PathBuf,
+        #[arg(long, default_value = "")]
+        domain: String,
         #[arg(long = "replace")]
         replace: bool,
         #[arg(long = "no-png")]
@@ -158,8 +168,19 @@ fn main() -> Result<()> {
             out_dir,
             no_png,
         }) => {
+            let effective_type = if !template_type.trim().is_empty() {
+                template_type.trim().to_string()
+            } else {
+                match domain.trim().to_ascii_lowercase().as_str() {
+                    "software" | "ai" | "dev" | "rd" => "ai_agent".to_string(),
+                    "integration" | "gov" | "bidding" => "smart_campus".to_string(),
+                    "research" | "nsfc" | "academic" => "nsfc_topic".to_string(),
+                    "general" | "mfg" | "ops" | "event" => "mfg_order".to_string(),
+                    _ => "tunnel".to_string(),
+                }
+            };
             let mut proj = generate_from_engineering_template(
-                &template_type,
+                &effective_type,
                 &name,
                 &start,
                 length,
@@ -167,8 +188,7 @@ fn main() -> Result<()> {
                 false,
             );
             if !domain.trim().is_empty() {
-                proj.meta.domain =
-                    open_zebra::domain_profiles::normalize_domain(&domain).to_string();
+                proj.meta.apply_domain_override(&domain);
             }
             let primary_view = if proj.meta.domain == "construction" {
                 "combo"
@@ -181,11 +201,19 @@ fn main() -> Result<()> {
         Some(Commands::Import {
             input_file,
             out_dir,
+            domain,
             no_auto_link,
             no_png,
         }) => {
-            let (proj, rep) = import_schedule_file(&input_file, !no_auto_link)?;
-            let mut res = export_all_deliverables(&proj, &out_dir, "", "combo", !no_png)?;
+            let dom_opt = (!domain.trim().is_empty()).then_some(domain.as_str());
+            let (proj, rep) =
+                import_schedule_file_with_domain(&input_file, !no_auto_link, dom_opt)?;
+            let primary_view = if proj.meta.domain == "construction" {
+                "combo"
+            } else {
+                "roadmap"
+            };
+            let mut res = export_all_deliverables(&proj, &out_dir, "", primary_view, !no_png)?;
             if let Some(obj) = res.as_object_mut() {
                 obj.insert("import_report".to_string(), rep);
             }
@@ -194,13 +222,24 @@ fn main() -> Result<()> {
         Some(Commands::Export {
             json_file,
             out_dir,
+            domain,
             view,
             no_png,
         }) => {
             let txt = fs::read_to_string(&json_file)?;
             let val: Value = serde_json::from_str(&txt)?;
-            let proj = ScheduleProject::from_json(&val);
-            let res = export_all_deliverables(&proj, &out_dir, "", &view, !no_png)?;
+            let mut proj = ScheduleProject::from_json(&val);
+            if !domain.trim().is_empty() {
+                proj.meta.apply_domain_override(&domain);
+            }
+            let eff_view = if !view.trim().is_empty() {
+                view.as_str()
+            } else if proj.meta.domain == "construction" {
+                "combo"
+            } else {
+                "roadmap"
+            };
+            let res = export_all_deliverables(&proj, &out_dir, "", eff_view, !no_png)?;
             println!("{}", serde_json::to_string_pretty(&res)?);
         }
         Some(Commands::BundleHtml { output }) => {
@@ -243,11 +282,18 @@ fn main() -> Result<()> {
             input_file,
             instruction,
             out_dir,
+            domain,
             no_png,
         }) => {
-            let (mut proj, _) = import_schedule_file(&input_file, true)?;
+            let dom_opt = (!domain.trim().is_empty()).then_some(domain.as_str());
+            let (mut proj, _) = import_schedule_file_with_domain(&input_file, true, dom_opt)?;
             let rep = open_zebra::nl_mutator::mutate_schedule_by_instruction(&mut proj, &instruction)?;
-            let mut res = export_all_deliverables(&proj, &out_dir, "", "combo", !no_png)?;
+            let primary_view = if proj.meta.domain == "construction" {
+                "combo"
+            } else {
+                "roadmap"
+            };
+            let mut res = export_all_deliverables(&proj, &out_dir, "", primary_view, !no_png)?;
             if let Some(obj) = res.as_object_mut() {
                 obj.insert("mutation_report".to_string(), rep);
             }
@@ -257,13 +303,20 @@ fn main() -> Result<()> {
             input_file,
             selector,
             out_dir,
+            domain,
             no_lock,
             no_png,
         }) => {
-            let (master, _) = import_schedule_file(&input_file, true)?;
+            let dom_opt = (!domain.trim().is_empty()).then_some(domain.as_str());
+            let (master, _) = import_schedule_file_with_domain(&input_file, true, dom_opt)?;
             let (sub_proj, rep) =
                 open_zebra::master_subnet::extract_wbs_subproject(&master, &selector, !no_lock)?;
-            let mut res = export_all_deliverables(&sub_proj, &out_dir, "", "combo", !no_png)?;
+            let primary_view = if sub_proj.meta.domain == "construction" {
+                "combo"
+            } else {
+                "roadmap"
+            };
+            let mut res = export_all_deliverables(&sub_proj, &out_dir, "", primary_view, !no_png)?;
             if let Some(obj) = res.as_object_mut() {
                 obj.insert("subschedule_report".to_string(), rep);
             }
@@ -273,12 +326,19 @@ fn main() -> Result<()> {
             schedule_file,
             boq_file,
             out_dir,
+            domain,
             replace,
             no_png,
         }) => {
-            let (mut proj, _) = import_schedule_file(&schedule_file, true)?;
+            let dom_opt = (!domain.trim().is_empty()).then_some(domain.as_str());
+            let (mut proj, _) = import_schedule_file_with_domain(&schedule_file, true, dom_opt)?;
             let rep = open_zebra::boq_matcher::import_and_attach_boq_file(&mut proj, &boq_file, replace)?;
-            let mut res = export_all_deliverables(&proj, &out_dir, "", "combo", !no_png)?;
+            let primary_view = if proj.meta.domain == "construction" {
+                "combo"
+            } else {
+                "roadmap"
+            };
+            let mut res = export_all_deliverables(&proj, &out_dir, "", primary_view, !no_png)?;
             if let Some(obj) = res.as_object_mut() {
                 obj.insert("boq_match_report".to_string(), rep.to_json_value());
             }

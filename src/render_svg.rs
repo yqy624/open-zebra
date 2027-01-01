@@ -2430,6 +2430,7 @@ pub fn render_schedule_svg(
                     r##"<g class="roadmap-card svg-task-hit" data-task-seq="{}" opacity="{:.2}">"##,
                     ct.seq, op
                 ));
+                let fte_val = ct.effective_registered_fte();
                 out.push(format!(
                     "<title>[{}] {}｜{}｜{}~{} ({}d)｜投入{}人</title>",
                     ct.seq,
@@ -2438,7 +2439,7 @@ pub fn render_schedule_svg(
                     ct.start_date,
                     ct.end_date,
                     ct.duration,
-                    ct.total_registered_workers
+                    fmt_g(fte_val)
                 ));
                 out.push(format!(
                     r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="5" fill="{}" stroke="{}" stroke-width="{}"/>"##,
@@ -2450,27 +2451,64 @@ pub fn render_schedule_svg(
                     border_c,
                     if ct.is_critical { "1.8" } else { "1.2" }
                 ));
-                let card_txt = if ct.total_registered_workers > 0 {
-                    format!(
-                        "{} ({}d·{}人)",
-                        slice_chars(&ct.name, 14),
-                        ct.duration,
-                        ct.total_registered_workers
-                    )
+                let badge = if fte_val > 0.0 {
+                    format!(" ({}d·{}人)", ct.duration, fmt_g(fte_val))
                 } else {
-                    format!("{} ({}d)", slice_chars(&ct.name, 15), ct.duration)
+                    format!(" ({}d)", ct.duration)
                 };
-                if bw >= 96.0 {
-                    let max_ch = ((bw - 14.0) / 10.6).floor().max(4.0) as usize;
+                let px_of = |s: &str| -> f64 {
+                    s.chars().map(|c| if c.is_ascii() { 5.7 } else { 9.8 }).sum()
+                };
+                let trim_clean = |s: &str, budget_px: f64| -> String {
+                    if px_of(s) <= budget_px {
+                        return s.to_string();
+                    }
+                    let mut acc = String::new();
+                    let mut w = 0.0;
+                    for ch in s.chars() {
+                        let cw = if ch.is_ascii() { 5.7 } else { 9.8 };
+                        if w + cw + 9.8 > budget_px {
+                            break;
+                        }
+                        acc.push(ch);
+                        w += cw;
+                    }
+                    // Strip trailing unmatched opening parenthesis/bracket or punctuation so half-brackets like `(RA` never appear
+                    if let Some(open_idx) = acc.rfind(['(', '（', '[', '【']) {
+                        let tail = &acc[open_idx..];
+                        if !tail.contains([')', '）', ']', '】']) {
+                            acc.truncate(open_idx);
+                        }
+                    }
+                    let cleaned = acc.trim_end_matches(['、', '，', ',', '·', '-', ' ']);
+                    if cleaned.is_empty() {
+                        format!("{}…", slice_chars(s, 2))
+                    } else {
+                        format!("{}…", cleaned)
+                    }
+                };
+                let avail_px = bw - 12.0;
+                let badge_px = px_of(&badge);
+                if avail_px >= badge_px + 34.0 {
+                    let head = trim_clean(&ct.name, avail_px - badge_px);
+                    let card_txt = format!("{}{}", head, badge);
                     out.push(format!(
                         r##"<text x="{:.1}" y="{:.1}" font-size="9.4" font-weight="700" fill="#0f172a">{}</text>"##,
                         bx + 6.0,
                         by + 15.5,
-                        xml_escape(&slice_chars(&card_txt, max_ch))
+                        xml_escape(&card_txt)
+                    ));
+                } else if bw >= 62.0 {
+                    let head = trim_clean(&ct.name, avail_px);
+                    out.push(format!(
+                        r##"<text x="{:.1}" y="{:.1}" font-size="9.2" font-weight="700" fill="#0f172a">{}</text>"##,
+                        bx + 6.0,
+                        by + 15.5,
+                        xml_escape(&head)
                     ));
                 } else {
                     let right_room = (frame_x + frame_w) - (bx + bw);
-                    let short_t = slice_chars(&ct.name, 9);
+                    let short_t = trim_clean(&ct.name, 96.0);
                     if right_room >= 98.0 {
                         out.push(format!(
                             r##"<text x="{:.1}" y="{:.1}" font-size="9.0" font-weight="600" fill="#0f172a">{}</text>"##,
@@ -2566,9 +2604,10 @@ pub fn render_schedule_svg(
             cy_f - 1.0
         ));
         out.push(format!(
-            r##"<text x="{:.1}" y="{:.1}" font-size="10.5" fill="#000000">分部汇总</text>"##,
+            r##"<text x="{:.1}" y="{:.1}" font-size="10.5" fill="#000000">{}</text>"##,
             lx0 + 235.0,
-            cy_f - 1.0
+            cy_f - 1.0,
+            if sched.meta.domain == "construction" { "分部汇总" } else { "阶段汇总" }
         ));
         out.push(format!(
             r##"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-size="10.5" fill="#000000">第 1 页</text>"##,
@@ -2649,13 +2688,16 @@ pub fn render_schedule_svg(
             nx,
             cur_y + 15.0
         ));
+        let is_const_dom = sched.meta.domain == "construction";
         out.push(format!(
-            r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">（1）本工程计划开工日期为 {}，计划完工日期为 {}，计划总工期 {} 日历天。</text>"##,
+            r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">（1）{}计划开始日期为 {}，计划完成日期为 {}，总周期 {} 日历天（净 {} 工作日）。</text>"##,
             nx + 36.0,
             cur_y + 15.0,
+            if is_const_dom { "本工程" } else { "本项目" },
             sched.start_date,
             sched.end_date,
-            sched.total_calendar_days
+            sched.total_calendar_days,
+            sched.total_work_days
         ));
         out.push(format!(
             r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">（2）关键线路：{}。</text>"##,
@@ -2664,9 +2706,14 @@ pub fn render_schedule_svg(
             xml_escape(&crit_chain)
         ));
         out.push(format!(
-            r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">（3）本图依据 JGJ/T 121《工程网络计划技术规程》编制；箭线上方为工序名称，下方为工期(d)，波形线括号内为自由时差(d)。</text>"##,
+            r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">{}</text>"##,
             nx + 36.0,
-            cur_y + 49.5
+            cur_y + 49.5,
+            if is_const_dom {
+                "（3）本图依据 JGJ/T 121《工程网络计划技术规程》编制；箭线上方为工序名称，下方为工期(d)，波形线括号内为自由时差(d)。"
+            } else {
+                "（3）本图由 OpenZebra 确定性关键路径(CPM)与角色人力负荷引擎自动排算；红线表示零时差关键路径，波形线表示自由浮动时差(d)。"
+            }
         ));
 
         if has_stamp {
@@ -2694,9 +2741,10 @@ pub fn render_schedule_svg(
                 xml_escape(&sched.meta.approver)
             ));
             out.push(format!(
-                r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">图号：{}    日期：{}</text>"##,
+                r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#000000">{}：{}    日期：{}</text>"##,
                 sx0 + 10.0,
                 cur_y + 47.0,
+                if is_const_dom { "图号" } else { "编号" },
                 xml_escape(&sched.meta.drawing_no),
                 today_iso
             ));

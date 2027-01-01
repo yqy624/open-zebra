@@ -273,6 +273,8 @@ pub fn extract_wbs_subproject(
             fixed_start: fixed_s,
             role: raw_t.role.clone(),
             workers_per_shift: raw_t.workers_per_shift,
+            workers_fte: raw_t.workers_fte,
+            effort_person_days: raw_t.effort_person_days,
             shifts: raw_t.shifts,
             equipment: raw_t.equipment.clone(),
             progress_pct: raw_t.progress_pct,
@@ -284,8 +286,15 @@ pub fn extract_wbs_subproject(
         });
     }
 
+    let is_const =
+        crate::domain_profiles::normalize_domain(&master.meta.domain) == "construction";
+    let sub_suffix = if is_const {
+        "专项施工进度计划"
+    } else {
+        "专项排期子计划"
+    };
     let mut sub_meta = ProjectMeta {
-        project_name: format!("{} · {}专项施工进度计划", master.meta.project_name, clean_branch),
+        project_name: format!("{} · {}{}", master.meta.project_name, clean_branch, sub_suffix),
         start_date: branch_start.clone(),
         contract_limit_days: if lock_master_milestones {
             branch_cal_days

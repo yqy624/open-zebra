@@ -319,14 +319,17 @@ pub fn export_schedule_dxf(
     } else {
         (520.0 / (disp_horizon as f64)).max(0.85)
     };
+    let is_const =
+        crate::domain_profiles::normalize_domain(&sched.meta.domain) == "construction";
     let (top_spans, bot_cells, _, _) = build_calendar_tiers(&mut cal, disp_horizon);
 
+    let qty_hdr = if is_const { "工程量" } else { "规模/指标" };
     let cols_mm: &[(&str, f64)] = &[
         ("标识号", 18.0),
         ("大纲数字", 26.0),
         ("任务名称", 104.0),
         ("单位", 18.0),
-        ("工程量", 26.0),
+        (qty_hdr, 26.0),
         ("工期", 24.0),
         ("开始时间", 38.0),
         ("完成时间", 38.0),
@@ -1285,17 +1288,18 @@ pub fn export_schedule_dxf(
         false,
     );
     let today_iso = Local::now().format("%Y-%m-%d").to_string();
-    dxf.text(
-        nx,
-        margin + 3.5,
-        &format!(
+    let std_line = if is_const {
+        format!(
             "      (3) 依据 JGJ/T 121 规程编制   图号: {}   日期: {}",
             sched.meta.drawing_no, today_iso
-        ),
-        2.7,
-        "9_TEXT_NOTES",
-        false,
-    );
+        )
+    } else {
+        format!(
+            "      (3) CPM 关键路径进度排期   编号: {}   日期: {}",
+            sched.meta.drawing_no, today_iso
+        )
+    };
+    dxf.text(nx, margin + 3.5, &std_line, 2.7, "9_TEXT_NOTES", false);
 
     fs::write(out_path, dxf.dumps())?;
     Ok(out_path.to_path_buf())

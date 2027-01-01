@@ -1,6 +1,6 @@
 {
   "name": "open-zebra",
-  "version": "2.9.0",
-  "description": "Pure-Rust multi-domain project timeline, manpower & resource scheduling engine (v2.9): 5 parallel domains + Practitioner Pain-Point Toolkits (Construction TIA Claims, Software PERT P85 & Sprints, Bidding Blind-Bid Anonymizer, Research Grant 12m/yr & Budget Narrative, Mfg BOM Kitting & Rush Order T-Minus) + Mermaid Gantt/Jira CSV/iCalendar .ics + 7 MCP tools.",
+  "version": "3.0.0",
+  "description": "Universal pure-Rust zero-dependency project timeline, team manpower & resource scheduling engine (v3.0): unites Software/AI R&D, Gov/Enterprise Bidding, Scientific Research, Manufacturing/Ops & Construction with dual manpower leveling modes (zero-delay gap list + hard-cap resource-constrained auto-queueing), fractional FTE & person collision checks, 2027 statutory holidays, .mpp/.xer/.gzp/.xlsx/.mmd/.ics/.dxf interop & 7 MCP tools.",
   "mcpServers": "./mcp.json"
 }

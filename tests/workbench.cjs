@@ -637,6 +637,103 @@ const path = require('node:path');
     assert.ok(await p.locator('.nl-command-bar').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     await p.setViewportSize({ width: 1500, height: 900 });
 
+    // === Verify v3.0.0 Domain De-Worksite Polish, Inline Assignee/Fractional FTE, Effort->Duration, 2027 Holidays & Hard-Cap Auto-Queue ===
+    // 1) Switch to Software domain: verify crane watermark hidden, modern SVG shown, dual KPI workdays, dynamic copy & clean roadmap cards
+    await p.click('.domain-tab[data-domain="software"]');
+    assert.ok(await p.locator('#kpiCraneSvg').evaluate(el => el.hasAttribute('hidden')));
+    assert.ok(await p.locator('#kpiModernSvg').evaluate(el => !el.hasAttribute('hidden')));
+    assert.equal(await p.textContent('#lblBtnAddTask'), '新增任务');
+    assert.equal(await p.textContent('#drawingsTitle'), '视图与路线图预览');
+    assert.ok(await p.isVisible('#kpiWorkDaysSub'));
+    assert.match(await p.textContent('#kpiWorkDaysSub'), /净 \d+ 工作日/);
+    const swRoadmapSvg = await p.innerHTML('#svgViewport');
+    assert.ok(!swRoadmapSvg.includes('混合检索(RA ('), 'roadmap card must never leave half-open parenthesis before badge');
+
+    // 2) Default Gantt split-table view directly exposes editable Role/Assignee & Workers alongside Gantt bars + Effort ÷ FTE = Duration linkage
+    await p.click('#showTimeline');
+    const firstLeafRow = p.locator('#gridTbody tr:has([data-col="role"]:not([disabled]))').first();
+    assert.ok(await firstLeafRow.locator('[data-col="role"]').isVisible());
+    assert.ok(await firstLeafRow.locator('[data-col="workers"]').isVisible());
+    assert.ok(await firstLeafRow.locator('.timeline .bar').isVisible());
+    await firstLeafRow.locator('[data-col="role"]').fill('张三');
+    await firstLeafRow.locator('[data-col="role"]').dispatchEvent('change');
+    await firstLeafRow.locator('[data-col="workers"]').fill('0.5');
+    await firstLeafRow.locator('[data-col="workers"]').dispatchEvent('change');
+    // Switch briefly to full table to type "4人天" in quantity column, then back to Gantt view to test changing workers auto-recalculates duration
+    await p.click('#showAll');
+    await firstLeafRow.locator('[data-col="qty"]').fill('4人天');
+    await firstLeafRow.locator('[data-col="qty"]').dispatchEvent('change');
+    assert.equal(await firstLeafRow.locator('[data-col="dur"]').inputValue(), '8'); // 4 person-days ÷ 0.5 FTE = 8 workdays
+    await p.click('#showTimeline');
+    await firstLeafRow.locator('[data-col="workers"]').fill('2');
+    await firstLeafRow.locator('[data-col="workers"]').dispatchEvent('change');
+    assert.equal(await firstLeafRow.locator('[data-col="dur"]').inputValue(), '2'); // 4 person-days ÷ 2 FTE = 2 workdays
+
+    // 3) Import CSV in Software mode: must stay in Software domain (no jump to construction) and preserve Role + fractional FTE (0.5 / 0.8)
+    const v30Csv = [
+      '任务名称,工期,前置,负责角色,人数',
+      'Sprint启动会,1,,产品/PM,1',
+      '核心支付网关,10,1,后端架构,2',
+      '核心账务引擎,10,1,后端架构,2',
+      '兼职巡检脚本A,10,1,张三,0.5',
+      '兼职巡检脚本B,10,1,张三,0.8'
+    ].join('\n');
+    await p.setInputFiles('#fileImportInput', {
+      name: 'team_sprint_v30.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(v30Csv, 'utf8')
+    });
+    await p.waitForFunction(() => document.querySelectorAll('#gridTbody tr').length === 5);
+    assert.equal(await p.getAttribute('.domain-tab[data-domain="software"]', 'aria-pressed'), 'true');
+    assert.ok(await p.locator('#kpiCraneSvg').evaluate(el => el.hasAttribute('hidden')));
+    assert.equal(await p.locator('#gridTbody tr').nth(1).locator('[data-col="role"]').inputValue(), '后端架构');
+    assert.equal(await p.locator('#gridTbody tr').nth(3).locator('[data-col="role"]').inputValue(), '张三');
+    assert.equal(await p.locator('#gridTbody tr').nth(3).locator('[data-col="workers"]').inputValue(), '0.5');
+    assert.equal(await p.locator('#gridTbody tr').nth(4).locator('[data-col="workers"]').inputValue(), '0.8');
+
+    // 4) Work Calendar dialog: domain-clean title + 1-click 2027 China statutory holidays & makeup workdays preset (idempotent merge)
+    await p.click('#controlOpen');
+    assert.equal(await p.textContent('#ctrlTitleStrong'), '项目工作日历与基线偏差');
+    await p.click('#btnClearHolidays');
+    assert.equal((await p.inputValue('#breaks')).trim(), '');
+    await p.click('#btnPreset2027Shift');
+    const breaksOnce = (await p.inputValue('#breaks')).trim();
+    assert.match(breaksOnce, /2027-10-01~2027-10-07/);
+    assert.match(breaksOnce, /\+2027-10-09/);
+    await p.click('#btnPreset2027Shift');
+    assert.equal((await p.inputValue('#breaks')).trim(), breaksOnce); // Idempotent!
+    await p.click('#btnClearHolidays');
+    await p.click('#ctrlApply');
+
+    // 5) Dual-Mode Manpower Leveling: Individual collision ("分身撞车") + Mode 1 Gap List (TF=0) + Mode 2 Hard-Cap Auto-Queue + Ctrl+Z Undo
+    const preQueueDays = await days();
+    await p.click('#roleOpen');
+    assert.match(await p.textContent('#roleTbody'), /分身撞车/); // 张三 0.5 + 0.8 = 1.3 FTE > 1.0!
+    const capInput = p.locator('#roleTbody input[aria-label="后端架构并发人数上限"]');
+    await capInput.fill('2');
+    await capInput.dispatchEvent('change');
+    // Mode 1: Lock deadline -> TF=0 critical parallel tasks cannot shift without delay, must output 《人力缺口协调清单》
+    await p.click('#btnLevelRoles');
+    assert.equal(await days(), preQueueDays);
+    assert.ok(await p.isVisible('#roleLevelLog'));
+    assert.match(await p.textContent('#roleLevelLog'), /人力缺口协调清单/);
+    // Mode 2: Lock headcount hard cap -> auto-queues colliding tasks (both 后端架构<=2 and 张三<=1), extends finish date to true deliverable date
+    await p.click('#btnQueueHardCapRoles');
+    const postQueueDays = await days();
+    assert.notEqual(postQueueDays, preQueueDays);
+    assert.match(await p.textContent('#roleLevelLog'), /真实可交付日为/);
+    assert.match(await p.textContent('#roleSummary'), /负荷受控/);
+    await p.keyboard.press('Escape');
+    // Ctrl+Z undo restores original parallel schedule cleanly
+    await p.keyboard.press('Control+z');
+    assert.equal(await days(), preQueueDays);
+
+    // 6) 375px mobile viewport in Software mode (with show-manpower active on desktop) must still have zero horizontal overflow
+    await p.setViewportSize({ width: 375, height: 812 });
+    assert.ok(await p.locator('.table-wrapper').evaluate(el => el.scrollWidth <= el.clientWidth));
+    await p.setViewportSize({ width: 1500, height: 900 });
+
     assert.deepEqual(errors,[]);
+    console.log('WORKBENCH_E2E_PASSED');
   } finally { await browser.close(); }
 })();

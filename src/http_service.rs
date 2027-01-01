@@ -9,8 +9,8 @@ use std::thread;
 use anyhow::Result;
 use serde_json::{json, Value};
 
-use crate::cpm::{compute_schedule, level_resource_intensity};
-use crate::importers::import_schedule_file;
+use crate::cpm::{compute_schedule, level_manpower_hard_cap_queue, level_resource_intensity};
+use crate::importers::import_schedule_file_with_domain;
 use crate::master_subnet::extract_wbs_subproject;
 use crate::mcp_server::export_all_deliverables;
 use crate::models::ScheduleProject;
@@ -162,7 +162,11 @@ fn handle_client(mut stream: TcpStream) {
         if route.ends_with("/import") {
             let target = qs.get("file").map(|s| s.trim()).unwrap_or("");
             let auto_link = qs.get("auto_link").map(|s| s.as_str()) != Some("0");
-            match import_schedule_file(Path::new(target), auto_link) {
+            let dom_opt = qs
+                .get("domain")
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty());
+            match import_schedule_file_with_domain(Path::new(target), auto_link, dom_opt) {
                 Ok((proj, rep)) => {
                     let sched = compute_schedule(&proj);
                     send_json(
@@ -192,7 +196,14 @@ fn handle_client(mut stream: TcpStream) {
                 .get("length")
                 .and_then(|s| s.parse::<f64>().ok())
                 .unwrap_or(600.0);
-            let proj = generate_from_engineering_template(tid, name, start, length, 0, false);
+            let mut proj = generate_from_engineering_template(tid, name, start, length, 0, false);
+            if let Some(dom) = qs
+                .get("domain")
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+            {
+                proj.meta.apply_domain_override(dom);
+            }
             let sched = compute_schedule(&proj);
             send_json(
                 &mut stream,
@@ -217,9 +228,25 @@ fn handle_client(mut stream: TcpStream) {
         let body: Value = serde_json::from_slice(&body_bytes).unwrap_or_else(|_| json!({}));
         if route.ends_with("/compute") {
             let proj_val = body.get("project").unwrap_or(&body);
-            let proj = ScheduleProject::from_json(proj_val);
+            let mut proj = ScheduleProject::from_json(proj_val);
+            if let Some(dom) = body
+                .get("domain")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.trim().is_empty())
+            {
+                proj.meta.apply_domain_override(dom);
+            }
             let sched = compute_schedule(&proj);
-            let view = body.get("view").and_then(|v| v.as_str()).unwrap_or("combo");
+            let default_view = if proj.meta.domain == "construction" {
+                "combo"
+            } else {
+                "roadmap"
+            };
+            let view = body
+                .get("view")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or(default_view);
             let svg = render_schedule_svg(&sched, None, view, 0);
             send_json(
                 &mut stream,
@@ -230,12 +257,19 @@ fn handle_client(mut stream: TcpStream) {
         }
         if route.ends_with("/export") {
             let proj_val = body.get("project").unwrap_or(&body);
-            let proj = ScheduleProject::from_json(proj_val);
+            let mut proj = ScheduleProject::from_json(proj_val);
+            if let Some(dom) = body
+                .get("domain")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.trim().is_empty())
+            {
+                proj.meta.apply_domain_override(dom);
+            }
             let out_dir = body
                 .get("out_dir")
                 .and_then(|v| v.as_str())
                 .unwrap_or("./open-zebra-out");
-            let view = body.get("view").and_then(|v| v.as_str()).unwrap_or("combo");
+            let view = body.get("view").and_then(|v| v.as_str()).unwrap_or("");
             match export_all_deliverables(&proj, Path::new(out_dir), "", view, true) {
                 Ok(res) => send_json(&mut stream, 200, &res),
                 Err(e) => send_json(
@@ -249,6 +283,13 @@ fn handle_client(mut stream: TcpStream) {
         if route.ends_with("/mutate") {
             let proj_val = body.get("project").unwrap_or(&body);
             let mut proj = ScheduleProject::from_json(proj_val);
+            if let Some(dom) = body
+                .get("domain")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.trim().is_empty())
+            {
+                proj.meta.apply_domain_override(dom);
+            }
             let instruction = body.get("instruction").and_then(|v| v.as_str()).unwrap_or("");
             match mutate_schedule_by_instruction(&mut proj, instruction) {
                 Ok(rep) => {
@@ -275,9 +316,24 @@ fn handle_client(mut stream: TcpStream) {
         if route.ends_with("/level") {
             let proj_val = body.get("project").unwrap_or(&body);
             let mut proj = ScheduleProject::from_json(proj_val);
+            if let Some(dom) = body
+                .get("domain")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.trim().is_empty())
+            {
+                proj.meta.apply_domain_override(dom);
+            }
             let cat = body.get("category").and_then(|v| v.as_str()).unwrap_or("auto");
             let rl = body.get("redline").and_then(|v| v.as_f64());
-            let rep = level_resource_intensity(&mut proj, cat, rl);
+            let mode = body
+                .get("mode")
+                .and_then(|v| v.as_str())
+                .unwrap_or("zero_delay");
+            let rep = if mode == "hard_cap_queue" {
+                level_manpower_hard_cap_queue(&mut proj, cat, rl)
+            } else {
+                level_resource_intensity(&mut proj, cat, rl)
+            };
             let sched = compute_schedule(&proj);
             send_json(
                 &mut stream,
@@ -293,7 +349,14 @@ fn handle_client(mut stream: TcpStream) {
         }
         if route.ends_with("/subnet") {
             let proj_val = body.get("project").unwrap_or(&body);
-            let proj = ScheduleProject::from_json(proj_val);
+            let mut proj = ScheduleProject::from_json(proj_val);
+            if let Some(dom) = body
+                .get("domain")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.trim().is_empty())
+            {
+                proj.meta.apply_domain_override(dom);
+            }
             let selector = body.get("selector").and_then(|v| v.as_str()).unwrap_or("1");
             let lock_ms = body
                 .get("lock_master_milestones")

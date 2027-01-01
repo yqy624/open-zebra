@@ -597,6 +597,10 @@ pub struct ComputedTask {
     pub end_date: String,
     pub role: String,
     pub workers_per_shift: i32,
+    #[serde(default)]
+    pub workers_fte: f64,
+    #[serde(default)]
+    pub effort_person_days: f64,
     pub shifts: i32,
     pub total_registered_workers: i32,
     pub equipment: String,
@@ -608,6 +612,16 @@ pub struct ComputedTask {
 }
 
 impl ComputedTask {
+    pub fn effective_registered_fte(&self) -> f64 {
+        if self.is_summary || self.milestone || self.duration <= 0 {
+            0.0
+        } else if self.workers_fte > 0.0 {
+            self.workers_fte * (self.shifts.max(1) as f64)
+        } else {
+            self.total_registered_workers.max(0) as f64
+        }
+    }
+
     pub fn to_json_value(&self) -> Value {
         let pred_disp = if !self.links.is_empty() {
             self.links
@@ -656,6 +670,8 @@ impl ComputedTask {
             "end_date": self.end_date,
             "role": self.role,
             "workers_per_shift": self.workers_per_shift,
+            "workers_fte": self.workers_fte,
+            "effort_person_days": self.effort_person_days,
             "shifts": self.shifts,
             "total_registered_workers": self.total_registered_workers,
             "equipment": self.equipment,
@@ -899,6 +915,11 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
                     calc_days
                 ));
             }
+        }
+        if !t.milestone && t.auto_duration && t.effort_person_days > 0.0 && t.effective_fte() > 0.0 {
+            dur = (t.effort_person_days / (t.effective_fte() * t.shifts.max(1) as f64))
+                .ceil()
+                .max(1.0) as i32;
         }
         eff_dur.insert(t.seq, dur);
     }
@@ -1211,6 +1232,15 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
             end_date: e_date.format("%Y-%m-%d").to_string(),
             role: resolved_role,
             workers_per_shift: if summary { 0 } else { t.workers_per_shift },
+            workers_fte: if summary { 0.0 } else { t.effective_fte() },
+            effort_person_days: if summary || dur_val <= 0 {
+                0.0
+            } else if t.effort_person_days > 0.0 {
+                t.effort_person_days
+            } else {
+                ((dur_val as f64) * t.effective_fte() * (t.shifts.max(1) as f64) * 100.0).round()
+                    / 100.0
+            },
             shifts: if summary { 1 } else { t.shifts },
             total_registered_workers: reg_workers,
             equipment: if summary {
@@ -1230,19 +1260,27 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
         computed_tasks.iter().map(|ct| (ct.seq, ct)).collect();
 
     let horizon = project_horizon.max(1) as usize;
-    let mut daily_single = vec![0i32; horizon];
-    let mut daily_reg = vec![0i32; horizon];
+    let mut daily_single_f = vec![0.0_f64; horizon];
+    let mut daily_reg_f = vec![0.0_f64; horizon];
     for ct in &computed_tasks {
-        if ct.is_summary || ct.duration <= 0 || ct.workers_per_shift <= 0 {
+        let fte_shift = if ct.workers_fte > 0.0 {
+            ct.workers_fte
+        } else {
+            ct.workers_per_shift.max(0) as f64
+        };
+        if ct.is_summary || ct.duration <= 0 || fte_shift <= 0.0 {
             continue;
         }
+        let fte_reg = fte_shift * (ct.shifts.max(1) as f64);
         let d_start = ct.es.max(0) as usize;
         let d_end = (ct.ef.max(0) as usize).min(horizon);
         for day in d_start..d_end {
-            daily_single[day] += ct.workers_per_shift;
-            daily_reg[day] += ct.total_registered_workers;
+            daily_single_f[day] += fte_shift;
+            daily_reg_f[day] += fte_reg;
         }
     }
+    let daily_single: Vec<i32> = daily_single_f.iter().map(|&v| v.ceil() as i32).collect();
+    let daily_reg: Vec<i32> = daily_reg_f.iter().map(|&v| v.ceil() as i32).collect();
 
     let peak_single = daily_single.iter().copied().max().unwrap_or(0);
     let peak_reg = daily_reg.iter().copied().max().unwrap_or(0);
@@ -1668,10 +1706,21 @@ pub fn compute_schedule(project: &ScheduleProject) -> ComputedSchedule {
         &meta.capacity_redlines,
     );
     for rw in &role_workloads.roles {
-        if rw.redline_cap > 0 && rw.over_cap_days > 0 {
+        if rw.is_person_conflict {
             warnings.push(format!(
-                "岗位人力并发超载预警：角色「{}」最高同时需 {} 人，超出设定并发上限 {} 人（共 {} 个工作日超载），建议执行「按岗位人力一键错峰排期」！",
-                rw.role, rw.peak_concurrent, rw.redline_cap, rw.over_cap_days
+                "分身撞车预警：负责人/单人岗「{}」最高同时被分配 {} 人力（负荷 {}%），共 {} 个工作日重叠撞车，请执行「硬人力上限自动排队顺延」！",
+                rw.role,
+                fmt_g(rw.peak_concurrent_fte),
+                (rw.peak_concurrent_fte * 100.0).round() as i32,
+                rw.over_cap_days
+            ));
+        } else if rw.redline_cap_fte > 0.0 && rw.over_cap_days > 0 {
+            warnings.push(format!(
+                "岗位人力并发超载预警：角色「{}」最高同时需 {} 人，超出设定并发上限 {} 人（共 {} 个工作日超载），建议执行「按岗位人力错峰/硬上限排队顺延」！",
+                rw.role,
+                fmt_g(rw.peak_concurrent_fte),
+                fmt_g(rw.redline_cap_fte),
+                rw.over_cap_days
             ));
         }
     }
@@ -2134,10 +2183,10 @@ pub fn level_resource_intensity(
         .filter(|t| !t.is_summary && !t.milestone && t.duration > 0 && t.tf > 0)
         .map(|t| {
             let weight = if active_cat == "workers" || active_cat == "roles" {
-                (t.total_registered_workers * t.duration) as f64
+                t.effective_registered_fte() * (t.duration as f64)
             } else if let Some(role_name) = active_cat.strip_prefix("role:") {
                 if t.role == role_name {
-                    (t.total_registered_workers * t.duration) as f64
+                    t.effective_registered_fte() * (t.duration as f64)
                 } else {
                     0.0
                 }
@@ -2254,6 +2303,69 @@ pub fn level_resource_intensity(
         }
     }
 
+    // Mode ① Enhancement: Compute exact《人力缺口协调清单》for any role still exceeding cap due to TF=0 critical tasks
+    let mut shortage_gaps = Vec::new();
+    let h_after = after_sched.total_work_days.max(1) as usize;
+    for rw in &after_sched.role_workloads.roles {
+        if rw.redline_cap_fte > 0.0 && rw.over_cap_days > 0 {
+            if active_cat.starts_with("role:") && active_cat.strip_prefix("role:") != Some(rw.role.as_str()) {
+                continue;
+            }
+            let mut daily = vec![0.0_f64; h_after];
+            for t in &after_sched.tasks {
+                if !t.is_summary && !t.milestone && t.duration > 0 && t.role == rw.role {
+                    let fte = t.effective_registered_fte();
+                    let s = (t.es.max(0) as usize).min(h_after);
+                    let e = (t.ef.max(0) as usize).min(h_after).max(s);
+                    for slot in &mut daily[s..e] {
+                        *slot += fte;
+                    }
+                }
+            }
+            let mut d = 0usize;
+            while d < h_after {
+                if daily[d] > rw.redline_cap_fte + 1e-6 {
+                    let gs = d;
+                    let mut peak_in_win = daily[d];
+                    let mut excess_pd = 0.0_f64;
+                    while d < h_after && daily[d] > rw.redline_cap_fte + 1e-6 {
+                        peak_in_win = peak_in_win.max(daily[d]);
+                        excess_pd += daily[d] - rw.redline_cap_fte;
+                        d += 1;
+                    }
+                    let ge = d - 1;
+                    let s_iso = cal.work_offset_to_date(gs as i32).format("%Y-%m-%d").to_string();
+                    let e_iso = cal.work_offset_to_date(ge as i32).format("%Y-%m-%d").to_string();
+                    let gap_fte = ((peak_in_win - rw.redline_cap_fte) * 100.0).round() / 100.0;
+                    let ex_pd = (excess_pd * 100.0).round() / 100.0;
+                    let gap_msg = format!(
+                        "⚠ 人力缺口协调清单：{} ~ {} 期间【{}】峰值需 {} 人 > 现有上限 {} 人，刚性缺口 +{} 人（累计缺口 {} 人天）；因并行任务位于关键路径(TF=0)，保死线模式下无法继续平移，建议协调借调/外包或切换「锁人数·硬上限自动排队顺延」计算真实交付日",
+                        s_iso,
+                        e_iso,
+                        rw.role,
+                        fmt_g(peak_in_win),
+                        fmt_g(rw.redline_cap_fte),
+                        fmt_g(gap_fte),
+                        fmt_g(ex_pd)
+                    );
+                    explainable_log.push(gap_msg.clone());
+                    shortage_gaps.push(json!({
+                        "role": rw.role,
+                        "start_date": s_iso,
+                        "end_date": e_iso,
+                        "peak_fte": peak_in_win,
+                        "cap_fte": rw.redline_cap_fte,
+                        "shortage_fte": gap_fte,
+                        "shortage_person_days": ex_pd,
+                        "advice": gap_msg,
+                    }));
+                } else {
+                    d += 1;
+                }
+            }
+        }
+    }
+
     let reduction = ((before_peak - after_peak) * 10.0).round() / 10.0;
     let reduction_pct = if before_peak > 1e-6 {
         (((before_peak - after_peak) / before_peak) * 1000.0).round() / 10.0
@@ -2262,6 +2374,7 @@ pub fn level_resource_intensity(
     };
 
     json!({
+        "mode": "zero_delay_slack",
         "target_category": active_cat,
         "before_peak": before_peak,
         "after_peak": after_peak,
@@ -2272,6 +2385,384 @@ pub fn level_resource_intensity(
         "total_work_days": after_sched.total_work_days,
         "total_calendar_days": after_sched.total_calendar_days,
         "duration_unchanged": after_sched.total_work_days == base_sched.total_work_days,
+        "shifted_count": shifted_tasks.len(),
+        "shifted_tasks": shifted_tasks,
+        "shortage_gaps": shortage_gaps,
+        "explainable_log": explainable_log,
+    })
+}
+
+/// Mode ② (v3.0 Core): Hard Manpower Cap Resource-Constrained Auto-Queueing (`锁人数 · 硬人力上限自动排队顺延`).
+/// Strictly enforces per-role / per-assignee FTE ceilings (`capacity_redlines["role:<name>"]` or `1.0` for individual names),
+/// queueing colliding parallel tasks (even when `TF == 0` on the critical path) to compute the true earliest deliverable finish date!
+pub fn level_manpower_hard_cap_queue(
+    project: &mut ScheduleProject,
+    target_category: &str,
+    explicit_cap: Option<f64>,
+) -> Value {
+    let mut active_cat = target_category.trim().to_string();
+    if active_cat.is_empty() || active_cat == "auto" {
+        active_cat = "roles".to_string();
+    }
+    if let Some(cap_val) = explicit_cap.filter(|&x| x > 0.0) {
+        if active_cat.starts_with("role:") {
+            project
+                .meta
+                .capacity_redlines
+                .insert(active_cat.clone(), cap_val);
+        }
+    }
+
+    let base_sched = compute_schedule(project);
+    let base_dt = parse_date(&base_sched.meta.start_date, None);
+    let mut cal = EngineeringCalendar::new(
+        base_dt,
+        project.meta.workweek_days,
+        &project.meta.holidays,
+    );
+
+    // Build active hard caps map `role -> cap_fte`
+    let mut role_caps: HashMap<String, f64> = HashMap::new();
+    if let Some(r_name) = active_cat.strip_prefix("role:") {
+        let cur_pk = base_sched
+            .role_workloads
+            .roles
+            .iter()
+            .find(|r| r.role == r_name)
+            .map(|r| r.peak_concurrent_fte)
+            .unwrap_or(1.0);
+        let cap = explicit_cap
+            .filter(|&x| x > 0.0)
+            .or_else(|| project.meta.capacity_redlines.get(&active_cat).copied())
+            .or_else(|| {
+                if crate::domain_profiles::looks_like_individual_person(r_name) {
+                    Some(1.0)
+                } else {
+                    None
+                }
+            })
+            .unwrap_or_else(|| (cur_pk - 1.0).max(1.0));
+        project
+            .meta
+            .capacity_redlines
+            .insert(active_cat.clone(), cap);
+        role_caps.insert(r_name.to_string(), cap);
+    } else {
+        for rw in &base_sched.role_workloads.roles {
+            if rw.redline_cap_fte > 0.0 {
+                role_caps.insert(rw.role.clone(), rw.redline_cap_fte);
+            }
+        }
+        if role_caps.is_empty() {
+            if let Some(top_rw) = base_sched
+                .role_workloads
+                .roles
+                .iter()
+                .max_by(|a, b| {
+                    a.peak_concurrent_fte
+                        .partial_cmp(&b.peak_concurrent_fte)
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
+            {
+                let cap = explicit_cap
+                    .filter(|&x| x > 0.0)
+                    .unwrap_or_else(|| (top_rw.peak_concurrent_fte - 1.0).max(1.0));
+                project
+                    .meta
+                    .capacity_redlines
+                    .insert(format!("role:{}", top_rw.role), cap);
+                role_caps.insert(top_rw.role.clone(), cap);
+            }
+        }
+    }
+
+    let metric_for = |sc: &ComputedSchedule, caps: &HashMap<String, f64>| -> (f64, usize) {
+        let mut max_pk = 0.0_f64;
+        let mut over_days = 0usize;
+        for rw in &sc.role_workloads.roles {
+            if let Some(&c) = caps.get(&rw.role) {
+                max_pk = max_pk.max(rw.peak_concurrent_fte);
+                if rw.peak_concurrent_fte > c + 1e-6 {
+                    over_days += rw.over_cap_days.max(1);
+                }
+            }
+        }
+        (max_pk, over_days)
+    };
+    let (before_peak, before_over_days) = metric_for(&base_sched, &role_caps);
+
+    // Resolve leaf-to-leaf precedence DAG so topological RCPSP respects summary-inherited links too
+    let n = base_sched.tasks.len();
+    let mut is_sum = vec![false; n + 1];
+    let mut children_of: HashMap<usize, Vec<usize>> = HashMap::new();
+    let mut parent_of: HashMap<usize, usize> = HashMap::new();
+    let mut stack_p: Vec<(usize, usize)> = Vec::new();
+    for t in &base_sched.tasks {
+        is_sum[t.seq] = t.is_summary;
+        while let Some(&(pl, _)) = stack_p.last() {
+            if pl >= t.level {
+                stack_p.pop();
+            } else {
+                break;
+            }
+        }
+        let p = stack_p.last().map(|x| x.1).unwrap_or(0);
+        parent_of.insert(t.seq, p);
+        if p > 0 {
+            children_of.entry(p).or_default().push(t.seq);
+        }
+        stack_p.push((t.level, t.seq));
+    }
+    let first_leaf = |mut sq: usize, ch: &HashMap<usize, Vec<usize>>| -> usize {
+        while let Some(v) = ch.get(&sq).filter(|v| !v.is_empty()) {
+            sq = v[0];
+        }
+        sq
+    };
+    let last_leaf = |mut sq: usize, ch: &HashMap<usize, Vec<usize>>| -> usize {
+        while let Some(v) = ch.get(&sq).filter(|v| !v.is_empty()) {
+            sq = *v.last().unwrap();
+        }
+        sq
+    };
+
+    let mut leaf_preds: HashMap<usize, Vec<PredecessorLink>> = HashMap::new();
+    for ct in &base_sched.tasks {
+        if ct.is_summary {
+            continue;
+        }
+        let mut lks = Vec::new();
+        for lk in &ct.links {
+            let mapped = if is_sum[lk.target_seq] {
+                if lk.rel == "SS" || lk.rel == "SF" {
+                    first_leaf(lk.target_seq, &children_of)
+                } else {
+                    last_leaf(lk.target_seq, &children_of)
+                }
+            } else {
+                lk.target_seq
+            };
+            if mapped > 0 && mapped != ct.seq {
+                lks.push(PredecessorLink {
+                    target_seq: mapped,
+                    rel: lk.rel.clone(),
+                    lag: lk.lag,
+                });
+            }
+        }
+        let mut anc = *parent_of.get(&ct.seq).unwrap_or(&0);
+        while anc > 0 {
+            for lk in &base_sched.tasks[anc - 1].links {
+                let mapped = if is_sum[lk.target_seq] {
+                    if lk.rel == "SS" || lk.rel == "SF" {
+                        first_leaf(lk.target_seq, &children_of)
+                    } else {
+                        last_leaf(lk.target_seq, &children_of)
+                    }
+                } else {
+                    lk.target_seq
+                };
+                if mapped > 0 && mapped != ct.seq {
+                    lks.push(PredecessorLink {
+                        target_seq: mapped,
+                        rel: lk.rel.clone(),
+                        lag: lk.lag,
+                    });
+                }
+            }
+            anc = *parent_of.get(&anc).unwrap_or(&0);
+        }
+        leaf_preds.insert(ct.seq, lks);
+    }
+
+    // Serial Schedule Generation Scheme (SSGS) with topological readiness & priority (ES, TF, LS, seq)
+    let leaf_seqs: Vec<usize> = base_sched
+        .tasks
+        .iter()
+        .filter(|t| !t.is_summary)
+        .map(|t| t.seq)
+        .collect();
+    let max_sim_days = (base_sched
+        .tasks
+        .iter()
+        .filter(|t| !t.is_summary)
+        .map(|t| t.duration.max(1) as usize)
+        .sum::<usize>()
+        + (base_sched.total_work_days.max(30) as usize)
+        + 120)
+        .max(365);
+    cal.ensure_horizon(max_sim_days + 30);
+
+    let mut usage: HashMap<String, Vec<f64>> = role_caps
+        .keys()
+        .map(|r| (r.clone(), vec![0.0_f64; max_sim_days]))
+        .collect();
+    let mut scheduled_es: HashMap<usize, i32> = HashMap::new();
+    let mut scheduled_ef: HashMap<usize, i32> = HashMap::new();
+    let mut indivisible_notes: Vec<String> = Vec::new();
+
+    let mut remaining: BTreeSet<usize> = leaf_seqs.iter().copied().collect();
+    while !remaining.is_empty() {
+        let mut ready: Vec<usize> = remaining
+            .iter()
+            .copied()
+            .filter(|&sq| {
+                leaf_preds
+                    .get(&sq)
+                    .map(|ps| ps.iter().all(|p| !remaining.contains(&p.target_seq)))
+                    .unwrap_or(true)
+            })
+            .collect();
+        if ready.is_empty() {
+            // Fallback in case of user-authored cyclic link
+            ready.push(*remaining.iter().next().unwrap());
+        }
+        ready.sort_by_key(|&sq| {
+            let ct = &base_sched.tasks[sq - 1];
+            (ct.es, ct.tf, ct.ls, sq)
+        });
+        let sq = ready[0];
+        remaining.remove(&sq);
+
+        let ct = &base_sched.tasks[sq - 1];
+        let dur = if ct.milestone { 0 } else { ct.duration.max(0) };
+        let mut dep_es = 0i32;
+        let raw_fixed = project.tasks[sq - 1].fixed_start.trim();
+        if !raw_fixed.is_empty() {
+            let f_dt = parse_date(raw_fixed, Some(base_dt));
+            dep_es = cal.date_to_work_offset(f_dt).max(0);
+        }
+        if let Some(ps) = leaf_preds.get(&sq) {
+            for lk in ps {
+                let p_es = *scheduled_es.get(&lk.target_seq).unwrap_or(&0);
+                let p_ef = *scheduled_ef.get(&lk.target_seq).unwrap_or(&0);
+                let req = match lk.rel.as_str() {
+                    "SS" => p_es + lk.lag,
+                    "FF" => p_ef + lk.lag - dur,
+                    "SF" => p_es + lk.lag - dur,
+                    _ => p_ef + lk.lag,
+                };
+                if req > dep_es {
+                    dep_es = req;
+                }
+            }
+        }
+
+        let mut chosen_es = dep_es;
+        if dur > 0 {
+            if let Some(&cap) = role_caps.get(&ct.role) {
+                let t_fte = ct.effective_registered_fte();
+                if t_fte > 0.0 {
+                    let eff_cap = if t_fte > cap + 1e-6 {
+                        indivisible_notes.push(format!(
+                            "提示：单任务 [#{}]「{}」自身投入 {} 人 > 设定上限 {} 人（已禁止其他同岗任务与其并行，若需严格 ≤{} 人请将该任务投入人数调至 ≤{} 人）",
+                            ct.seq,
+                            ct.name,
+                            fmt_g(t_fte),
+                            fmt_g(cap),
+                            fmt_g(cap),
+                            fmt_g(cap)
+                        ));
+                        t_fte
+                    } else {
+                        cap
+                    };
+                    let u_arr = usage.get_mut(&ct.role).unwrap();
+                    let dur_u = dur as usize;
+                    let mut cand = (dep_es.max(0)) as usize;
+                    while cand + dur_u < max_sim_days {
+                        if u_arr[cand..cand + dur_u]
+                            .iter()
+                            .all(|&u| u + t_fte <= eff_cap + 1e-6)
+                        {
+                            break;
+                        }
+                        cand += 1;
+                    }
+                    for slot in &mut u_arr[cand..(cand + dur_u).min(max_sim_days)] {
+                        *slot += t_fte;
+                    }
+                    chosen_es = cand as i32;
+                }
+            }
+        }
+
+        if chosen_es > ct.es {
+            project.tasks[sq - 1].fixed_start = cal
+                .work_offset_to_date(chosen_es)
+                .format("%Y-%m-%d")
+                .to_string();
+        }
+        scheduled_es.insert(sq, chosen_es);
+        scheduled_ef.insert(sq, chosen_es + dur);
+    }
+
+    let after_sched = compute_schedule(project);
+    let (after_peak, after_over_days) = metric_for(&after_sched, &role_caps);
+    let added_work_days = (after_sched.total_work_days - base_sched.total_work_days).max(0);
+    let added_cal_days = (after_sched.total_calendar_days - base_sched.total_calendar_days).max(0);
+
+    let cap_desc = role_caps
+        .iter()
+        .map(|(r, c)| format!("{}≤{}人", r, fmt_g(*c)))
+        .collect::<Vec<_>>()
+        .join("、");
+    let mut explainable_log = vec![format!(
+        "📌 硬人力上限排期结论：原计划完工日 {}（峰值并发 {} 人） → 按硬上限（{}）自动排队顺延后，真实最快可交付完工日为 {}（顺延 +{} 工作日 / +{} 日历天），并发峰值降至 {} 人（超载天数 {} 天）",
+        base_sched.end_date,
+        fmt_g(before_peak),
+        cap_desc,
+        after_sched.end_date,
+        added_work_days,
+        added_cal_days,
+        fmt_g(after_peak),
+        after_over_days
+    )];
+    explainable_log.extend(indivisible_notes);
+
+    let mut shifted_tasks = Vec::new();
+    for (bt, at) in base_sched.tasks.iter().zip(after_sched.tasks.iter()) {
+        if !bt.is_summary && bt.es != at.es {
+            let delta = at.es - bt.es;
+            let reason = format!(
+                "[#{}] {}（{} · {}人）：原 {} → 排队顺延至 {}（等待同岗前序任务释放人力，推迟 {:+} 个工作日）",
+                bt.seq,
+                bt.name,
+                if bt.role.is_empty() { "综合岗" } else { &bt.role },
+                fmt_g(bt.effective_registered_fte()),
+                bt.start_date,
+                at.start_date,
+                delta
+            );
+            explainable_log.push(reason.clone());
+            shifted_tasks.push(json!({
+                "seq": bt.seq,
+                "name": bt.name,
+                "role": bt.role,
+                "fte": bt.effective_registered_fte(),
+                "before_start": bt.start_date,
+                "after_start": at.start_date,
+                "shift_work_days": delta,
+                "reason": reason,
+            }));
+        }
+    }
+
+    json!({
+        "mode": "hard_cap_queue",
+        "target_category": active_cat,
+        "before_peak": before_peak,
+        "after_peak": after_peak,
+        "before_over_days": before_over_days,
+        "after_over_days": after_over_days,
+        "before_end_date": base_sched.end_date,
+        "after_end_date": after_sched.end_date,
+        "before_work_days": base_sched.total_work_days,
+        "after_work_days": after_sched.total_work_days,
+        "added_work_days": added_work_days,
+        "before_calendar_days": base_sched.total_calendar_days,
+        "after_calendar_days": after_sched.total_calendar_days,
+        "added_calendar_days": added_cal_days,
         "shifted_count": shifted_tasks.len(),
         "shifted_tasks": shifted_tasks,
         "explainable_log": explainable_log,

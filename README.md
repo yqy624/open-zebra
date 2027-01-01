@@ -1,11 +1,12 @@
-# 🦓 OpenZebra
+# 🦓 OpenZebra v3.0
 
 <p align="center">
-  <b>Pure-Rust Multi-Domain Project Timeline, Manpower & Resource Scheduling Engine + JGJ/T 121 Dual-Code Network & AutoCAD DXF</b><br>
+  <b>Universal Pure-Rust Project Timeline, Team Manpower & Resource Scheduling Engine Across 5 Domains + JGJ/T 121 Dual-Code Network & AutoCAD DXF</b><br>
   <b>English</b> · <a href="./README_ZH.md">简体中文</a> · <a href="https://yqy666.online/zebra/"><b>🚀 CN Cloud .mpp/Excel → CAD/PDF Converter</b></a> · <a href="https://yqy624.github.io/open-zebra/"><b>🌐 Live Interactive Workbench</b></a> · <a href="https://github.com/yqy624/open-zebra/releases"><b>📦 Prebuilt Binaries</b></a>
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/Version-v3.0.0-ea580c?style=flat-square" alt="v3.0.0">
   <img src="https://img.shields.io/badge/Core-100%25%20Rust-b7410e?style=flat-square&logo=rust" alt="100% Rust">
   <img src="https://img.shields.io/badge/Runtime%20Deps-Zero%20(No%20Python%20%2F%20No%20Java%20%2F%20No%20Chrome)-0f766e?style=flat-square" alt="Zero Runtime Deps">
   <img src="https://img.shields.io/badge/Formats-.mpp%20%7C%20.xer%20%7C%20.gzp%20%7C%20.xlsx%20%7C%20.mmd%20%7C%20.ics%20%7C%20.dxf%20%7C%20.svg-1d4ed8?style=flat-square" alt="Formats">
@@ -14,7 +15,7 @@
   <a href="https://glama.ai/mcp/servers/yqy624/open-zebra"><img src="https://glama.ai/mcp/servers/yqy624/open-zebra/badges/score.svg" alt="OpenZebra MCP server"></a>
 </p>
 
-**No commercial Zebra Progress (¥3,000/yr + cloud login), no MS Project / Primavera P6, and no Python/Java/Chrome runtime required.** Drop in a native binary Microsoft Project `.mpp` file, an Oracle Primavera P6 `.xer` file (auto-detecting `GB18030` / `UTF-8`), or an Excel formula schedule `.xlsx`—or ask any AI Agent in one sentence—to deterministically compute Critical Path Method (CPM) schedules in milliseconds and export **1:1 Field-Authentic WBS Gantt Charts + Chinese National-Standard Dual-Code Time-Scaled Network Diagrams (`双代号时标网络图`, `JGJ/T 121`) + Co-axial Labor Dynamic Curves + Native 300-DPI PNGs + Multi-Layer AutoCAD `.dxf` Drawings**.
+**One pure-Rust, zero-dependency single-file offline dual-core engine (`open-zebra` + `web/open-zebra.html`) uniting project timeline & team manpower scheduling across five domains: Software & AI R&D (`software`), Gov/Enterprise Bidding & Integration (`integration`), Scientific Research Grants (`research`), Manufacturing & Event Ops (`general`), and Civil/Construction Engineering (`construction`).** No commercial Zebra Progress (¥3,000/yr + cloud login), no MS Project / Primavera P6, and no Python/Java/Chrome runtime required—drop in `.mpp`, P6 `.xer` (`GB18030` / `UTF-8`), `.xlsx`, CSV, or `Mermaid gantt` `.mmd` to compute CPM + resource-constrained team manpower schedules in milliseconds and export domain-clean Roadmaps, 300-DPI PNGs, Multi-Layer AutoCAD `.dxf` Drawings, and `JGJ/T 121` Dual-Code Time-Scaled Networks.
 
 ![OpenZebra 1:1 Field-Authentic Engineering Schedule Output](./docs/showcase_combo.png)
 
@@ -89,6 +90,10 @@ Open [web/open-zebra.html](./web/open-zebra.html) (or try the [Live GitHub Pages
 - **Auto-Draft & 100-Step Undo/Redo**: Drafts persist automatically in `localStorage`; press `Ctrl+Z` / `Ctrl+Y` to undo/redo up to 100 edits, and paste multi-row ranges directly from Excel into the grid.
 - **Direct Canvas Bar & Dependency Dragging**: Drag any Gantt bar horizontally to adjust earliest start dates, drag left/right handles to resize duration, or toggle **Connect Tasks (`连接工序`)** to visually drag `FS / SS / FF / SF` links between bars.
 - **Project Calendars, Productivity Sizing & Baseline Tracking**: Configure custom non-working intervals (`2027-03-03~2027-03-04`) and makeup workdays (`+2027-03-06`), compute durations from equipment productivity, and snapshot **Baselines** (gray baseline bars vs. green actual bars with status-date variance and per-shift labor ceiling checks).
+- **Real-World Team Manpower Scheduling & Domain-Pure Deliverables (v3.0)**:
+  - **Dual Manpower Leveling Modes (`保死线 · 零延误错峰 + 缺口清单` vs. `锁人数 · 硬上限自动排队顺延`)**: Mode ① locks total duration and prints an exact `《人力缺口协调清单》` when parallel `TF = 0` critical tasks exceed team headcount; Mode ② strictly enforces per-role/person headcount ceilings (e.g., only 2 backend devs), automatically queueing colliding tasks to compute the **true earliest deliverable finish date** without hiring (`Ctrl+Z` reversible);
+  - **Inline Assignee + Fractional FTE (`0.5`) in Default Gantt View & Anti-Collision**: Edit `角色/负责人` (role or named individual like `张三`) and decimal `投入人数` (`0.5` part-time FTE) right beside Gantt bars, auto-flag `分身撞车（负荷 >100%）`, link `工作量(人天) ÷ 人数 = 工期`, display dual `日历天 + 净工作日` KPIs, and merge **2027 China Statutory Holidays & Makeup Workdays** in 1 click;
+  - **Domain-Pure Deliverable Bundles & Lossless Role/FTE Import Round-Trip**: Non-construction domains (`--domain software|integration|research|general`) output 100% domain-native filenames and title blocks (`PMO-PLAN-01` / `BID-PLAN-01` / `RES-PLAN-01` / `OPS-PLAN-01`) with zero construction concrete/tunnel leaks, while preserving `role` and fractional FTE across CSV, Excel `.xlsx`, and `Mermaid gantt` `.mmd`.
 - **Practitioner Pain-Point Solvers Across All 5 Domains + Open-Source Interoperability (v2.9)**:
   - **Bidirectional `Mermaid gantt` + `Jira/Feishu/Zentao` Agile CSV + `.ics` iCalendar + White-Box Leveling Log**: Paste any GitHub/Notion/Feishu/Obsidian `Mermaid gantt` block straight into OpenZebra (or export ready-to-paste `.mmd` code), export Agile tracker CSVs with Sprint buckets & Story Points, export RFC 5545 `.ics` milestone feeds, and inspect a **White-Box Explainable Leveling Log** explaining every task shift (`TF` consumed & zero-delay proof);
   - **5 Domain-Specific Practitioner Toolkits (`zebra_domain_toolkit`)**:

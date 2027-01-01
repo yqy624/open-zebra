@@ -445,21 +445,29 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
         fs::create_dir_all(parent)?;
     }
 
+    let is_const = crate::domain_profiles::normalize_domain(&sched.meta.domain) == "construction";
+    let prof = crate::domain_profiles::get_domain_profile(&sched.meta.domain);
+
     let mut sheet1: Vec<Vec<XlsxCell>> = vec![
         vec![XlsxCell::Str(sched.meta.project_name.clone())],
         vec![
-            XlsxCell::Str(format!("计划开工：{}", sched.start_date)),
-            XlsxCell::Str(format!("计划竣工：{}", sched.end_date)),
+            XlsxCell::Str(format!("计划开始：{}", sched.start_date)),
+            XlsxCell::Str(format!("计划完成：{}", sched.end_date)),
             XlsxCell::Str(format!(
-                "总工期：{}日历天（{}作业天）",
+                "总工期：{}日历天（净{}工作日）",
                 sched.total_calendar_days, sched.total_work_days
             )),
             XlsxCell::Str(format!(
-                "单班高峰人数：{}人",
-                sched.peak_single_shift_workers
+                "总投入工时：{}人天（{}人月）",
+                fmt_g(if sched.role_workloads.total_fte_person_days > 0.0 {
+                    sched.role_workloads.total_fte_person_days
+                } else {
+                    sched.role_workloads.total_person_days as f64
+                }),
+                fmt_g(sched.role_workloads.total_person_months)
             )),
             XlsxCell::Str(format!(
-                "在册总人数峰值：{}人",
+                "并发人力峰值：{}人",
                 sched.peak_registered_workers
             )),
         ],
@@ -467,18 +475,19 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
             "序号",
             "WBS编码",
             "大纲层级",
-            "施工部位（或工序名称）",
-            "工程量/进尺",
+            if is_const { "施工部位（或工序名称）" } else { prof.task_noun },
+            if is_const { "工程量/进尺" } else { prof.qty_label },
             "工期(d)",
             "前置逻辑关系",
             "计划开始时间",
             "计划完成时间",
             "总时差TF(d)",
             "自由时差FF(d)",
-            "是否关键工序",
-            "单班人数",
-            "班制",
-            "主控机械/备注",
+            if is_const { "是否关键工序" } else { "是否关键任务" },
+            prof.role_label,
+            prof.workers_label,
+            if is_const { "班制" } else { "工作量(人天)" },
+            if is_const { "主控机械/备注" } else { "环境/设备/备注" },
         ]
         .into_iter()
         .map(|s| XlsxCell::Str(s.to_string()))
@@ -506,19 +515,33 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
         let crit_label = if t.is_critical && !t.is_summary {
             "关键"
         } else if t.is_summary {
-            "分部汇总"
+            if is_const { "分部汇总" } else { "阶段汇总" }
         } else {
             "非关键"
         };
-        let workers_cell = if t.is_summary {
+        let role_cell = if t.is_summary {
             XlsxCell::Str(String::new())
         } else {
-            XlsxCell::Num(t.workers_per_shift as i64)
+            XlsxCell::Str(t.role.clone())
         };
-        let shifts_cell = if t.is_summary {
-            XlsxCell::Str(String::new())
+        let fte_shift = if t.workers_fte > 0.0 {
+            t.workers_fte
         } else {
+            t.workers_per_shift.max(0) as f64
+        };
+        let workers_cell = if t.is_summary || fte_shift <= 0.0 {
+            XlsxCell::Str(String::new())
+        } else if (fte_shift - fte_shift.round()).abs() > 1e-6 {
+            XlsxCell::Float(fte_shift)
+        } else {
+            XlsxCell::Num(fte_shift.round() as i64)
+        };
+        let col15_cell = if t.is_summary {
+            XlsxCell::Str(String::new())
+        } else if is_const {
             XlsxCell::Str(format!("{}班制", t.shifts))
+        } else {
+            XlsxCell::Float(t.effort_person_days)
         };
 
         sheet1.push(vec![
@@ -538,16 +561,25 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
             XlsxCell::Num(t.tf as i64),
             XlsxCell::Num(t.ff as i64),
             XlsxCell::Str(crit_label.to_string()),
+            role_cell,
             workers_cell,
-            shifts_cell,
+            col15_cell,
             XlsxCell::Str(note_combo),
         ]);
     }
 
     let mut sheet2: Vec<Vec<XlsxCell>> = vec![vec![
-        XlsxCell::Str("作业日序号".to_string()),
-        XlsxCell::Str("单班同时作业人数(人)".to_string()),
-        XlsxCell::Str("白夜两班在册总人数(人)".to_string()),
+        XlsxCell::Str("工作日序号".to_string()),
+        XlsxCell::Str(if is_const {
+            "单班同时作业人数(人)".to_string()
+        } else {
+            "当日同时并发人数(人)".to_string()
+        }),
+        XlsxCell::Str(if is_const {
+            "白夜两班在册总人数(人)".to_string()
+        } else {
+            "全班次累计投入人数(人)".to_string()
+        }),
     ]];
     for (idx0, (&w_single, &w_reg)) in sched
         .daily_single_shift_workers
@@ -563,17 +595,25 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
     }
 
     let mut sheet3_hdr = vec![
-        XlsxCell::Str("施工强度维度".to_string()),
+        XlsxCell::Str(if is_const {
+            "施工强度维度".to_string()
+        } else {
+            "资源与预算维度".to_string()
+        }),
         XlsxCell::Str("单位".to_string()),
-        XlsxCell::Str("总工程量".to_string()),
+        XlsxCell::Str(if is_const {
+            "总工程量".to_string()
+        } else {
+            "总投入量".to_string()
+        }),
         XlsxCell::Str("高峰月份".to_string()),
-        XlsxCell::Str("高峰月强度".to_string()),
-        XlsxCell::Str("月均强度".to_string()),
+        XlsxCell::Str("高峰月用量".to_string()),
+        XlsxCell::Str("月均用量".to_string()),
     ];
     for mb in &sched.intensity_months {
         sheet3_hdr.push(XlsxCell::Str(mb.month.clone()));
     }
-    sheet3_hdr.push(XlsxCell::Str("高峰产能与设备配置校核建议".to_string()));
+    sheet3_hdr.push(XlsxCell::Str("高峰产能与资源配置校核建议".to_string()));
     let mut sheet3: Vec<Vec<XlsxCell>> = vec![sheet3_hdr];
 
     for s in &sched.intensity_series {
@@ -594,7 +634,11 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
 
     if !sched.intensity_months.is_empty() {
         let mut w_row = vec![
-            XlsxCell::Str("当月单班高峰作业人数".to_string()),
+            XlsxCell::Str(if is_const {
+                "当月单班高峰作业人数".to_string()
+            } else {
+                "当月最高并发人数".to_string()
+            }),
             XlsxCell::Str("人".to_string()),
             XlsxCell::Num(sched.peak_single_shift_workers as i64),
             XlsxCell::Str(sched.peak_worker_date.chars().take(7).collect()),
@@ -605,68 +649,112 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
             w_row.push(XlsxCell::Num(mb.peak_workers as i64));
         }
         w_row.push(XlsxCell::Str(format!(
-            "两班在册总人数峰值 {} 人",
+            "全周期并发人数峰值 {} 人",
             sched.peak_registered_workers
         )));
         sheet3.push(w_row);
     }
 
-    let ch4 = crate::plan_bridge::build_chapter4_resource_plan(sched);
-    let mut sheet4: Vec<Vec<XlsxCell>> = vec![
-        vec![XlsxCell::Str("第4章 资源配置计划 · 表4.2-1 主要施工机械及特种设备进出场计划表".to_string())],
-        [
-            "序号",
-            "机械设备名称",
-            "规格型号/产能指标",
-            "配置数量",
-            "拟进场日期",
-            "拟退场日期",
-            "投入施工部位及工序",
-        ]
-        .into_iter()
-        .map(|s| XlsxCell::Str(s.to_string()))
-        .collect(),
-    ];
-    for eq in &ch4.equipment {
-        sheet4.push(vec![
-            XlsxCell::Num(eq.seq as i64),
-            XlsxCell::Str(eq.equip_name.clone()),
-            XlsxCell::Str(eq.spec_hint.clone()),
-            XlsxCell::Str(eq.count_desc.clone()),
-            XlsxCell::Str(eq.entry_date.clone()),
-            XlsxCell::Str(eq.exit_date.clone()),
-            XlsxCell::Str(eq.work_parts.clone()),
-        ]);
-    }
-    sheet4.push(vec![XlsxCell::Str(String::new())]);
-    sheet4.push(vec![XlsxCell::Str(
-        "表4.3-1 主要工程材料及砂石骨料分月进场供应计划表".to_string(),
-    )]);
-    let mut m_hdr = vec![
-        XlsxCell::Str("材料及骨料名称".to_string()),
-        XlsxCell::Str("单位".to_string()),
-        XlsxCell::Str("总需求量".to_string()),
-        XlsxCell::Str("高峰供应月".to_string()),
-        XlsxCell::Str("高峰月供应量".to_string()),
-    ];
-    for m in &ch4.months {
-        m_hdr.push(XlsxCell::Str(m.clone()));
-    }
-    m_hdr.push(XlsxCell::Str("储备保障说明".to_string()));
-    sheet4.push(m_hdr);
-    for mat in &ch4.materials {
-        let mut r = vec![
-            XlsxCell::Str(mat.material_name.clone()),
-            XlsxCell::Str(mat.unit.clone()),
-            XlsxCell::Float(mat.total_qty),
-            XlsxCell::Str(mat.peak_month.clone()),
-            XlsxCell::Float(mat.peak_qty),
-        ];
-        for &mv in &mat.monthly_values {
-            r.push(XlsxCell::Float(mv));
+    let mut sheet4: Vec<Vec<XlsxCell>> = Vec::new();
+    if is_const {
+        let ch4 = crate::plan_bridge::build_chapter4_resource_plan(sched);
+        sheet4.push(vec![XlsxCell::Str(
+            "第4章 资源配置计划 · 表4.2-1 主要施工机械及特种设备进出场计划表".to_string(),
+        )]);
+        sheet4.push(
+            [
+                "序号",
+                "机械设备名称",
+                "规格型号/产能指标",
+                "配置数量",
+                "拟进场日期",
+                "拟退场日期",
+                "投入施工部位及工序",
+            ]
+            .into_iter()
+            .map(|s| XlsxCell::Str(s.to_string()))
+            .collect(),
+        );
+        for eq in &ch4.equipment {
+            sheet4.push(vec![
+                XlsxCell::Num(eq.seq as i64),
+                XlsxCell::Str(eq.equip_name.clone()),
+                XlsxCell::Str(eq.spec_hint.clone()),
+                XlsxCell::Str(eq.count_desc.clone()),
+                XlsxCell::Str(eq.entry_date.clone()),
+                XlsxCell::Str(eq.exit_date.clone()),
+                XlsxCell::Str(eq.work_parts.clone()),
+            ]);
         }
-        r.push(XlsxCell::Str(mat.supply_note.clone()));
-        sheet4.push(r);
+        sheet4.push(vec![XlsxCell::Str(String::new())]);
+        sheet4.push(vec![XlsxCell::Str(
+            "表4.3-1 主要工程材料及砂石骨料分月进场供应计划表".to_string(),
+        )]);
+        let mut m_hdr = vec![
+            XlsxCell::Str("材料及骨料名称".to_string()),
+            XlsxCell::Str("单位".to_string()),
+            XlsxCell::Str("总需求量".to_string()),
+            XlsxCell::Str("高峰供应月".to_string()),
+            XlsxCell::Str("高峰月供应量".to_string()),
+        ];
+        for m in &ch4.months {
+            m_hdr.push(XlsxCell::Str(m.clone()));
+        }
+        m_hdr.push(XlsxCell::Str("储备保障说明".to_string()));
+        sheet4.push(m_hdr);
+        for mat in &ch4.materials {
+            let mut r = vec![
+                XlsxCell::Str(mat.material_name.clone()),
+                XlsxCell::Str(mat.unit.clone()),
+                XlsxCell::Float(mat.total_qty),
+                XlsxCell::Str(mat.peak_month.clone()),
+                XlsxCell::Float(mat.peak_qty),
+            ];
+            for &mv in &mat.monthly_values {
+                r.push(XlsxCell::Float(mv));
+            }
+            r.push(XlsxCell::Str(mat.supply_note.clone()));
+            sheet4.push(r);
+        }
+    } else {
+        sheet4.push(vec![XlsxCell::Str(format!(
+            "{} · 分{}人力工时（人天 / 人月）负荷矩阵",
+            sched.meta.project_name, prof.role_label
+        ))]);
+        let mut r_hdr = vec![
+            XlsxCell::Str(prof.role_label.to_string()),
+            XlsxCell::Str("承担任务数".to_string()),
+            XlsxCell::Str("累计工时(人天)".to_string()),
+            XlsxCell::Str("折合人月".to_string()),
+            XlsxCell::Str("最高并发(人)".to_string()),
+        ];
+        for mb in &sched.intensity_months {
+            r_hdr.push(XlsxCell::Str(format!("{}工时(人天)", mb.month)));
+        }
+        r_hdr.push(XlsxCell::Str("核心负责任务".to_string()));
+        sheet4.push(r_hdr);
+        for rw in &sched.role_workloads.roles {
+            let mut r = vec![
+                XlsxCell::Str(rw.role.clone()),
+                XlsxCell::Num(rw.task_count as i64),
+                XlsxCell::Float(if rw.fte_person_days > 0.0 {
+                    rw.fte_person_days
+                } else {
+                    rw.person_days as f64
+                }),
+                XlsxCell::Float(rw.person_months),
+                XlsxCell::Float(if rw.peak_concurrent_fte > 0.0 {
+                    rw.peak_concurrent_fte
+                } else {
+                    rw.peak_concurrent as f64
+                }),
+            ];
+            for &mpd in &rw.monthly_fte_days {
+                r.push(XlsxCell::Float(mpd));
+            }
+            r.push(XlsxCell::Str(rw.sample_tasks.join("、")));
+            sheet4.push(r);
+        }
     }
 
     let content_types = concat!(
@@ -687,18 +775,33 @@ pub fn write_xlsx_schedule(sched: &ComputedSchedule, out_path: &Path) -> Result<
         r#"<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>"#,
         r#"</Relationships>"#
     );
+    let (sn1, sn2, sn3, sn4) = if is_const {
+        (
+            "施工计划工期表",
+            "劳动力动态曲线数据",
+            "月度施工强度与资源配置表",
+            "第4章资源配置计划表",
+        )
+    } else {
+        (
+            "项目排期与里程碑表",
+            "团队人力并发负荷",
+            "月度资源与预算强度表",
+            "分岗位工时与人月矩阵",
+        )
+    };
     let workbook_xml = format!(
         concat!(
             r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
             r#"<workbook xmlns="{}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">"#,
             r#"<sheets>"#,
-            r#"<sheet name="施工计划工期表" sheetId="1" r:id="rId1"/>"#,
-            r#"<sheet name="劳动力动态曲线数据" sheetId="2" r:id="rId2"/>"#,
-            r#"<sheet name="月度施工强度与资源配置表" sheetId="3" r:id="rId3"/>"#,
-            r#"<sheet name="第4章资源配置计划表" sheetId="4" r:id="rId4"/>"#,
+            r#"<sheet name="{}" sheetId="1" r:id="rId1"/>"#,
+            r#"<sheet name="{}" sheetId="2" r:id="rId2"/>"#,
+            r#"<sheet name="{}" sheetId="3" r:id="rId3"/>"#,
+            r#"<sheet name="{}" sheetId="4" r:id="rId4"/>"#,
             r#"</sheets></workbook>"#
         ),
-        XLSX_NS
+        XLSX_NS, sn1, sn2, sn3, sn4
     );
     let wb_rels = concat!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
@@ -799,38 +902,46 @@ pub fn parse_tabular_rows_to_project(
     let header_patterns: &[(&str, &str)] = &[
         (
             "wbs",
-            r"(?i)^(wbs|大纲编码|大纲数字|大纲号|分级编码|项目编码)$",
+            r"(?i)^(wbs|wbs编码|大纲编码|大纲数字|大纲号|分级编码|项目编码)$",
         ),
         ("level", r"(?i)^(层级|大纲级别|大纲层级|level|outline)$"),
         ("seq", r"(?i)^(序号|标识号|编号|id|no\.?|任务号)$"),
         (
+            "role",
+            r"(?i)(负责角色|负责岗位|课题组角色|课题组成员角色|项目组岗位|负责部门|主责工种|角色|岗位|负责人|责任人|班组|工种|^role$|^assignee|^owner$|^team$)",
+        ),
+        (
+            "effort",
+            r"(?i)^(工作量|工作量\(人天\)|工作量（人天）|总工时|人天|人日|工时|effort|man-?days|person-?days|originalestimate\(h\))$",
+        ),
+        (
+            "workers",
+            r"(?i)(投入人数|驻场人数|驻场/投入人数|单班人数|人数|人力|劳动力|作业人员|班组人数|工人数|fte|headcount|workers|labor)",
+        ),
+        (
             "name",
-            r"(?i)(工序|任务名|工作名|施工部位|分部分项|名称|项目|task|activity)",
+            r"(?i)(工序|任务名|工作名|工作项|工作阶段|研究阶段|施工部位|分部分项|功能模块|交付工作项|研究内容|子课题|名称|任务|项目|summary|task|activity)",
         ),
         ("unit", r"(?i)^(单位|计量单位|unit)$"),
         (
             "quantity",
-            r"(?i)(工程量|进尺|数量|方量|工作量|长度|面积|体积|重量|qty)",
+            r"(?i)(工程量|进尺|数量|方量|交付物|交付规模|考核指标|目标产出|长度|面积|体积|重量|qty)",
         ),
         (
             "productivity",
-            r"(?i)(施工强度|日进尺|日工效|工效|速率|指标|productivity)",
+            r"(?i)(施工强度|日进尺|日工效|日均产出|工效|速率|指标|productivity)",
         ),
         (
             "duration",
-            r"(?i)(工期|天数|历时|持续时间|作业天|日历天|duration|days)",
+            r"(?i)(工期|天数|历时|持续时间|作业天|工作日|日历天|duration|days)",
         ),
-        ("pred", r"(?i)(前置|紧前|逻辑关系|依赖|predecessor)"),
+        ("pred", r"(?i)(前置|紧前|逻辑关系|依赖|predecessors?)"),
         ("start", r"(?i)(开始|开工|start)"),
-        ("end", r"(?i)(完成|结束|竣工|完工|finish|end)"),
-        (
-            "workers",
-            r"(?i)(人数|劳动力|作业人员|班组人数|工人数|workers|labor)",
-        ),
+        ("end", r"(?i)(完成|结束|竣工|完工|duedate|finish|end)"),
         ("shifts", r"(?i)(班制|班次|shifts)"),
         (
             "note",
-            r"(?i)(备注|机械|主控设备|说明|note|remark|equipment)",
+            r"(?i)(备注|机械|主控设备|算力|环境|说明|note|remark|equipment)",
         ),
     ];
     let compiled_pats: Vec<(&str, Regex)> = header_patterns
@@ -870,7 +981,7 @@ pub fn parse_tabular_rows_to_project(
                 .filter(|c| !c.is_whitespace())
                 .collect::<String>()
                 .to_lowercase();
-            if clean.is_empty() {
+            if clean.is_empty() || clean.contains('：') || clean.contains(':') {
                 continue;
             }
             for (field_key, re) in &compiled_pats {
@@ -1119,11 +1230,38 @@ pub fn parse_tabular_rows_to_project(
                 || name_val.contains("拆迁")
                 || has_exp_dur);
 
+        let role_val = get_cell(r, "role").trim().to_string();
+        let effort_txt = clean_float_str(&get_cell(r, "effort"));
+        let mut effort_val = re_first_float
+            .captures(&effort_txt)
+            .and_then(|c| c[1].parse::<f64>().ok())
+            .unwrap_or(0.0);
+        // If imported from Jira/Agile CSV `Original Estimate (h)` header, convert hours -> 8h person-days
+        if effort_val > 0.0 {
+            if let Some(&ef_ci) = col_map.get("effort") {
+                if header_row_idx >= 0 {
+                    let hdr_raw = rows[header_row_idx as usize]
+                        .get(ef_ci)
+                        .map(|s| s.to_ascii_lowercase())
+                        .unwrap_or_default();
+                    if hdr_raw.contains("(h)") || hdr_raw.contains("小时") || hdr_raw.contains("hour") {
+                        effort_val = ((effort_val / 8.0) * 100.0).round() / 100.0;
+                    }
+                }
+            }
+        }
+
         let w_txt = get_cell(r, "workers");
-        let workers_int = re_first_int
+        let workers_fte_val = re_first_float
             .captures(w_txt.trim())
-            .and_then(|c| c[1].parse::<i32>().ok())
-            .unwrap_or(0);
+            .and_then(|c| c[1].parse::<f64>().ok())
+            .unwrap_or(0.0)
+            .max(0.0);
+        let workers_int = if workers_fte_val > 0.0 && workers_fte_val < 1.0 {
+            1
+        } else {
+            py_round(workers_fte_val).max(0) as i32
+        };
 
         let sh_txt = get_cell(r, "shifts");
         let shifts_int = if sh_txt.contains('2')
@@ -1135,6 +1273,14 @@ pub fn parse_tabular_rows_to_project(
         } else {
             1
         };
+
+        if dur_int < 0 && effort_val > 0.0 && workers_fte_val > 0.0 {
+            dur_int = (effort_val / (workers_fte_val * shifts_int as f64))
+                .ceil()
+                .max(1.0) as i32;
+            has_exp_dur = true;
+        }
+        let _ = &re_first_int;
 
         let f_row = data_formulas.and_then(|df| df.get(row_offset).map(|v| v.as_slice()));
         task_start_formulas.push(get_form(f_row, "start"));
@@ -1157,7 +1303,10 @@ pub fn parse_tabular_rows_to_project(
             unit: eff_unit,
             productivity: prod_val,
             predecessors: String::new(),
+            role: role_val,
             workers_per_shift: workers_int,
+            workers_fte: (workers_fte_val * 100.0).round() / 100.0,
+            effort_person_days: effort_val,
             shifts: shifts_int,
             milestone: is_ms,
             note: get_cell(r, "note").trim().to_string(),
@@ -2292,6 +2441,25 @@ fn probe_import_zebra_gzp(path: &Path, auto_link: bool) -> Result<(ScheduleProje
 }
 
 pub fn import_schedule_file(path: &Path, auto_link: bool) -> Result<(ScheduleProject, Value)> {
+    import_schedule_file_with_domain(path, auto_link, None)
+}
+
+pub fn import_schedule_file_with_domain(
+    path: &Path,
+    auto_link: bool,
+    domain_override: Option<&str>,
+) -> Result<(ScheduleProject, Value)> {
+    let (mut proj, rep) = import_schedule_file_inner(path, auto_link)?;
+    if let Some(dom) = domain_override.map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        proj.meta.apply_domain_override(dom);
+    } else if proj.meta.domain != "construction" {
+        let cur = proj.meta.domain.clone();
+        proj.meta.apply_domain_override(&cur);
+    }
+    Ok((proj, rep))
+}
+
+fn import_schedule_file_inner(path: &Path, auto_link: bool) -> Result<(ScheduleProject, Value)> {
     if !path.is_file() {
         bail!("文件不存在：{}", path.display());
     }
