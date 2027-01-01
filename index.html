@@ -9,7 +9,7 @@
       document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem('oz-color-scheme') ?? 'light dark';
     } catch (_) {}
   </script>
-  <title>OpenZebra · 施工进度计划工作台</title>
+  <title>OpenZebra v3.0 · 全场景项目排工期·排人力·排资源工作台</title>
   <style id="printPageRule">
     @page { size: A3 landscape; margin: 8mm; }
     .edit-tools {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
@@ -249,6 +249,7 @@
     .kpi-card { position: relative; padding: 16px 20px; overflow: hidden; }
     .kpi-lbl { font-size: 13px; color: var(--text-muted); gap: 7px; }
     .kpi-val { margin-top: 7px; font-size: 25px; line-height: 1.25; font-weight: 600; letter-spacing: -.6px; }
+    .kpi-sub { margin-top: 3px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); letter-spacing: 0; }
     .kpi-val small, .kpi-val em { font-size: 14px; font-weight: 500; color: var(--text-muted); letter-spacing: 0; font-style: normal; }
     .kpi-val em { margin-inline: 3px; opacity: .65; color: var(--text-muted); font-size: 20px; }
     #kpiDateSpan { font-size: clamp(17px, 1.5vw, 22px); line-height: 31px; white-space: nowrap; }
@@ -317,6 +318,12 @@
     .extra { width: 88px; }
     .col-note { width: 135px; }
     #editor:not(.all-fields) .extra, .all-fields .timeline, .all-fields .legend { display: none; }
+    #editor.show-manpower:not(.all-fields) .manpower-col { display: table-cell; }
+    #editor.show-manpower:not(.all-fields) th.manpower-col#thColRole { width: 108px; }
+    #editor.show-manpower:not(.all-fields) th.manpower-col#thColWorkers { width: 68px; }
+    #editor.show-manpower:not(.all-fields) .col-name { width: clamp(205px, 18vw, 305px); }
+    #editor.show-manpower:not(.all-fields) .col-date { width: 98px; }
+    #editor.show-manpower:not(.all-fields) .col-pred { width: 76px; }
     .all-fields .grid-table { min-width: 1410px; }
     .all-fields .col-name { width: auto; }
     .all-fields .col-wbs { width: 114px; }
@@ -565,7 +572,7 @@
         .grid-table .col-name { padding-inline-start: 5px; }
         .grid-table :is(.col-seq,tbody th) { position: static; }
         .grid-table thead th { padding-top: 6px; }
-        .grid-table :is(.col-wbs,.wbs,.col-pred,.col-date,td:nth-child(n+6):not(.timeline),.row-tools) { display: none; }
+        .grid-table :is(.col-wbs,.wbs,.col-pred,.col-date,.manpower-col,td:nth-child(n+6):not(.timeline),.row-tools) { display: none !important; }
         .grid-table .task-title { padding-left: min(var(--indent), 22px); }
         .grid-table .task-name { display: block; }
         .task-title .fold { width: 22px; min-height: 36px; }
@@ -697,27 +704,37 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
   </svg>
   <dialog id="control" aria-label="施工日历与进度">
     <form id="controlForm">
-      <div class="edit-tools"><strong>施工日历与进度</strong>
+      <div class="edit-tools"><strong id="ctrlTitleStrong">施工日历与进度</strong>
         <button class="btn" type="button" id="baseSave">保存当前基线</button>
       </div>
       <div class="planning">
-        <label>项目日历<select id="week"><option value="7">连续施工</option><option value="6">周日休</option><option value="5">周末双休</option></select></label>
-        <label>单班人数上限<input id="capacity" type="number" min="0" placeholder="不限"></label>
-        <label style="grid-column:1/-1">停工及补班日期<textarea id="breaks" rows="2" placeholder="2027-02-01~2027-02-07&#10;+2027-02-13"></textarea></label>
-        <label style="grid-column:1/-1">工序<select id="taskPick"></select></label>
-        <label>工序日历<select id="taskWeek"><option value="">跟随项目</option><option value="natural">自然日</option><option value="5">周末双休</option><option value="6">周日休</option><option value="7">连续施工</option></select></label>
+        <label><span id="lblCtrlWeek">项目日历</span><select id="week"><option value="7" id="optWeek7">连续施工</option><option value="6">周日休</option><option value="5">周末双休</option></select></label>
+        <label><span id="lblCtrlCap">单班人数上限</span><input id="capacity" type="number" min="0" step="any" placeholder="不限"></label>
+        <div style="grid-column:1/-1;display:grid;gap:4px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:space-between;">
+            <label for="breaks" id="lblCtrlBreaks" style="font-size:13px;">停工及补班日期</label>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;">
+              <button class="btn btn-sm" type="button" id="btnPreset2027Shift" title="一键合并填入2027全年元旦/春节/清明/五一/端午/中秋/国庆法定放假区间及周末调休补班日">🇨🇳 一键填入 2027 法定节假日+调休补班</button>
+              <button class="btn btn-sm" type="button" id="btnPreset2027Pure" title="仅填入2027法定节假日放假区间，不添加周末调休补班（适合外企/纯双休研发团队）">一键填入 2027 法定节假日（纯双休不调休）</button>
+              <button class="btn btn-sm" type="button" id="btnClearHolidays">清空节假日</button>
+            </div>
+          </div>
+          <textarea id="breaks" rows="2" placeholder="2027-02-05~2027-02-13&#10;+2027-02-14"></textarea>
+        </div>
+        <label style="grid-column:1/-1"><span id="lblCtrlTaskPick">工序</span><select id="taskPick"></select></label>
+        <label><span id="lblCtrlTaskWeek">工序日历</span><select id="taskWeek"><option value="">跟随项目</option><option value="natural">自然日</option><option value="5">周末双休</option><option value="6">周日休</option><option value="7" id="optTaskWeek7">连续施工</option></select></label>
         <label>实际开始<input type="date" id="realStart"></label>
         <label>实际完成<input type="date" id="realEnd"></label>
         <label>完成率 (%)<input id="donePct" type="number" min="0" max="100"></label>
-        <label>工程量<input type="number" step="any" min="0" id="volume"></label>
-        <label>设备或班组数<input type="number" min="1" id="units"></label>
-        <label>单台或单组日产量<input type="number" step="any" min="0" id="rate"></label>
+        <label><span id="lblCtrlVolume">工程量</span><input type="number" step="any" min="0" id="volume"></label>
+        <label><span id="lblCtrlUnits">设备或班组数</span><input type="number" step="any" min="0.1" id="units"></label>
+        <label><span id="lblCtrlRate">单台或单组日产量</span><input type="number" step="any" min="0" id="rate"></label>
         <label>效率 (%)<input type="number" step="any" min="0.01" max="100" id="eff"></label>
       </div>
-      <div class="edit-tools"><label><input id="estimate" type="checkbox"> 按工效更新工期</label><output id="estimateOut"></output><output id="ctrlError" role="alert"></output></div>
+      <div class="edit-tools"><label><input id="estimate" type="checkbox"> <span id="lblCtrlEstimate">按工效更新工期</span></label><output id="estimateOut"></output><output id="ctrlError" role="alert"></output></div>
     </form>
     <p id="resourceSummary"></p>
-    <div style="overflow:auto;max-height:26vh"><table><thead><tr><th>工序</th><th>基线完成</th><th>计划完成</th><th>实际完成</th><th>完成偏差</th><th>人班</th></tr></thead><tbody id="comparison"></tbody></table></div>
+    <div style="overflow:auto;max-height:26vh"><table><thead><tr><th id="thCmpTask">工序</th><th>基线完成</th><th>计划完成</th><th>实际完成</th><th>完成偏差</th><th id="thCmpEffort">人班</th></tr></thead><tbody id="comparison"></tbody></table></div>
     <div class="edit-tools" style="justify-content:flex-end">
       <button class="btn" type="button" id="ctrlClose">取消</button>
       <button class="btn btn-primary" form="controlForm" id="ctrlApply">应用设置</button>
@@ -756,7 +773,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       </div>
       <nav aria-label="工作台" class="segments">
         <a href="#plan" aria-current="location"><svg class="icon" aria-hidden="true"><use href="#oz-PanelsTopLeft"/></svg> 计划编制</a>
-        <a href="#drawings"><svg class="icon" aria-hidden="true"><use href="#oz-Layers"/></svg> 图纸预览</a>
+        <a href="#drawings"><svg class="icon" aria-hidden="true"><use href="#oz-Layers"/></svg> <span id="lblNavDrawings">图纸预览</span></a>
       </nav>
       <div class="tools">
         <button class="btn flat" id="btnOpenAiTpl" aria-label="智能排期" title="按工程模板智能排期"><svg class="icon" aria-hidden="true"><use href="#oz-Sparkles"/></svg> <span>智能排期</span></button>
@@ -775,8 +792,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           <summary class="btn btn-primary"><svg class="icon" aria-hidden="true"><use href="#oz-Download"/></svg> 导出 <svg class="icon" aria-hidden="true"><use href="#oz-ChevronDown"/></svg></summary>
           <div class="flyout">
             <button class="btn" id="btnSaveJson"><svg class="icon" aria-hidden="true"><use href="#oz-Save"/></svg> 保存项目 <small>JSON</small></button>
-            <button class="btn" id="btnExportGzp"><svg class="icon" aria-hidden="true"><use href="#oz-Layers"/></svg> 斑马开放项目包 <small>GZP</small></button>
-            <button class="btn" id="exportPdf"><svg class="icon" aria-hidden="true"><use href="#oz-Printer"/></svg> 打印与图纸设置 <small>PDF</small></button>
+            <button class="btn" id="btnExportGzp"><svg class="icon" aria-hidden="true"><use href="#oz-Layers"/></svg> <span id="lblExportGzp">斑马开放项目包</span> <small>GZP</small></button>
+            <button class="btn" id="exportPdf"><svg class="icon" aria-hidden="true"><use href="#oz-Printer"/></svg> <span id="lblExportPdfMenu">打印与图纸设置</span> <small>PDF</small></button>
             <button class="btn" id="btnExportDxf"><svg class="icon" aria-hidden="true"><use href="#oz-DraftingCompass"/></svg> AutoCAD 图纸 <small>DXF</small></button>
             <button class="btn" id="btnExportPng"><svg class="icon" aria-hidden="true"><use href="#oz-Image"/></svg> 高清图 · 300 DPI <small>PNG</small></button>
             <button class="btn" id="btnExportSvg"><svg class="icon" aria-hidden="true"><use href="#oz-PenTool"/></svg> 矢量图 <small>SVG</small></button>
@@ -871,7 +888,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         <button type="button" class="btn" id="intensityOpen" title="任务挂载资源/算力/经费/工程量、月度强度分解与零延误一键削峰填谷"><svg class="icon" aria-hidden="true"><use href="#oz-BarChart3"/></svg> <span id="lblIntensityOpen">挂量/强度</span> <span id="intensityBadge" class="badge-pill">0维</span></button>
         <button type="button" class="btn" id="domainToolkitOpen" title="当前排期领域一线从业者高频痛点专用工具箱"><svg class="icon" aria-hidden="true"><use href="#oz-Sparkles"/></svg> <span id="lblDomainToolkitOpen">冬雨季/索赔推演</span></button>
         <button type="button" class="btn" id="auditOpen" title="依赖关系断头/悬空/冗余逻辑体检与一键收口"><svg class="icon" aria-hidden="true"><use href="#oz-ShieldCheck"/></svg> 逻辑体检 <span id="auditBadge" class="badge-pill">闭合</span></button>
-        <button type="button" class="btn" id="btnPrintPdf" title="图纸设置 / PDF"><svg class="icon" aria-hidden="true"><use href="#oz-Printer"/></svg> 图纸设置</button>
+        <button type="button" class="btn" id="btnPrintPdf" title="图纸设置 / PDF"><svg class="icon" aria-hidden="true"><use href="#oz-Printer"/></svg> <span id="lblBtnPrintPdf">图纸设置</span></button>
       </div>
     </div>
 
@@ -879,7 +896,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       <div class="kpi-card">
         <div class="kpi-lbl"><svg class="icon" aria-hidden="true"><use href="#oz-Clock3"/></svg> 总工期</div>
         <div class="kpi-val" id="kpiTotalDays"></div>
-        <svg class="crane" aria-hidden="true" viewBox="0 0 146 92" fill="none" stroke="currentColor" stroke-width=".9" stroke-linejoin="round">
+        <div class="kpi-sub" id="kpiWorkDaysSub" hidden></div>
+        <svg class="crane" id="kpiCraneSvg" aria-hidden="true" viewBox="0 0 146 92" fill="none" stroke="currentColor" stroke-width=".9" stroke-linejoin="round">
           <g opacity=".24">
             <path d="M1 92V77h14v15M16 92V67h20v25M29 67V49h12v43M32 49v-6h6v6M44 92V60h17v32M62 92V72h14v20M101 92V52h23v40M106 52v-7h13v7M127 92V35h20M136 35v-9h11"/>
             <path d="M18 72h15m-15 6h15m-15 6h15m15-19h9m-9 6h9m-9 6h9m48-19h15m-15 6h15m-15 6h15m-15 6h15m-15 6h15m12-39h14m-14 7h14m-14 7h14m-14 7h14"/>
@@ -891,6 +909,19 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           </g>
           <path d="M43 47h6l-2 5h-2z" fill="#ef9459" stroke="#ef9459"/>
           <path d="M46 52v2c5 4-3 6-3 2" stroke="#ef9459" stroke-width="1.5"/>
+        </svg>
+        <svg class="crane" id="kpiModernSvg" hidden style="display:none" aria-hidden="true" viewBox="0 0 146 92" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round">
+          <g opacity=".22">
+            <line x1="22" y1="16" x2="22" y2="84" stroke-dasharray="2 3"/>
+            <line x1="64" y1="16" x2="64" y2="84" stroke-dasharray="2 3"/>
+            <line x1="106" y1="16" x2="106" y2="84" stroke-dasharray="2 3"/>
+          </g>
+          <g opacity=".55">
+            <rect x="24" y="24" width="42" height="9" rx="4.5" fill="currentColor" fill-opacity=".18"/>
+            <rect x="52" y="42" width="52" height="9" rx="4.5" stroke="#ef9459" fill="#ef9459" fill-opacity=".22"/>
+            <rect x="84" y="60" width="46" height="9" rx="4.5" fill="currentColor" fill-opacity=".18"/>
+            <path d="M66 28.5h8v18h-22m52 0h8v18h-28" stroke-width="1"/>
+          </g>
         </svg>
       </div>
       <div class="kpi-card">
@@ -931,22 +962,23 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       <div class="card-head">
         <div class="tools edit-actions">
           <div class="tools split">
-            <button class="btn btn-primary" id="btnAddTask"><svg class="icon" aria-hidden="true"><use href="#oz-Plus"/></svg> 新增工序</button>
+            <button class="btn btn-primary" id="btnAddTask"><svg class="icon" aria-hidden="true"><use href="#oz-Plus"/></svg> <span id="lblBtnAddTask">新增工序</span></button>
             <details class="menu">
-              <summary class="btn btn-primary" aria-label="更多新增选项" title="新增分部或里程碑"><svg class="icon" aria-hidden="true"><use href="#oz-ChevronDown"/></svg></summary>
+              <summary class="btn btn-primary" aria-label="更多新增选项" title="新增分部/阶段或里程碑"><svg class="icon" aria-hidden="true"><use href="#oz-ChevronDown"/></svg></summary>
               <div class="flyout">
-                <button class="btn" id="btnAddSection"><svg class="icon" aria-hidden="true"><use href="#oz-FolderPlus"/></svg> 新增分部</button>
+                <button class="btn" id="btnAddSection"><svg class="icon" aria-hidden="true"><use href="#oz-FolderPlus"/></svg> <span id="lblBtnAddSection">新增分部</span></button>
                 <button class="btn" id="btnAddMilestone"><svg class="icon" aria-hidden="true"><use href="#oz-Diamond"/></svg> 新增里程碑</button>
               </div>
             </details>
           </div>
-          <button class="btn flat" id="btnAutoLinkNow" title="为前置关系为空的工序推导逻辑"><svg class="icon" aria-hidden="true"><use href="#oz-Link2"/></svg> 补全前置</button>
+          <button class="btn flat" id="btnAutoLinkNow" title="为前置关系为空的任务推导逻辑"><svg class="icon" aria-hidden="true"><use href="#oz-Link2"/></svg> 补全前置</button>
           <span class="divider"></span>
           <button class="btn flat icon-btn" id="undo" title="撤销 Ctrl+Z" aria-label="撤销"><svg class="icon" aria-hidden="true"><use href="#oz-Undo2"/></svg></button>
           <button class="btn flat icon-btn" id="redo" title="重做 Ctrl+Y" aria-label="重做"><svg class="icon" aria-hidden="true"><use href="#oz-Redo2"/></svg></button>
         </div>
         <div class="tools view-tools">
-          <button type="button" class="btn btn-sm btn-toggle" id="toggleGridLinks" aria-pressed="true" title="在上方工序表时间轴进度条上直接绘制红/蓝前置逻辑箭头">逻辑连线</button>
+          <button type="button" class="btn btn-sm btn-toggle" id="toggleManpowerCols" aria-pressed="false" title="在横道视图左侧直接显示并编辑角色/负责人与投入人数（支持张三/李四及0.5兼职FTE）">紧凑人力列</button>
+          <button type="button" class="btn btn-sm btn-toggle" id="toggleGridLinks" aria-pressed="true" title="在上方时间轴进度条上直接绘制红/蓝前置逻辑箭头">逻辑连线</button>
           <div class="segments" role="group" aria-label="工序表视图">
             <button id="showTimeline" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#oz-ChartGantt"/></svg> 横道视图</button>
             <button id="showAll" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#oz-Table2"/></svg> 完整表格</button>
@@ -969,8 +1001,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
               <th class="col-date">计划开始</th>
               <th class="col-date">计划完成</th>
               <th class="extra" title="总时差 / 自由时差">总 / 自时差</th>
-              <th class="extra" id="thColRole">负责角色</th>
-              <th class="extra" id="thColWorkers">单班人数</th>
+              <th class="extra manpower-col" id="thColRole">负责角色</th>
+              <th class="extra manpower-col" id="thColWorkers">单班人数</th>
               <th class="extra" id="thColShifts">班制</th>
               <th class="extra">实际 %</th>
               <th class="extra col-note" id="thColNote">机械 / 备注</th>
@@ -983,14 +1015,14 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       <div class="table-foot">
         <span id="rowCount"></span>
         <div class="legend">
-          <span class="sum">汇总</span><span>普通工序</span><span class="crit">关键工序</span><span class="mile">里程碑</span>
+          <span class="sum">汇总</span><span id="legNormal">普通工序</span><span class="crit" id="legCrit">关键工序</span><span class="mile">里程碑</span>
         </div>
       </div>
     </section>
 
     <section class="card" id="drawings">
       <div class="card-head no-print">
-        <h2 class="card-title">图纸预览</h2>
+        <h2 class="card-title" id="drawingsTitle">图纸预览</h2>
         <div class="segments" role="group" aria-label="图表视图模式">
           <button type="button" data-view="combo" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#oz-Layers"/></svg> 三图同轴</button>
           <button type="button" data-view="roadmap" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#oz-Users"/></svg> 角色泳道图</button>
@@ -1029,7 +1061,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
   <!-- Native Modal 1: AI Craft Topology Auto-Generator -->
   <dialog id="dlgAiTpl" closedby="any" aria-labelledby="dlgAiTitle">
     <h1 id="dlgAiTitle" style="margin:0 0 12px;font-size:18px;">智能排期</h1>
-    <p style="margin:0 0 14px;color:var(--text-muted);font-size:13px;">
+    <p id="dlgAiDesc" style="margin:0 0 14px;color:var(--text-muted);font-size:13px;">
       按工程类型和工程量估算工期，自动建立前置关系。生成的计划将替换当前工序，可撤销。
     </p>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
@@ -1312,23 +1344,24 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     </div>
   </dialog>
 
-  <!-- Native Modal 10: Cross-Domain Role Manpower Workload, Person-Days/Months & 1-Click Role Peak-Shaving -->
+  <!-- Native Modal 10: Cross-Domain Role Manpower Workload, Person-Days/Months & Dual-Mode Role Leveling -->
   <dialog id="roleDialog" closedby="any" aria-labelledby="roleDlgTitle">
-    <h1 id="roleDlgTitle" style="margin:0 0 6px;font-size:18px;">排人力 · 岗位角色工时（人天 / 人月）负荷矩阵与并发错峰</h1>
+    <h1 id="roleDlgTitle" style="margin:0 0 6px;font-size:18px;">排人力 · 岗位/负责人负荷矩阵（支持小数兼职 FTE 与双模式防撞车）</h1>
     <p style="margin:0 0 10px;color:var(--text-muted);font-size:12.5px;">
-      自动汇总各岗位/角色/班组的累计投入<strong>人天（Man-Day）</strong>、<strong>折合人月（FTE Person-Month）</strong>与分月最高并发人数；支持设定紧缺岗位并发上限红线，并在<strong>零延误（不延长总工期）</strong>前提下利用非关键任务时差一键错开人力撞车。
+      汇总各岗位或具体负责人（如<code>张三</code>、<code>0.5</code>兼职FTE）的人天/人月与并发峰值。提供两种排人力决策模式：<strong>模式① 保死线·零延误错峰</strong>（锁死总工期，关键路径仍超编时输出《人力缺口协调清单》）；<strong>模式② 锁人数·硬人力上限自动排队顺延</strong>（团队不加人，自动将超限并行任务排队串行，算出<strong>真实最快可交付完工日</strong>，支持 <code>Ctrl+Z</code> 一键撤销对比）。
     </p>
     <div id="roleSummary" class="dlg-summary"></div>
     <div class="edit-tools">
       <label style="font-size:12.5px;display:inline-flex;align-items:center;gap:5px;">
-        错峰目标岗位
+        调平目标
         <select id="roleLevelSelect" aria-label="选择错峰目标岗位">
-          <option value="roles">全部岗位整体错峰平衡</option>
+          <option value="roles">全部岗位/负责人整体调平</option>
         </select>
       </label>
-      <button type="button" class="btn btn-sm btn-primary" id="btnLevelRoles">⚡ 按岗位人力一键错峰排期（零延误）</button>
-      <button type="button" class="btn btn-sm" id="btnCopyRoleMd" style="margin-left:auto;">复制岗位人力工时表 Markdown</button>
-      <button type="button" class="btn btn-sm btn-primary" id="btnSwitchRoadmapView">在主画布查看角色泳道图</button>
+      <button type="button" class="btn btn-sm" id="btnLevelRoles" title="模式①：锁死当前总工期绝不顺延，仅利用非关键任务时差错峰；若关键任务撞车仍超上限，自动生成《人力缺口协调清单》">⚡ 模式① 保死线·零延误错峰（超限出缺口单）</button>
+      <button type="button" class="btn btn-sm btn-primary" id="btnQueueHardCapRoles" title="模式②：严格锁死在岗人数硬上限（绝不超编/分身），自动把撞车并行任务排队顺延，算出团队不招人情况下的真实最快可交付完工日">🔒 模式② 锁人数·硬上限自动排队顺延（算真实交付日）</button>
+      <button type="button" class="btn btn-sm" id="btnCopyRoleMd" style="margin-left:auto;">复制人力工时表 MD</button>
+      <button type="button" class="btn btn-sm" id="btnSwitchRoadmapView">查看角色泳道图</button>
     </div>
     <div id="roleLevelLog" class="explain-log" role="status" hidden></div>
     <div tabindex="0" role="region" aria-label="按岗位角色人力工时负荷矩阵" class="dlg-table-wrap" style="max-height:38vh;">
@@ -1499,13 +1532,13 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         ownerLbl: '业务需求方/甲方',
         supLbl: 'PMO/技术委员会',
         builderLbl: '研发承建团队',
-        drawNo: 'RD-PLAN-01',
-        nlPlaceholder: '@数字员工 输入研发排期指令：如「五一放假5天；把联调压缩25%；后端架构上限设为4人并一键错峰」',
+        drawNo: 'PMO-PLAN-01',
+        nlPlaceholder: '@数字员工 输入研发排期指令：如「五一放假5天；把联调压缩25%；后端架构硬上限2人自动排队顺延」',
         nlChips: [
           ['五一放假5天', '五一放假5天'],
           ['联调缩短25%', '把联调工期缩短25%'],
-          ['岗位人力一键错峰', '人力一键错峰平滑'],
-          ['新增压测复盘4天', '新增任务 安全渗透复测 工期4天']
+          ['保死线零延误错峰', '人力一键错峰平滑'],
+          ['硬上限排队算交付日', '硬人力上限自动排队顺延']
         ],
         templates: [
           ['ai_agent', '企业级大模型智能体 (AI Agent) 与 RAG 知识库平台研发交付排期'],
@@ -1537,10 +1570,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         viewLabor: '驻场人力曲线',
         viewIntensity: '设备/资金分布图',
         exportMdMenu: '投标实施与驻场人力表',
-        ownerLbl: '采购人/建设单位',
+        ownerLbl: '采购人/甲方单位',
         supLbl: '第三方监理/测评机构',
         builderLbl: '中标总集成商',
-        drawNo: 'BID-IMP-01',
+        drawNo: 'BID-PLAN-01',
         nlPlaceholder: '@数字员工 输入交付排期指令：如「国庆放假7天；采购到货提前4天；人力一键错峰平滑」',
         nlChips: [
           ['国庆放假7天', '国庆放假7天'],
@@ -1581,7 +1614,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         ownerLbl: '主管/资助部门',
         supLbl: '学术委员会/依托单位',
         builderLbl: '课题承担团队',
-        drawNo: 'RES-TOPIC-01',
+        drawNo: 'RES-PLAN-01',
         nlPlaceholder: '@数字员工 输入课题排期指令：如「寒假休整12天；把对比实验延长5天；人力一键错峰平滑」',
         nlChips: [
           ['寒假休整12天', '寒假休整12天'],
@@ -1622,7 +1655,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         ownerLbl: '发起方/客户',
         supLbl: '统筹PMO/品控',
         builderLbl: '项目执行团队',
-        drawNo: 'PM-SCHED-01',
+        drawNo: 'OPS-PLAN-01',
         nlPlaceholder: '@数字员工 输入通用排期指令：如「五一放假4天；把采购备料缩短3天；人力一键错峰平滑」',
         nlChips: [
           ['五一放假4天', '五一放假4天'],
@@ -1770,8 +1803,57 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     }
 
     function fmtNumG(n) {
-      const r = Math.round((Number(n) || 0) * 10) / 10;
-      return Number.isInteger(r) ? String(r) : r.toFixed(1);
+      const r = Math.round((Number(n) || 0) * 100) / 100;
+      if (Number.isInteger(r)) return String(r);
+      const r1 = Math.round(r * 10) / 10;
+      return Math.abs(r - r1) < 1e-6 ? r1.toFixed(1) : r.toFixed(2);
+    }
+
+    function looksLikeIndividualPersonJs(role) {
+      const r = String(role || '').trim();
+      if (!r || r.includes('/')) return false;
+      if (r.startsWith('@')) return true;
+      const markers = [
+        '组', '班', '部', '队', '团队', '岗', '架构', '研发', '开发', '测试', 'QA', '运维',
+        'DevOps', '设计', '产品', 'PM', 'PMO', '算法', '负责人', 'PI', '骨干', '博士', '硕士',
+        '助理', '经理', '总监', '工程师', '技工', '普工', '全栈', '前端', '后端', '客户端',
+        '移动', '数据', '安全', '网络', '硬件', '集成', '实施', '交付', '商务', '采购', '制造',
+        '装配', '调试', '财务', '法务', '运营', '市场', '策划', '场务', '木工', '钢筋', '混凝土',
+        '测量', '机电', '安装', '土建', '装饰', '市政', '钻爆', '支护', '衬砌', '开挖', '课题',
+        '成员', '专家', '顾问', '中心', '专员', '主管'
+      ];
+      const base = r.split(/[(（·]/)[0].trim();
+      if (!base || markers.some(m => base.includes(m))) return false;
+      const len = [...base].length;
+      return (/^[\u4e00-\u9fff]{2,4}$/.test(base)) || (/^[A-Za-z]{2,16}$/.test(base) && len >= 2);
+    }
+
+    function getTaskEffectiveFteJs(raw) {
+      const wf = Number(raw?.workers_fte);
+      if (wf > 0) return Math.round(wf * 100) / 100;
+      const wps = Number(raw?.workers_per_shift);
+      return wps > 0 ? Math.round(wps * 100) / 100 : 0;
+    }
+
+    function getTaskEffortPersonDaysJs(raw) {
+      const ep = Number(raw?.effort_person_days);
+      if (ep > 0) return Math.round(ep * 100) / 100;
+      const qm = String(raw?.quantity || '').trim().match(/^(\d+(?:\.\d+)?)\s*(?:人天|人日|工日|md|man-?days?)$/i);
+      return qm ? Math.round(parseFloat(qm[1]) * 100) / 100 : 0;
+    }
+
+    function normalizeProjectMetaCapsJs(meta) {
+      if (!meta || typeof meta !== 'object') return;
+      if (meta.role_caps && typeof meta.role_caps === 'object') {
+        meta.capacity_redlines = meta.capacity_redlines || {};
+        for (const [k, v] of Object.entries(meta.role_caps)) {
+          const fv = Number(v);
+          if (fv > 0) {
+            const rk = k.startsWith('role:') ? k : `role:${k}`;
+            if (!(Number(meta.capacity_redlines[rk]) > 0)) meta.capacity_redlines[rk] = fv;
+          }
+        }
+      }
     }
     function buildTemplateProject(tid, mainLen, startDate, customTitle) {
       const L = Math.max(20, Number(mainLen) || 600);
@@ -2353,14 +2435,18 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       }
 
       const activeDom = proj.meta?.domain || 'construction';
+      normalizeProjectMetaCapsJs(proj.meta);
       const tasksOut = proj.tasks.map((t, idx) => {
         const s = t.seq;
         const sum = isSum[s];
         const dVal = dur[s];
         const sStr = fmtDateUTC(baseMs + es[s] * MS_DAY);
         const eStr = fmtDateUTC(baseMs + (dVal === 0 ? es[s] : Math.max(es[s], ef[s] - 1)) * MS_DAY);
-        const wps = sum ? 0 : Math.max(0, parseInt(t.workers_per_shift, 10) || 0);
+        const fteShift = sum ? 0 : getTaskEffectiveFteJs(t);
+        const wps = sum ? 0 : ((fteShift > 0 && fteShift < 1) ? 1 : Math.max(0, Math.round(fteShift)));
         const sh = sum ? 1 : Math.max(1, parseInt(t.shifts, 10) || 1);
+        const regFte = sum ? 0 : Math.round(fteShift * sh * 100) / 100;
+        const regInt = sum ? 0 : ((regFte > 0 && regFte < 1) ? 1 : Math.round(regFte));
         const resolvedRes = sum ? [] : resolveTaskResourcesJs(t);
         const resolvedRole = sum ? '' : inferTaskRoleJs(activeDom, t.role, t.name);
         return {
@@ -2382,8 +2468,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           start_date: sStr,
           end_date: eStr,
           workers_per_shift: wps,
+          workers_fte: fteShift,
           shifts: sh,
-          reg_workers: wps * sh,
+          reg_workers: regInt,
+          reg_fte: regFte,
+          effort_person_days: sum ? 0 : getTaskEffortPersonDaysJs(t),
           equipment: t.equipment || '',
           progress_pct: Math.max(0, Math.min(100, Number(t.progress_pct) || 0)),
           note: t.note || '',
@@ -2392,20 +2481,40 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         };
       });
 
-      // Daily labor curve
-      const dailySingle = new Array(horizon).fill(0);
-      const dailyReg = new Array(horizon).fill(0);
+      // Count project-level net working days across [0, horizon)
+      let netWorkDays = 0;
+      const baseWd = new Date(baseMs).getUTCDay();
+      const wkMode = String(proj.meta?.week || proj.meta?.workweek_days || '7');
+      const wkLim = ['5', '6'].includes(wkMode) ? Number(wkMode) : 7;
+      const excList = (proj.meta?.exceptions || []).map(r => ({
+        s: calendar.offset(r.start),
+        e: calendar.offset(r.end),
+        work: !!r.work
+      }));
+      for (let d = 0; d < horizon; d++) {
+        const isOn = excList.some(r => r.work && r.s <= d && d <= r.e);
+        const isOff = !isOn && excList.some(r => !r.work && r.s <= d && d <= r.e);
+        const wd = ((baseWd + d + 6) % 7 + 7) % 7;
+        if (isOn || (!isOff && wd < wkLim)) netWorkDays++;
+      }
+      if (netWorkDays <= 0) netWorkDays = 1;
+
+      // Daily labor curve (supports fractional FTE!)
+      const dailySingleFte = new Array(horizon).fill(0);
+      const dailyRegFte = new Array(horizon).fill(0);
       for (const ct of tasksOut) {
-        if (ct.is_summary || ct.duration <= 0 || ct.workers_per_shift <= 0) continue;
+        if (ct.is_summary || ct.duration <= 0 || ct.workers_fte <= 0) continue;
         for (let d = ct.es; d < Math.min(horizon, ct.ef); d++) {
           if (!active(ct.seq,d)) continue;
-          dailySingle[d] += ct.workers_per_shift;
-          dailyReg[d] += ct.reg_workers;
+          dailySingleFte[d] += ct.workers_fte;
+          dailyRegFte[d] += ct.reg_fte;
         }
       }
+      const dailySingle = dailySingleFte.map(v => Math.ceil(v - 1e-9));
+      const dailyReg = dailyRegFte.map(v => Math.ceil(v - 1e-9));
       const peakSingle = Math.max(0, ...dailySingle);
       const peakReg = Math.max(0, ...dailyReg);
-      const avgSingle = dailySingle.reduce((a, b) => a + b, 0) / Math.max(1, horizon);
+      const avgSingle = dailySingleFte.reduce((a, b) => a + b, 0) / Math.max(1, horizon);
       const peakDay = peakSingle > 0 ? dailySingle.indexOf(peakSingle) : 0;
 
       // Spotlight reachability
@@ -2733,12 +2842,13 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           : (isTight ? `步距偏紧提醒：「${f.name}」与「${b.name}」最小步距 ${fmtNumG(gR)}m（建议≥${thresh}m）` : `安全流水步距 ≥ ${fmtNumG(gR)}m（受控）`);
         stChecks.push({ front_seq: f.seq, front_name: f.name, back_seq: b.seq, back_name: b.name, min_gap_m: gR, min_gap_day: minDay, safe_threshold_m: thresh, is_collision: isCol, is_tight_warning: isTight, note });
       }
-      // Compute Per-Role Manpower Workloads (Man-Days, FTE Person-Months & Concurrency Redlines)
+      // Compute Per-Role Manpower Workloads (Man-Days, Fractional FTE Person-Months, Individual Name Anti-Collision & Concurrency Redlines)
       const domProf = getDomainProfJs(activeDom);
       const roleOrder = [];
       const roleDailyMap = new Map(), rolePdays = new Map(), roleTaskCnt = new Map(), roleSamples = new Map();
       for (const ct of tasksOut) {
-        if (ct.is_summary || ct.milestone || ct.duration <= 0 || ct.reg_workers <= 0) continue;
+        const fteVal = ct.reg_fte > 0 ? ct.reg_fte : ct.reg_workers;
+        if (ct.is_summary || ct.milestone || ct.duration <= 0 || fteVal <= 0) continue;
         const rName = ct.role || inferTaskRoleJs(activeDom, '', ct.name);
         if (!roleDailyMap.has(rName)) {
           roleOrder.push(rName);
@@ -2751,51 +2861,69 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         let actDays = 0;
         for (let d = ct.es; d < Math.min(horizon, ct.ef); d++) {
           if (!active(ct.seq, d)) continue;
-          arr[d] += ct.reg_workers;
+          arr[d] = Math.round((arr[d] + fteVal) * 100) / 100;
           actDays++;
         }
-        rolePdays.set(rName, rolePdays.get(rName) + actDays * ct.reg_workers);
+        rolePdays.set(rName, Math.round((rolePdays.get(rName) + actDays * fteVal) * 100) / 100);
         roleTaskCnt.set(rName, roleTaskCnt.get(rName) + 1);
         const smp = roleSamples.get(rName);
         if (smp.length < 3 && !smp.includes(ct.name)) smp.push(ct.name);
       }
-      let totalPersonDays = 0;
+      let totalFtePersonDays = 0;
       const roleRows = roleOrder.map(rName => {
         const arr = roleDailyMap.get(rName);
-        const pd = rolePdays.get(rName) || 0;
-        totalPersonDays += pd;
-        const pk = Math.max(0, ...arr);
-        const mPeaks = [], mPdays = [];
+        const ftePd = Math.round((rolePdays.get(rName) || 0) * 100) / 100;
+        totalFtePersonDays += ftePd;
+        const pkFte = Math.round(Math.max(0, ...arr) * 100) / 100;
+        const pkInt = Math.ceil(pkFte - 1e-9);
+        const mPeaks = [], mPdays = [], mPeakFtes = [], mFteDays = [];
         for (const mb of intensityMonths) {
-          let mp = 0, md = 0;
+          let mpF = 0, mdF = 0;
           for (let d = mb.start_offset; d < Math.min(horizon, mb.end_offset); d++) {
-            if (arr[d] > mp) mp = arr[d];
-            md += arr[d];
+            if (arr[d] > mpF) mpF = arr[d];
+            mdF += arr[d];
           }
-          mPeaks.push(mp);
-          mPdays.push(md);
+          mpF = Math.round(mpF * 100) / 100;
+          mdF = Math.round(mdF * 100) / 100;
+          mPeakFtes.push(mpF);
+          mFteDays.push(mdF);
+          mPeaks.push(Math.ceil(mpF - 1e-9));
+          mPdays.push(Math.round(mdF));
         }
-        const rlCap = Math.max(0, Math.round(Number(proj.meta.capacity_redlines?.[`role:${rName}`]) || 0));
-        const overDays = rlCap > 0 ? arr.filter(v => v > rlCap).length : 0;
-        if (rlCap > 0 && overDays > 0) {
-          warnings.push(`岗位人力并发超载预警：岗位「${rName}」最高同时需 ${pk} 人，超出设定并发上限 ${rlCap} 人（共 ${overDays} 个工作日撞车），建议打开「排人力/工时」一键错峰！`);
+        const explicitCap = Math.max(0, Number(proj.meta.capacity_redlines?.[`role:${rName}`]) || 0);
+        const isIndiv = looksLikeIndividualPersonJs(rName);
+        const effCapFte = explicitCap > 0 ? explicitCap : (isIndiv ? 1.0 : 0);
+        const overDays = effCapFte > 0 ? arr.filter(v => v > effCapFte + 1e-6).length : 0;
+        const isPersonConflict = (isIndiv || (effCapFte > 0 && effCapFte <= 1.001)) && pkFte > 1.001;
+        if (isPersonConflict) {
+          warnings.push(`分身撞车预警：成员「${rName}」在 ${overDays} 个工作日内被并行分配多项任务，最高并发负荷达 ${Math.round(pkFte * 100)}%（${fmtNumG(pkFte)} FTE > 1.0 人），请打开「排人力/工时」一键排队顺延！`);
+        } else if (effCapFte > 0 && overDays > 0) {
+          warnings.push(`岗位人力并发超载预警：岗位「${rName}」最高同时需 ${fmtNumG(pkFte)} 人，超出设定并发上限 ${fmtNumG(effCapFte)} 人（共 ${overDays} 个工作日撞车），建议打开「排人力/工时」一键错峰或硬上限排队顺延！`);
         }
         return {
           role: rName,
           task_count: roleTaskCnt.get(rName) || 0,
-          person_days: pd,
-          person_months: Math.round((pd / domProf.stdPmDays) * 10) / 10,
-          peak_concurrent: pk,
+          person_days: Math.round(ftePd),
+          fte_person_days: ftePd,
+          person_months: Math.round((ftePd / domProf.stdPmDays) * 10) / 10,
+          peak_concurrent: pkInt,
+          peak_concurrent_fte: pkFte,
           monthly_peaks: mPeaks,
           monthly_person_days: mPdays,
-          redline_cap: rlCap,
+          monthly_peak_ftes: mPeakFtes,
+          monthly_fte_days: mFteDays,
+          redline_cap: Math.ceil(explicitCap - 1e-9),
+          redline_cap_fte: effCapFte,
           over_cap_days: overDays,
+          is_person_conflict: isPersonConflict,
           sample_tasks: roleSamples.get(rName) || []
         };
       });
+      totalFtePersonDays = Math.round(totalFtePersonDays * 100) / 100;
       const roleWorkloads = {
-        total_person_days: totalPersonDays,
-        total_person_months: Math.round((totalPersonDays / domProf.stdPmDays) * 10) / 10,
+        total_person_days: Math.round(totalFtePersonDays),
+        total_fte_person_days: totalFtePersonDays,
+        total_person_months: Math.round((totalFtePersonDays / domProf.stdPmDays) * 10) / 10,
         std_person_month_days: domProf.stdPmDays,
         roles: roleRows
       };
@@ -2807,6 +2935,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         baseMs,
         calendar,
         horizon,
+        netWorkDays,
         start_date: fmtDateUTC(baseMs),
         end_date: endDateStr,
         tasks: tasksOut,
@@ -4116,21 +4245,47 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
             const gx = xAt(mb.start_offset);
             out.push(`<line x1="${gx}" y1="${curY}" x2="${gx}" y2="${curY + lh}" stroke="#e2e8f0" stroke-width="0.7" stroke-dasharray="3,3"/>`);
           }
+          const pxOfJs = s => [...String(s || '')].reduce((a, ch) => a + (ch.charCodeAt(0) < 128 ? 5.7 : 9.8), 0);
+          const trimCleanCardJs = (s, budgetPx) => {
+            const str = String(s || '');
+            if (pxOfJs(str) <= budgetPx) return str;
+            let acc = '', w = 0;
+            for (const ch of str) {
+              const cw = ch.charCodeAt(0) < 128 ? 5.7 : 9.8;
+              if (w + cw + 9.8 > budgetPx) break;
+              acc += ch;
+              w += cw;
+            }
+            const mOpen = Math.max(acc.lastIndexOf('('), acc.lastIndexOf('（'), acc.lastIndexOf('['), acc.lastIndexOf('【'));
+            if (mOpen >= 0 && !/[)）\]】]/.test(acc.slice(mOpen))) acc = acc.slice(0, mOpen);
+            acc = acc.replace(/[、，,·\-\s]+$/, '');
+            return (acc || [...str].slice(0, 2).join('')) + '…';
+          };
           for (const [ct, trk] of ln.placed) {
             const bx = xAt(ct.es), bw = Math.max(18, Math.max(1, ct.ef - ct.es) * pxDay);
             const by = curY + 7 + trk * rmSubH, bh = 24;
             const bc = ct.is_critical ? '#dc2626' : accent;
             const cf = ct.is_critical ? '#fef2f2' : bgTint;
-            const cTxt = ct.reg_workers > 0 ? `${ct.name.slice(0, 14)} (${ct.duration}d·${ct.reg_workers}人)` : `${ct.name.slice(0, 15)} (${ct.duration}d)`;
+            const fteDisp = ct.reg_fte > 0 ? fmtNumG(ct.reg_fte) : String(ct.reg_workers || 0);
+            const badge = (ct.reg_fte > 0 || ct.reg_workers > 0) ? ` (${ct.duration}d·${fteDisp}人)` : ` (${ct.duration}d)`;
+            const availPx = bw - 12, badgePx = pxOfJs(badge);
+            let cardSvgTxt = '';
+            if (availPx >= badgePx + 34) {
+              const head = trimCleanCardJs(ct.name, availPx - badgePx);
+              cardSvgTxt = `<text x="${(bx + 6).toFixed(1)}" y="${(by + 15.5).toFixed(1)}" font-size="9.4" font-weight="700" fill="#0f172a">${escHtml(head + badge)}</text>`;
+            } else if (bw >= 62) {
+              cardSvgTxt = `<text x="${(bx + 6).toFixed(1)}" y="${(by + 15.5).toFixed(1)}" font-size="9.2" font-weight="700" fill="#0f172a">${escHtml(trimCleanCardJs(ct.name, availPx))}</text>`;
+            } else {
+              const shortNm = trimCleanCardJs(ct.name, 96);
+              cardSvgTxt = ((frameX + frameW) - (bx + bw) >= 98)
+                ? `<text x="${(bx + bw + 5).toFixed(1)}" y="${(by + 15.5).toFixed(1)}" font-size="9" font-weight="600" fill="#0f172a">${escHtml(shortNm)}</text>`
+                : `<text x="${(bx - 5).toFixed(1)}" y="${(by + 15.5).toFixed(1)}" text-anchor="end" font-size="9" font-weight="600" fill="#0f172a">${escHtml(shortNm)}</text>`;
+            }
             out.push(
               `<g class="roadmap-card svg-task-hit" data-seq="${ct.seq}" opacity="${opOf(ct.seq)}">`,
-              `<title>[${ct.seq}] ${escHtml(ct.name)}｜${escHtml(ln.role)}｜${ct.start_date}~${ct.end_date} (${ct.duration}d)｜投入${ct.reg_workers}人</title>`,
+              `<title>[${ct.seq}] ${escHtml(ct.name)}｜${escHtml(ln.role)}｜${ct.start_date}~${ct.end_date} (${ct.duration}d)｜投入${fteDisp}人</title>`,
               `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh}" rx="5" fill="${cf}" stroke="${bc}" stroke-width="${ct.is_critical ? 1.8 : 1.2}"/>`,
-              bw >= 96
-                ? `<text x="${(bx + 6).toFixed(1)}" y="${(by + 15.5).toFixed(1)}" font-size="9.4" font-weight="700" fill="#0f172a">${escHtml(cTxt.slice(0, Math.max(4, Math.floor((bw - 14) / 10.6))))}</text>`
-                : (((frameX + frameW) - (bx + bw) >= 98)
-                    ? `<text x="${(bx + bw + 5).toFixed(1)}" y="${(by + 15.5).toFixed(1)}" font-size="9" font-weight="600" fill="#0f172a">${escHtml(ct.name.slice(0, 9))}</text>`
-                    : `<text x="${(bx - 5).toFixed(1)}" y="${(by + 15.5).toFixed(1)}" text-anchor="end" font-size="9" font-weight="600" fill="#0f172a">${escHtml(ct.name.slice(0, 9))}</text>`),
+              cardSvgTxt,
               `</g>`
             );
           }
@@ -4147,19 +4302,21 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       }
 
       // 4. AUTHENTIC ENGINEERING FOOTER
+      const isConstFooter = (project.meta?.domain || 'construction') === 'construction';
+      const footProf = getDomainProfJs(project.meta?.domain || 'construction');
       if (!incNet && incLabor) {
         const x=frameX+12, y=curY+16;
         out.push(
           `<path d="M${x} ${y}h12v-6h14" fill="none" stroke="black"/>`,
-          `<text x="${x+32}" y="${y}" font-size="10">单班人数阶梯曲线</text>`,
+          `<text x="${x+32}" y="${y}" font-size="10">${isConstFooter ? '单班人数阶梯曲线' : '团队并发人数曲线'}</text>`,
           `<path d="M${x} ${y+12}h26" stroke="#087674" stroke-dasharray="6,4"/>`,
           `<text x="${x+32}" y="${y+16}" font-size="10">日均人数线</text>`,
           `<circle cx="${x+12}" cy="${y+29}" r="3" fill="red"/>`,
           `<text x="${x+32}" y="${y+32}" font-size="10">高峰标注</text>`,
-          `<text x="${x+142}" y="${y}" font-size="10">单班人数按当日施工工序每班人数合计，日均人数按计划日历天计算。</text>`,
-          `<text x="${x+142}" y="${y+16}" font-size="10">两班制按每班人数 × 2 计入在册人数，单班曲线仅计一班。</text>`
+          `<text x="${x+142}" y="${y}" font-size="10">${isConstFooter ? '单班人数按当日施工工序每班人数合计，日均人数按计划日历天计算。' : '并发人数按各有效工作日并行任务投入人力(FTE)叠加计算。'}</text>`,
+          `<text x="${x+142}" y="${y+16}" font-size="10">${isConstFooter ? '两班制按每班人数 × 2 计入在册人数，单班曲线仅计一班。' : '支持 0.5 等小数兼职 FTE 精细核算总人天与折合人月。'}</text>`
         );
-        if (project.meta.capacity>0) out.push(`<path d="M${x+142} ${y+29}h26" stroke="#c33" stroke-dasharray="6,4"/><text x="${x+174}" y="${y+32}" font-size="10">单班上限线（${Number(project.meta.capacity)}人）</text>`);
+        if (project.meta.capacity>0) out.push(`<path d="M${x+142} ${y+29}h26" stroke="#c33" stroke-dasharray="6,4"/><text x="${x+174}" y="${y+32}" font-size="10">并发上限线（${Number(project.meta.capacity)}人）</text>`);
       } else if (footH <= 30) {
         const cyF = curY + 18, lx0 = frameX + 24;
         out.push(
@@ -4170,7 +4327,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           `<rect x="${lx0 + 202}" y="${cyF - 6.5}" width="26" height="3" fill="#000000"/>`,
           `<polygon points="${lx0 + 202},${cyF - 6.5} ${lx0 + 206},${cyF - 6.5} ${lx0 + 202},${cyF - 1}" fill="#000000"/>`,
           `<polygon points="${lx0 + 228},${cyF - 6.5} ${lx0 + 224},${cyF - 6.5} ${lx0 + 228},${cyF - 1}" fill="#000000"/>`,
-          `<text x="${lx0 + 235}" y="${cyF - 1}" font-size="10.5" fill="#000000">分部汇总</text>`,
+          `<text x="${lx0 + 235}" y="${cyF - 1}" font-size="10.5" fill="#000000">${isConstFooter ? '分部汇总' : '阶段汇总'}</text>`,
           `<text x="${frameX + frameW * 0.5}" y="${cyF - 1}" text-anchor="middle" font-size="10.5" fill="#000000">第 1 页</text>`
         );
       } else {
@@ -4191,16 +4348,16 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           `<text x="${lx}" y="${curY + 54.5}" font-size="10" fill="#000000">时差</text>`,
           `<path d="${wavePath(lx + 48, lx + 114, curY + 51.5, 2.0, 5.5)}" fill="none" stroke="#000000" stroke-width="1.0"/>`,
           `<text x="${nx}" y="${curY + 15}" font-size="10.5" font-weight="700" fill="#000000">说明：</text>`,
-          `<text x="${nx + 36}" y="${curY + 15}" font-size="10" fill="#000000">（1）本工程计划开工日期为 ${sc.start_date}，计划完工日期为 ${sc.end_date}，计划总工期 ${horizon} 日历天。</text>`,
+          `<text x="${nx + 36}" y="${curY + 15}" font-size="10" fill="#000000">（1）${isConstFooter ? '本工程计划开工' : '本项目计划启动'}日期为 ${sc.start_date}，计划完成日期为 ${sc.end_date}，总周期 ${horizon} 日历天（净 ${sc.netWorkDays || horizon} 工作日）。</text>`,
           `<text x="${nx + 36}" y="${curY + 32.5}" font-size="10" fill="#000000">（2）关键线路：${escHtml(critStr || '详见图中红线所示')}。</text>`,
-          `<text x="${nx + 36}" y="${curY + 49.5}" font-size="10" fill="#000000">（3）本图依据 JGJ/T 121《工程网络计划技术规程》编制；箭线上方为工序名称，下方为工期(d)，波形线括号内为自由时差(d)。</text>`
+          `<text x="${nx + 36}" y="${curY + 49.5}" font-size="10" fill="#000000">（3）${isConstFooter ? '本图依据 JGJ/T 121《工程网络计划技术规程》编制；箭线上方为工序名称，下方为工期(d)，波形线括号内为自由时差(d)。' : '本图采用 CPM 关键路径法编制；箭线上方为任务名称，下方为持续天数(d)，波形线括号内为自由时差(d)。'}</text>`
         );
         if (hasStamp) {
           out.push(
             `<line x1="${sx0}" y1="${curY}" x2="${sx0}" y2="${curY + footH}" stroke="#000000" stroke-width="0.9"/>`,
             `<line x1="${sx0}" y1="${curY + footH * 0.5}" x2="${frameX + frameW}" y2="${curY + footH * 0.5}" stroke="#000000" stroke-width="0.8"/>`,
-            `<text x="${sx0 + 10}" y="${curY + 19}" font-size="10" fill="#000000">编制：${escHtml(project.meta.author || '技术部')}    审核：${escHtml(project.meta.reviewer || '项目总工')}    批准：${escHtml(project.meta.approver || '项目经理')}</text>`,
-            `<text x="${sx0 + 10}" y="${curY + 47}" font-size="10" fill="#000000">图号：${escHtml(project.meta.drawing_no || '施组-01')}    日期：${new Date().toISOString().slice(0, 10)}</text>`
+            `<text x="${sx0 + 10}" y="${curY + 19}" font-size="10" fill="#000000">编制：${escHtml(project.meta.author || (isConstFooter ? '技术部' : '项目负责人'))}    审核：${escHtml(project.meta.reviewer || (isConstFooter ? '项目总工' : 'PMO评审'))}    批准：${escHtml(project.meta.approver || '项目经理')}</text>`,
+            `<text x="${sx0 + 10}" y="${curY + 47}" font-size="10" fill="#000000">${isConstFooter ? '图号' : '编号'}：${escHtml(project.meta.drawing_no || footProf.drawNo)}    日期：${new Date().toISOString().slice(0, 10)}</text>`
           );
         }
       }
@@ -4849,25 +5006,27 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         wbs: /^(wbs|大纲编码|大纲数字|大纲号|分级编码)$/i,
         level: /^(层级|大纲级别|大纲层级|level|outline)$/i,
         seq: /^(序号|标识号|编号|id|no\.?|任务号)$/i,
-        name: /(工序|任务|工作名|施工部位|分部分项|名称|项目)/i,
+        role: /(负责角色|负责岗位|课题组角色|课题组成员角色|项目组岗位|负责部门|主责工种|角色|岗位|负责人|责任人|班组|工种|^role$|^assignee|^owner$|^team$)/i,
+        effort: /^(工作量|工作量\(人天\)|工作量（人天）|总工时|人天|人日|工时|effort|man-?days|person-?days|originalestimate\(h\))$/i,
+        workers: /(投入人数|驻场人数|单班人数|人数|人力|劳动力|工人|fte|headcount|workers|labor)/i,
+        name: /(工序|任务|工作名|工作项|工作阶段|研究阶段|施工部位|分部分项|功能模块|交付工作项|研究内容|子课题|名称|项目|summary|task|activity)/i,
         unit: /^(单位|计量单位|unit)$/i,
-        quantity: /(工程量|进尺|数量|方量|长度|面积|体积|重量|qty)/i,
-        productivity: /(施工强度|日进尺|日工效|工效|速率|指标|productivity)/i,
-        duration: /(工期|天数|历时|持续|作业天|日历天|duration)/i,
+        quantity: /(工程量|进尺|数量|方量|交付物|交付规模|考核指标|目标产出|长度|面积|体积|重量|qty)/i,
+        productivity: /(施工强度|日进尺|日工效|日均产出|工效|速率|指标|productivity)/i,
+        duration: /(工期|天数|历时|持续|作业天|工作日|日历天|duration|days)/i,
         pred: /(前置|紧前|逻辑|依赖|predecessor)/i,
         start: /(开始|开工|start)/i,
-        end: /(完成|结束|竣工|完工|finish)/i,
-        workers: /(人数|劳动力|工人|workers)/i,
-        note: /(备注|机械|主控设备|说明|note)/i
+        end: /(完成|结束|竣工|完工|duedate|finish|end)/i,
+        note: /(备注|机械|主控设备|算力|环境|说明|note|remark|equipment)/i
       };
       for (let i = 0; i < Math.min(10, rows.length); i++) {
         const nonEmpty = rows[i].filter((c, ci) => !hiddenCols.has(ci) && String(c || '').trim()).map(c => String(c).trim());
-        if (nonEmpty.length === 1 && nonEmpty[0].length >= 6 && /(计划|工程|横道图)/.test(nonEmpty[0])) bannerTitle = nonEmpty[0];
+        if (nonEmpty.length === 1 && nonEmpty[0].length >= 6 && /(计划|工程|横道图|排期)/.test(nonEmpty[0])) bannerTitle = nonEmpty[0];
         const m = {};
         rows[i].forEach((cell, ci) => {
           if (hiddenCols.has(ci)) return;
           const s = String(cell || '').replace(/\s+/g, '');
-          if (!s) return;
+          if (!s || s.includes('：') || s.includes(':')) return;
           for (const [k, re] of Object.entries(pats)) {
             if (m[k] === undefined && re.test(s)) {
               m[k] = ci;
@@ -4962,12 +5121,23 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         const mp = cleanNum(get(r, 'productivity')).match(/(\d+(?:\.\d+)?)/);
         const prodVal = mp ? parseFloat(mp[1]) : 0;
 
+        const mw = cleanNum(get(r, 'workers')).match(/(\d+(?:\.\d+)?)/);
+        const rawWorkersFte = mw ? Math.max(0, Math.round(parseFloat(mw[1]) * 100) / 100) : 0;
+        const wpsInt = (rawWorkersFte > 0 && rawWorkersFte < 1) ? 1 : Math.round(rawWorkersFte);
+        const meff = cleanNum(get(r, 'effort')).match(/(\d+(?:\.\d+)?)/);
+        let effortVal = meff ? Math.max(0, parseFloat(meff[1])) : 0;
+        if (effortVal <= 0 && /^\d+(?:\.\d+)?\s*(?:人天|人日|工日|md)$/i.test(qtyDisp)) {
+          effortVal = parseFloat(qtyDisp) || 0;
+        }
+        const roleVal = get(r, 'role');
+
         const dm = cleanNum(get(r, 'duration')).match(/(\d+(?:\.\d+)?)/);
         let hasExpDur = !!dm;
         const sIso = normExcelDate(get(r, 'start')), eIso = normExcelDate(get(r, 'end'));
         let dur = dm ? Math.round(parseFloat(dm[1])) : -1;
         if (dur < 0) {
           if (sIso && eIso) dur = Math.max(0, Math.round((parseDateUTC(eIso) - parseDateUTC(sIso)) / MS_DAY) + 1);
+          else if (effortVal > 0 && rawWorkersFte > 0) { dur = Math.max(1, Math.ceil(effortVal / rawWorkersFte)); hasExpDur = true; }
           else if (numQty > 0 && prodVal > 0) { dur = Math.max(1, Math.round(numQty / prodVal)); hasExpDur = true; }
           else dur = /(里程碑|节点)/.test(nm) ? 0 : 5;
         }
@@ -4979,8 +5149,12 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
         newTasks.push({
           seq, wbs: wbsVal, level: lvl, name: nm,
+          role: roleVal,
           quantity: qtyDisp, duration: ms ? 0 : Math.max(1, dur),
-          predecessors: '', fixed_start: '', workers_per_shift: parseInt(get(r, 'workers'), 10) || 0,
+          predecessors: '', fixed_start: '',
+          workers_per_shift: wpsInt,
+          workers_fte: rawWorkersFte,
+          effort_person_days: effortVal,
           shifts: 1, equipment: '', progress_pct: 0, milestone: ms, note: get(r, 'note')
         });
         parsedDates.push([sIso, eIso]);
@@ -5093,11 +5267,19 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         }
       }
 
+      const inheritedDom = domainProfilesMap()[project.meta?.domain] ? project.meta.domain : 'construction';
+      const inheritedProf = getDomainProfJs(inheritedDom);
       const leafValidStarts = parsedDates.filter((_, i) => !isSum[i]).map(d => d[0]).filter(Boolean).sort();
       const allValidStarts = parsedDates.map(d => d[0]).filter(Boolean).sort();
       const projStart = leafValidStarts[0] || allValidStarts[0] || '';
       if (projStart) project.meta.start_date = projStart;
       resetStamp();
+      project.meta.domain = inheritedDom;
+      project.meta.week = project.meta.week || inheritedProf.week;
+      project.meta.workweek_days = Number(project.meta.week) || Number(inheritedProf.week) || 7;
+      if (!project.meta.drawing_no || (inheritedDom !== 'construction' && project.meta.drawing_no === '施组-进度-01')) {
+        project.meta.drawing_no = inheritedProf.drawNo;
+      }
       if (bannerTitle || titleHint) project.meta.project_name = bannerTitle || titleHint;
 
       const anyExplicitPredCol = rawPreds.some(rp => String(rp || '').trim());
@@ -5123,8 +5305,26 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     function importMsProjectXmlText(xmlText, fileName) {
       const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
       const mapT = { '0': 'FF', '1': 'FS', '2': 'SF', '3': 'SS' };
+      const inheritedDom = domainProfilesMap()[project.meta?.domain] ? project.meta.domain : 'construction';
+      const inheritedProf = getDomainProfJs(inheritedDom);
       const title = doc.getElementsByTagName('Title')[0]?.textContent || fileName || 'Project导入计划';
       const sRaw = (doc.getElementsByTagName('StartDate')[0]?.textContent || '').slice(0, 10);
+      const rMap = {};
+      for (const rel of [...doc.getElementsByTagName('Resource')]) {
+        const ruid = rel.getElementsByTagName('UID')[0]?.textContent?.trim();
+        const rnm = rel.getElementsByTagName('Name')[0]?.textContent?.trim();
+        if (ruid && rnm && ruid !== '0') rMap[ruid] = rnm;
+      }
+      const taskRoles = {}, taskUnits = {};
+      for (const ael of [...doc.getElementsByTagName('Assignment')]) {
+        const tuid = ael.getElementsByTagName('TaskUID')[0]?.textContent?.trim();
+        const ruid = ael.getElementsByTagName('ResourceUID')[0]?.textContent?.trim();
+        const uVal = parseFloat(ael.getElementsByTagName('Units')[0]?.textContent || '1');
+        if (tuid && rMap[ruid]) {
+          if (!taskRoles[tuid]) taskRoles[tuid] = rMap[ruid];
+          taskUnits[tuid] = (taskUnits[tuid] || 0) + (Number.isFinite(uVal) && uVal > 0 ? uVal : 1);
+        }
+      }
       const tEls = [...doc.getElementsByTagName('Task')];
       const uidMap = {}, raw = [];
       for (const el of tEls) {
@@ -5143,24 +5343,34 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           rel: mapT[pl.getElementsByTagName('Type')[0]?.textContent?.trim() || '1'] || 'FS',
           lag: Math.round(parseInt(pl.getElementsByTagName('LinkLag')[0]?.textContent || '0', 10) / 4800)
         }));
-        raw.push({ seq, name: nm, level: Math.max(1, lvl), duration: ms ? 0 : Math.max(1, days), milestone: ms, pls });
+        raw.push({ seq, uid, name: nm, level: Math.max(1, lvl), duration: ms ? 0 : Math.max(1, days), milestone: ms, pls });
       }
       resetStamp();
+      project.meta.domain = inheritedDom;
+      project.meta.week = project.meta.week || inheritedProf.week;
+      project.meta.workweek_days = Number(project.meta.week) || Number(inheritedProf.week) || 7;
+      if (!project.meta.drawing_no || (inheritedDom !== 'construction' && project.meta.drawing_no === '施组-进度-01')) {
+        project.meta.drawing_no = inheritedProf.drawNo;
+      }
       project.meta.project_name = title;
       if (sRaw) project.meta.start_date = sRaw;
-      project.tasks = raw.map(r => ({
-        seq: r.seq, wbs: '', level: r.level, name: r.name, quantity: '', duration: r.duration,
-        predecessors: r.pls.map(p => {
-          const t = uidMap[p.puid];
-          if (!t) return '';
-          if (p.rel === 'FS' && p.lag === 0) return `${t}`;
-          return `${t}${p.rel}${p.lag > 0 ? '+' + p.lag : (p.lag < 0 ? p.lag : '')}`;
-        }).filter(Boolean).join(', '),
-        workers_per_shift: 16, shifts: 1, equipment: '', progress_pct: 0, milestone: r.milestone, note: ''
-      }));
+      project.tasks = raw.map(r => {
+        const fte = r.milestone ? 0 : (taskUnits[r.uid] ? Math.round(taskUnits[r.uid] * 100) / 100 : (inheritedDom === 'construction' ? 16 : 2));
+        return {
+          seq: r.seq, wbs: '', level: r.level, name: r.name, role: taskRoles[r.uid] || '', quantity: '', duration: r.duration,
+          predecessors: r.pls.map(p => {
+            const t = uidMap[p.puid];
+            if (!t) return '';
+            if (p.rel === 'FS' && p.lag === 0) return `${t}`;
+            return `${t}${p.rel}${p.lag > 0 ? '+' + p.lag : (p.lag < 0 ? p.lag : '')}`;
+          }).filter(Boolean).join(', '),
+          workers_per_shift: r.milestone ? 0 : (fte < 1 ? 1 : Math.round(fte)), workers_fte: fte,
+          shifts: 1, equipment: '', progress_pct: 0, milestone: r.milestone, note: ''
+        };
+      });
       syncMetaInputs();
       rebuildAll();
-      toast(`成功导入 MS Project 计划（共 ${project.tasks.length} 项工序）`);
+      toast(`成功导入 MS Project 计划（共 ${project.tasks.length} 项${inheritedProf.taskNoun}）`);
     }
 
     /* =====================================================================
@@ -5369,6 +5579,16 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       $('inStatusDate').value = project.meta.status_date || '';
     }
 
+    let manualManpowerCols = null; // null = auto (true in non-construction, false in construction)
+
+    function syncManpowerColsMode() {
+      const dom = domainProfilesMap()[project.meta.domain] ? project.meta.domain : 'construction';
+      const showMp = manualManpowerCols !== null ? manualManpowerCols : (dom !== 'construction');
+      $('editor').classList.toggle('show-manpower', showMp);
+      const btn = $('toggleManpowerCols');
+      if (btn) btn.setAttribute('aria-pressed', String(showMp));
+    }
+
     function applyDomainProfileUI() {
       const dom = domainProfilesMap()[project.meta.domain] ? project.meta.domain : 'construction';
       const prof = getDomainProfJs(dom);
@@ -5379,8 +5599,19 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         btn.setAttribute('aria-pressed', String(active));
       });
       $('domainHintTag').textContent = prof.hint;
-      document.title = `OpenZebra · ${prof.shortTitle}工作台`;
+      document.title = `OpenZebra v3.0 · ${prof.shortTitle}工作台`;
 
+      // 1) KPI crane vs modern geometric watermark (SVGElement lacks reflected .hidden property in UA CSS)
+      if ($('kpiCraneSvg')) {
+        $('kpiCraneSvg').toggleAttribute('hidden', !isConst);
+        $('kpiCraneSvg').style.display = !isConst ? 'none' : '';
+      }
+      if ($('kpiModernSvg')) {
+        $('kpiModernSvg').toggleAttribute('hidden', isConst);
+        $('kpiModernSvg').style.display = isConst ? 'none' : '';
+      }
+
+      // 2) Topbar, project bar, table buttons, legend, drawings & dialogs dynamic copy
       $('lblProjectOpen').textContent = prof.btnProject;
       $('lblControlOpen').textContent = prof.btnCalendar;
       $('lblPeriodOpen').textContent = prof.btnPeriod;
@@ -5395,6 +5626,36 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       const stViewBtn = document.querySelector('[data-view="spacetime"]');
       if (stViewBtn) stViewBtn.hidden = !isConst;
 
+      if ($('lblBtnAddTask')) $('lblBtnAddTask').textContent = isConst ? '新增工序' : '新增任务';
+      if ($('lblBtnAddSection')) $('lblBtnAddSection').textContent = isConst ? '新增分部' : '新增阶段';
+      if ($('legNormal')) $('legNormal').textContent = isConst ? '普通工序' : '普通任务';
+      if ($('legCrit')) $('legCrit').textContent = isConst ? '关键工序' : '关键任务';
+      if ($('lblNavDrawings')) $('lblNavDrawings').textContent = isConst ? '图纸预览' : '视图与路线图';
+      if ($('drawingsTitle')) $('drawingsTitle').textContent = isConst ? '图纸预览' : '视图与路线图预览';
+      if ($('lblBtnPrintPdf')) $('lblBtnPrintPdf').textContent = isConst ? '图纸设置' : '版面与 PDF 设置';
+      if ($('lblExportPdfMenu')) $('lblExportPdfMenu').textContent = isConst ? '打印与图纸设置' : '版面与 PDF 导出设置';
+      if ($('lblExportGzp')) $('lblExportGzp').textContent = isConst ? '斑马开放项目包' : '开放项目存档包';
+
+      // #control dialog dynamic labels
+      if ($('ctrlTitleStrong')) {
+        const ctTitle = isConst ? '施工日历与进度' : '项目工作日历与基线偏差';
+        $('ctrlTitleStrong').textContent = ctTitle;
+        $('control').setAttribute('aria-label', ctTitle);
+      }
+      if ($('optWeek7')) $('optWeek7').textContent = isConst ? '连续施工' : '7天连续工作（无休）';
+      if ($('optTaskWeek7')) $('optTaskWeek7').textContent = isConst ? '连续施工' : '7天连续工作';
+      if ($('lblCtrlCap')) $('lblCtrlCap').textContent = isConst ? '单班人数上限' : '团队总并发人数上限';
+      if ($('lblCtrlBreaks')) $('lblCtrlBreaks').textContent = isConst ? '停工及补班日期' : '放假停工及调休补班日期';
+      if ($('lblCtrlTaskPick')) $('lblCtrlTaskPick').textContent = isConst ? '工序' : '任务';
+      if ($('lblCtrlTaskWeek')) $('lblCtrlTaskWeek').textContent = isConst ? '工序日历' : '任务日历';
+      if ($('lblCtrlVolume')) $('lblCtrlVolume').textContent = isConst ? '工程量' : '工作量 (人天)';
+      if ($('lblCtrlUnits')) $('lblCtrlUnits').textContent = isConst ? '设备或班组数' : '投入人数 (FTE)';
+      if ($('lblCtrlRate')) $('lblCtrlRate').textContent = isConst ? '单台或单组日产量' : '日均产出效率 (人天/天)';
+      if ($('lblCtrlEstimate')) $('lblCtrlEstimate').textContent = isConst ? '按工效更新工期' : '按工作量÷人数自动推算工期';
+      if ($('thCmpTask')) $('thCmpTask').textContent = isConst ? '工序' : '任务';
+      if ($('thCmpEffort')) $('thCmpEffort').textContent = isConst ? '人班' : '人天';
+
+      // #projectDialog & #dlgAiTpl dynamic labels
       $('thColName').textContent = prof.colName;
       $('thColQty').textContent = prof.colQty;
       $('thColRole').textContent = prof.colRole;
@@ -5402,10 +5663,37 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       $('thColNote').textContent = prof.colNote;
       $('lblKpiCrit').textContent = isConst ? '关键工序' : '关键任务';
       $('projectHeading').textContent = prof.btnProject;
+      const lblProjNm = document.querySelector('label[for="inProjName"]');
+      if (lblProjNm) lblProjNm.textContent = isConst ? '工程进度图名称' : '项目排期名称';
+      const lblStartDt = document.querySelector('label[for="inStartDate"]');
+      if (lblStartDt) lblStartDt.textContent = isConst ? '计划开工日期' : '计划启动日期';
+      const lblCEnd = document.querySelector('label[for="contractEnd"]');
+      if (lblCEnd) lblCEnd.textContent = isConst ? '合同要求完工日期' : '目标交付截止日期';
       document.querySelector('label[for="inOwner"]').textContent = prof.ownerLbl;
       document.querySelector('label[for="inSupervision"]').textContent = prof.supLbl;
       document.querySelector('label[for="inBuilder"]').textContent = prof.builderLbl;
+      const lblDrawNo = document.querySelector('label[for="inDrawNo"]');
+      if (lblDrawNo) lblDrawNo.textContent = isConst ? '图号' : '文档编号';
+      const lblStDate = document.querySelector('label[for="inStatusDate"]');
+      if (lblStDate) lblStDate.textContent = isConst ? '前锋线检查日期 (选填)' : '进度检查基准日 (选填)';
+
+      if ($('dlgAiDesc')) {
+        $('dlgAiDesc').textContent = isConst
+          ? '按工程类型和工程量估算工期，自动建立前置关系。生成的计划将替换当前工序，可撤销。'
+          : '按行业模板快速生成标准项目排期、岗位职责与前置依赖。生成的计划将替换当前任务，可 Ctrl+Z 撤销。';
+      }
+      const lblTplType = document.querySelector('label[for="tplType"]');
+      if (lblTplType) lblTplType.textContent = isConst ? '工程专业类型母板' : '行业项目排期模板（五大领域分组）';
+      const lblTplLen = document.querySelector('label[for="tplLength"]');
+      if (lblTplLen) lblTplLen.textContent = isConst ? '主控长度/规模（如隧洞/道路全长 m）' : '项目规模系数 / 团队规模';
+      const lblTplCustom = document.querySelector('label[for="tplCustomTitle"]');
+      if (lblTplCustom) lblTplCustom.textContent = isConst ? '自定义工程名称（留空自动生成）' : '自定义项目排期名称（留空自动生成）';
+      if ($('tplCustomTitle')) {
+        $('tplCustomTitle').placeholder = isConst ? '例如：某抽水蓄能电站交通洞施工总进度计划' : `例如：2027 ${prof.shortTitle}总体实施排期计划`;
+      }
+
       $('btnExportPlanMd').innerHTML = `<svg class="icon" aria-hidden="true"><use href="#oz-FileText"/></svg> ${escHtml(prof.exportMdMenu)} <small>MD</small>`;
+      syncManpowerColsMode();
 
       $('nlCommandInput').placeholder = prof.nlPlaceholder;
       const chipsBox = $('nlChipsBox');
@@ -5462,17 +5750,30 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       const pTag = pCount > 1 ? ` · 并列${pCount}条关键线` : (pCount === 1 ? ' · 1条主关键线' : '');
       $('projectName').textContent = project.meta.project_name || '未命名项目计划';
       $('kpiTotalDays').innerHTML = `${sched.horizon} <small>日历天</small>`;
+      const wdSub = $('kpiWorkDaysSub');
+      if (wdSub) {
+        const nwd = sched.netWorkDays || sched.horizon;
+        const hasNon7d = String(project.meta.week || project.meta.workweek_days || '7') !== '7' || (project.meta.exceptions && project.meta.exceptions.length > 0);
+        if (hasNon7d || nwd !== sched.horizon) {
+          wdSub.hidden = false;
+          wdSub.textContent = `（净 ${nwd} 工作日）`;
+        } else {
+          wdSub.hidden = true;
+          wdSub.textContent = '';
+        }
+      }
       $('kpiDateSpan').innerHTML = `${sched.start_date} <svg class="icon" aria-hidden="true"><use href="#oz-ArrowRight"/></svg> ${sched.end_date}`;
       $('kpiCritCount').innerHTML = `${critical} <em>/</em> ${total} <small>项${pTag}</small>`;
-      const rw = sched.roleWorkloads || { total_person_days: 0, total_person_months: 0, roles: [] };
+      const rw = sched.roleWorkloads || { total_person_days: 0, total_fte_person_days: 0, total_person_months: 0, roles: [] };
+      const dispTotalPd = fmtNumG(rw.total_fte_person_days > 0 ? rw.total_fte_person_days : rw.total_person_days);
       if (isConst) {
         $('lblKpiWorkers').textContent = '用工峰值 · 单班 / 在册';
-        $('kpiWorkersCard').title = `单班同时在岗峰值 ${sched.peakSingle} 人 / 在册峰值 ${sched.peakReg} 人（累计 ${rw.total_person_days} 人天）`;
+        $('kpiWorkersCard').title = `单班同时在岗峰值 ${sched.peakSingle} 人 / 在册峰值 ${sched.peakReg} 人（累计 ${dispTotalPd} 人天）`;
         $('kpiPeakWorkers').innerHTML = `${sched.peakSingle} <em>/</em> ${sched.peakReg} <small>人</small>`;
       } else {
         $('lblKpiWorkers').textContent = '总工时投入 · 并发峰值';
-        $('kpiWorkersCard').title = `累计 ${rw.total_person_days} 人天（折合 ${fmtNumG(rw.total_person_months)} 人月），最高同时并发 ${sched.peakReg} 人`;
-        $('kpiPeakWorkers').innerHTML = `${rw.total_person_days} <small>人天</small> <em>/</em> ${sched.peakReg} <small>人</small>`;
+        $('kpiWorkersCard').title = `累计 ${dispTotalPd} 人天（折合 ${fmtNumG(rw.total_person_months)} 人月），最高同时并发 ${sched.peakReg} 人`;
+        $('kpiPeakWorkers').innerHTML = `${dispTotalPd} <small>人天</small> <em>/</em> ${sched.peakReg} <small>人</small>`;
       }
       const ib = $('intensityBadge');
       if (ib) ib.textContent = `${(sched.intensitySeries || []).length}维`;
@@ -5632,6 +5933,12 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     }
     $('showAll').onclick = () => tableView(true);
     $('showTimeline').onclick = () => tableView(false);
+    $('toggleManpowerCols').onclick = () => {
+      const cur = editor.classList.contains('show-manpower');
+      manualManpowerCols = !cur;
+      syncManpowerColsMode();
+      requestAnimationFrame(renderGridTimelineLinks);
+    };
     $('expandGrid').onclick = () => {
       const expanded = editor.classList.toggle('expanded');
       const btn = $('expandGrid');
@@ -6014,15 +6321,30 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         title.appendChild(inName);
         tr.appendChild(tdName);
 
-        // Quantity
+        // Quantity / Effort (supports "20人天" effort-to-duration auto-calculation!)
         const tdQty = document.createElement('td');
         const inQty = document.createElement('input');
         inQty.type = 'text';
         inQty.className = 'cell-input';
         inQty.dataset.col = 'qty';
         inQty.value = raw.quantity || '';
-        inQty.placeholder = '如 600m';
-        inQty.addEventListener('input', () => { raw.quantity = inQty.value; refreshVisualsOnly(); });
+        inQty.placeholder = (project.meta?.domain || 'construction') === 'construction' ? '如 600m' : '如 20人天';
+        inQty.addEventListener('input', () => {
+          raw.quantity = inQty.value;
+          const qm = String(raw.quantity || '').trim().match(/^(\d+(?:\.\d+)?)\s*(?:人天|人日|工日|md|man-?days?)$/i);
+          if (qm) {
+            const ep = Math.round(parseFloat(qm[1]) * 100) / 100;
+            raw.effort_person_days = ep;
+            const curFte = getTaskEffectiveFteJs(raw);
+            if (!raw.milestone && ep > 0 && curFte > 0) {
+              const sh = Math.max(1, parseInt(raw.shifts, 10) || 1);
+              const nd = Math.max(1, Math.ceil(ep / (curFte * sh)));
+              raw.duration = nd;
+              inDur.value = String(nd);
+            }
+          }
+          refreshVisualsOnly();
+        });
         tdQty.appendChild(inQty);
         tr.appendChild(tdQty);
 
@@ -6042,6 +6364,17 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           const v = Math.max(0, parsed);
           raw.duration = v;
           raw.milestone = (v === 0);
+          if (v > 0 && Number(raw.effort_person_days) > 0) {
+            const curFte = getTaskEffectiveFteJs(raw);
+            const sh = Math.max(1, parseInt(raw.shifts, 10) || 1);
+            if (curFte > 0) {
+              raw.effort_person_days = Math.round(v * curFte * sh * 100) / 100;
+              if (/^\d+(?:\.\d+)?\s*(?:人天|人日|工日|md)$/i.test(String(raw.quantity || '').trim())) {
+                raw.quantity = `${fmtNumG(raw.effort_person_days)}人天`;
+                inQty.value = raw.quantity;
+              }
+            }
+          }
           refreshVisualsOnly();
         });
         inDur.addEventListener('blur', () => {
@@ -6150,24 +6483,41 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         tr.appendChild(tdE);
         const tdF = document.createElement('td'); tdF.className = 'c-float'; tdF.style.color = 'var(--text-muted)'; tr.appendChild(tdF);
 
-        // Role / Owner Team
+        // Role / Owner / Specific Assignee (e.g. 张三, 李四(后端), 后端架构)
         const tdRole = document.createElement('td');
         const inRole = document.createElement('input');
         inRole.type = 'text'; inRole.className = 'cell-input'; inRole.dataset.col = 'role';
-        inRole.placeholder = ct.is_summary ? '—' : (ct.role || '自动推导');
+        inRole.placeholder = ct.is_summary ? '—' : (ct.role || '岗位/姓名');
+        inRole.title = '可直接填岗位（如 后端架构）或具体人名（如 张三、李四，同一天并发 > 1.0 FTE 自动预警分身撞车）';
         inRole.value = raw.role || '';
         inRole.disabled = ct.is_summary;
         inRole.addEventListener('input', () => { raw.role = inRole.value.trim(); refreshVisualsOnly(); });
         tdRole.appendChild(inRole);
         tr.appendChild(tdRole);
 
-        // Workers
+        // Workers / Fractional FTE (supports 0.5 part-time FTE & Effort ÷ Workers = Duration auto-linkage!)
         const tdW = document.createElement('td');
         const inW = document.createElement('input');
-        inW.type = 'number'; inW.min = '0'; inW.max = '2000';
+        inW.type = 'number'; inW.min = '0'; inW.max = '2000'; inW.step = '0.5';
         inW.className = 'cell-input'; inW.dataset.col = 'workers';
-        inW.value = raw.workers_per_shift || 0;
-        inW.addEventListener('input', () => { raw.workers_per_shift = Math.max(0, parseInt(inW.value, 10) || 0); refreshVisualsOnly(); });
+        const initFte = getTaskEffectiveFteJs(raw);
+        inW.value = ct.is_summary ? '0' : fmtNumG(initFte);
+        inW.disabled = ct.is_summary;
+        inW.title = '投入人数或兼职比例 FTE（如 0.5 代表半个人力兼职；若已填人天工作量，改人数将自动换算工期）';
+        inW.addEventListener('input', () => {
+          if (inW.value.trim() === '') return;
+          const fv = Math.max(0, Math.round((parseFloat(inW.value) || 0) * 100) / 100);
+          raw.workers_fte = fv;
+          raw.workers_per_shift = (fv > 0 && fv < 1) ? 1 : Math.round(fv);
+          const effPd = getTaskEffortPersonDaysJs(raw);
+          if (!raw.milestone && effPd > 0 && fv > 0) {
+            const sh = Math.max(1, parseInt(raw.shifts, 10) || 1);
+            const nd = Math.max(1, Math.ceil(effPd / (fv * sh)));
+            raw.duration = nd;
+            inDur.value = String(nd);
+          }
+          refreshVisualsOnly();
+        });
         tdW.appendChild(inW);
         tr.appendChild(tdW);
 
@@ -6209,9 +6559,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           <button class="row-btn b-ins" aria-label="在下方插入一行" title="在下方插入一行"><svg class="icon" aria-hidden="true"><use href="#oz-Plus"/></svg></button>
           <button class="row-btn b-del" aria-label="删除本行" title="删除本行"><svg class="icon" aria-hidden="true"><use href="#oz-Trash2"/></svg></button>`;
         tdAct.querySelector('.b-ins').addEventListener('click', () => {
+          const isConst = (project.meta?.domain || 'construction') === 'construction';
           spliceTask(idx + 1, {
-            seq: idx + 2, wbs: '', level: raw.level, name: '新施工工序', quantity: '',
-            duration: 5, predecessors: `${ct.seq}`, workers_per_shift: 12, shifts: 1, equipment: '', progress_pct: 0, milestone: false, note: ''
+            seq: idx + 2, wbs: '', level: raw.level, name: isConst ? '新施工工序' : '新项目任务', quantity: '',
+            duration: 5, predecessors: `${ct.seq}`, workers_per_shift: isConst ? 12 : 2, workers_fte: isConst ? 12 : 2, shifts: 1, equipment: '', progress_pct: 0, milestone: false, note: ''
           });
         });
         tdAct.querySelector('.b-del').addEventListener('click', () => {
@@ -6220,6 +6571,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         });
         tdName.appendChild(tdAct);
         for (const cell of [tdQty, tdF, tdRole, tdW, tdSh, tdPct, tdNote]) cell.classList.add('extra');
+        tdRole.classList.add('manpower-col');
+        tdW.classList.add('manpower-col');
         for (const field of tr.querySelectorAll('[data-col]')) {
           const heading = $('timeAxis').parentElement.cells[field.closest('td').cellIndex];
           field.setAttribute('aria-label', '第 ' + ct.seq + ' 行' + heading.textContent);
@@ -6439,6 +6792,40 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       rebuildAll();
     });
 
+    const CN_2027_HOLIDAYS = [
+      '2027-01-01~2027-01-03',
+      '2027-02-05~2027-02-13',
+      '2027-04-03~2027-04-05',
+      '2027-05-01~2027-05-05',
+      '2027-06-09~2027-06-11',
+      '2027-09-15~2027-09-17',
+      '2027-10-01~2027-10-07'
+    ];
+    const CN_2027_MAKEUPS = [
+      '+2027-01-31',
+      '+2027-02-14',
+      '+2027-04-25',
+      '+2027-05-08',
+      '+2027-09-26',
+      '+2027-10-09'
+    ];
+    function apply2027HolidayPreset(includeMakeups) {
+      const makeupSet = new Set(CN_2027_MAKEUPS);
+      const existing = $('breaks').value.split(/[\s,，]+/).map(s => s.trim()).filter(Boolean)
+        .filter(tok => includeMakeups || !makeupSet.has(tok));
+      const merged = [...existing];
+      for (const h of CN_2027_HOLIDAYS) if (!merged.includes(h)) merged.push(h);
+      if (includeMakeups) {
+        for (const mk of CN_2027_MAKEUPS) if (!merged.includes(mk)) merged.push(mk);
+      }
+      $('breaks').value = merged.join('\n');
+      $('ctrlError').textContent = '';
+      toast(includeMakeups ? '已一键填入 2027 法定节假日与周末调休补班日！' : '已一键填入 2027 法定节假日（纯双休不调休）！');
+    }
+    $('btnPreset2027Shift').onclick = () => apply2027HolidayPreset(true);
+    $('btnPreset2027Pure').onclick = () => apply2027HolidayPreset(false);
+    $('btnClearHolidays').onclick = () => { $('breaks').value = ''; $('ctrlError').textContent = ''; };
+
     const pick = $('taskPick');
     function estimateDays() {
       const days = Math.ceil(Number($('volume').value)*100 /
@@ -6450,14 +6837,15 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     $('controlForm').oninput = estimateDays;
     pick.onchange = () => {
       const t = project.tasks[pick.value];
+      const isConst = (project.meta?.domain || 'construction') === 'construction';
       $('ctrlError').textContent = '';
       $('taskWeek').value = t.week || '';
       $('realStart').value = t.actual_start || '';
       $('realEnd').value = t.actual_end || '';
       $('donePct').value = t.progress_pct || 0;
-      $('volume').value = t.output?.volume ?? (parseFloat(String(t.quantity).replaceAll(',','')) || '');
-      $('units').value = t.output?.units ?? 1;
-      $('rate').value = t.output?.rate ?? '';
+      $('volume').value = t.output?.volume ?? (isConst ? (parseFloat(String(t.quantity).replaceAll(',','')) || '') : (getTaskEffortPersonDaysJs(t) || parseFloat(String(t.quantity).replaceAll(',','')) || ''));
+      $('units').value = t.output?.units ?? (isConst ? 1 : (getTaskEffectiveFteJs(t) || 1));
+      $('rate').value = t.output?.rate ?? (isConst ? '' : 1);
       $('eff').value = t.output?.eff ?? 100;
       $('estimate').checked = false;
       $('estimate').disabled = !!t.milestone;
@@ -6465,6 +6853,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     };
     function comparison() {
       const {offset} = sched.calendar;
+      const isConst = (project.meta?.domain || 'construction') === 'construction';
+      const unitLbl = isConst ? '人班' : '人天';
       $('comparison').replaceChildren();
       for (const t of sched.tasks) {
         if (t.is_summary) continue;
@@ -6473,13 +6863,17 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         const delta = offset(raw.actual_end || t.end_date)-offset(end);
         const label = delta===0 ? '按期' : (delta>0?'滞后':'提前')+Math.abs(delta)+'天';
         const row = $('comparison').insertRow();
+        const effFte = t.reg_fte > 0 ? t.reg_fte : t.reg_workers;
         for (const value of [t.name,end,t.end_date,raw.actual_end,
-          end ? (raw.actual_end?'':'预计')+label : '',t.reg_workers*t.duration]) {
+          end ? (raw.actual_end?'':'预计')+label : '',fmtNumG(effFte*t.duration)]) {
           row.insertCell().textContent = value ?? '—';
         }
         row.onclick = () => { pick.value=t.seq-1; pick.onchange(); };
       }
-      $('resourceSummary').textContent = '计划用工 '+sched.dailyReg.reduce((a,b)=>a+b,0)+' 人班 · 单班峰值 '+
+      const totWork = isConst
+        ? sched.dailyReg.reduce((a,b)=>a+b,0)
+        : fmtNumG(sched.roleWorkloads?.total_fte_person_days || sched.dailyReg.reduce((a,b)=>a+b,0));
+      $('resourceSummary').textContent = (isConst ? '计划用工 ' : '计划总工时 ')+totWork+' '+unitLbl+' · '+(isConst ? '单班峰值 ' : '并发峰值 ')+
         sched.peakSingle+' 人 · '+sched.peakDate+' · '+(sched.overload.length?'超限 '+sched.overload.length+' 天':'未超限');
     }
     $('controlOpen').onclick = () => {
@@ -6520,9 +6914,17 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       Object.assign(project.meta,{week:$('week').value,capacity:Number($('capacity').value),exceptions});
       Object.assign(t,{week:$('taskWeek').value,actual_start,actual_end,progress_pct:actual_end?100:Number($('donePct').value)});
       if (estimate) {
+        const isConst = (project.meta?.domain || 'construction') === 'construction';
         t.output=Object.fromEntries(['volume','units','rate','eff'].map(id=>[id,Number($(id).value)]));
         t.duration=days;
-        t.quantity=String(t.output.volume)+String(t.quantity||'').replace(/^[\d,.\s]+/,'');
+        if (!isConst) {
+          t.effort_person_days = t.output.volume;
+          t.workers_fte = t.output.units;
+          t.workers_per_shift = (t.output.units > 0 && t.output.units < 1) ? 1 : Math.round(t.output.units);
+          t.quantity = `${fmtNumG(t.output.volume)}人天`;
+        } else {
+          t.quantity=String(t.output.volume)+String(t.quantity||'').replace(/^[\d,.\s]+/,'');
+        }
       }
       $('control').close();
       rebuildAll();
@@ -6561,11 +6963,14 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
     $('btnAddTask').addEventListener('click', () => {
       const n = project.tasks.length;
-      project.tasks.push({ seq: n + 1, wbs: '', level: 2, name: `新增施工工序 ${n + 1}`, quantity: '', duration: 6, predecessors: n ? `${n}` : '', workers_per_shift: 15, shifts: 1, equipment: '', progress_pct: 0, milestone: false, note: '' });
+      const isConst = (project.meta?.domain || 'construction') === 'construction';
+      const defW = isConst ? 15 : 2;
+      project.tasks.push({ seq: n + 1, wbs: '', level: 2, name: isConst ? `新增施工工序 ${n + 1}` : `新增项目任务 ${n + 1}`, quantity: '', duration: 6, predecessors: n ? `${n}` : '', workers_per_shift: defW, workers_fte: defW, shifts: 1, equipment: '', progress_pct: 0, milestone: false, note: '' });
       rebuildAll();
     });
     $('btnAddSection').addEventListener('click', () => {
-      project.tasks.push({ seq: project.tasks.length + 1, wbs: '', level: 1, name: '新分部工程阶段', quantity: '', duration: 0, predecessors: '', workers_per_shift: 0, shifts: 1, equipment: '', progress_pct: 0, milestone: false, note: '' });
+      const isConst = (project.meta?.domain || 'construction') === 'construction';
+      project.tasks.push({ seq: project.tasks.length + 1, wbs: '', level: 1, name: isConst ? '新分部工程阶段' : '新项目阶段', quantity: '', duration: 0, predecessors: '', workers_per_shift: 0, workers_fte: 0, shifts: 1, equipment: '', progress_pct: 0, milestone: false, note: '' });
       rebuildAll();
     });
     $('btnAddMilestone').addEventListener('click', () => {
@@ -6601,45 +7006,77 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
     function importMermaidGanttJs(raw) {
       let title = 'Mermaid 导入项目进度计划';
-      let week = '7';
+      let explicitWeek = '';
+      let explicitDom = '';
       const tasks = [];
       const idToSeq = new Map();
       const pendingAfter = [];
       let earliestStart = '';
       let inSection = false;
+      let nextRole = '';
+      let nextFte = null;
       const reDate = /^\d{4}-\d{1,2}-\d{1,2}$/;
       const reDur = /^(\d+)\s*([dwmh]?)$/i;
+      const reInlineMeta = /^(.*?)\s*[\[【@]([^\]】·|]+?)(?:[·|\s]+(\d+(?:\.\d+)?)\s*(?:人|FTE|fte))?[\]】]?\s*$/;
 
       for (const rawLine of String(raw || '').split(/\r?\n/)) {
         const line = rawLine.trim();
-        if (!line || line.startsWith('%%') || line.startsWith('```') || /^(gantt|dateformat\s|axisformat\s|tickinterval\s|todaymarker\s)/i.test(line)) continue;
+        if (!line || line.startsWith('```')) continue;
+        if (line.startsWith('%%')) {
+          const c = line.slice(2).trim();
+          if (/^open-zebra-domain:/i.test(c)) {
+            const dRaw = c.split(':')[1]?.trim().toLowerCase() || '';
+            if (domainProfilesMap()[dRaw]) explicitDom = dRaw;
+          } else if (/^oz-meta:/i.test(c)) {
+            for (const part of c.slice(8).split('|')) {
+              const p = part.trim();
+              if (p.startsWith('role=')) nextRole = p.slice(5).trim();
+              else if (p.startsWith('fte=')) {
+                const fv = parseFloat(p.slice(4).trim());
+                if (Number.isFinite(fv) && fv >= 0) nextFte = fv;
+              }
+            }
+          }
+          continue;
+        }
+        if (/^(gantt|dateformat\s|axisformat\s|tickinterval\s|todaymarker\s)/i.test(line)) continue;
         if (/^title\s+/i.test(line)) {
           const t = line.slice(6).trim();
           if (t) title = t;
           continue;
         }
         if (/^excludes\s+/i.test(line)) {
-          if (/weekend/i.test(line)) week = '5';
-          else if (/sunday/i.test(line)) week = '6';
+          if (/weekend/i.test(line)) explicitWeek = '5';
+          else if (/sunday/i.test(line)) explicitWeek = '6';
           continue;
         }
         if (/^section\s+/i.test(line)) {
           const sec = line.slice(8).trim();
           if (sec) {
             tasks.push({
-              seq: tasks.length + 1, wbs: '', level: 1, name: sec, quantity: '',
-              duration: 0, predecessors: '', fixed_start: '', workers_per_shift: 0,
+              seq: tasks.length + 1, wbs: '', level: 1, name: sec, role: '', quantity: '',
+              duration: 0, predecessors: '', fixed_start: '', workers_per_shift: 0, workers_fte: 0,
               shifts: 1, equipment: '', progress_pct: 0, milestone: false, note: ''
             });
             inSection = true;
+            nextRole = '';
+            nextFte = null;
           }
           continue;
         }
         const colonIdx = line.indexOf(':');
         if (colonIdx < 1) continue;
-        const taskName = line.slice(0, colonIdx).trim();
+        let taskName = line.slice(0, colonIdx).trim();
         const specPart = line.slice(colonIdx + 1).trim();
         if (!taskName) continue;
+        if (!nextRole && (taskName.endsWith(']') || taskName.endsWith('】') || taskName.includes('@'))) {
+          const mi = taskName.match(reInlineMeta);
+          if (mi && mi[1].trim() && mi[2].trim()) {
+            taskName = mi[1].trim();
+            nextRole = mi[2].trim();
+            if (mi[3]) nextFte = parseFloat(mi[3]);
+          }
+        }
         const toks = specPart.split(',').map(s => s.trim()).filter(Boolean);
         let isMs = false, pct = 0;
         const rest = [];
@@ -6653,6 +7090,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         }
         let taskId = '', fixedStart = '', durDays = 5;
         const afterIds = [];
+        const wwTmp = Number(explicitWeek || project.meta?.week || 7) || 7;
         for (const tok of rest) {
           if (/^after\s+/i.test(tok)) {
             for (const aid of tok.slice(6).trim().split(/\s+/)) if (aid) afterIds.push(aid);
@@ -6668,8 +7106,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
             const md = tok.match(reDur);
             if (md) {
               const n = parseInt(md[1], 10) || 0, u = (md[2] || 'd').toLowerCase();
-              const ww = Number(week) || 7;
-              durDays = u === 'w' ? Math.max(1, n * ww) : (u === 'm' ? Math.max(1, n * 22) : (u === 'h' ? Math.max(1, Math.ceil(n / 8)) : Math.max(0, n)));
+              durDays = u === 'w' ? Math.max(1, n * wwTmp) : (u === 'm' ? Math.max(1, n * 22) : (u === 'h' ? Math.max(1, Math.ceil(n / 8)) : Math.max(0, n)));
               if (durDays === 0) isMs = true;
             } else if (!taskId) {
               taskId = tok;
@@ -6679,12 +7116,16 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         const seq = tasks.length + 1;
         if (taskId) idToSeq.set(taskId, seq);
         if (afterIds.length) pendingAfter.push([seq, afterIds]);
+        const fteVal = isMs ? 0 : (nextFte !== null ? nextFte : 2);
+        const wpsInt = fteVal <= 0 ? 0 : (fteVal < 1 ? 1 : Math.round(fteVal));
         tasks.push({
-          seq, wbs: '', level: inSection ? 2 : 1, name: taskName, quantity: '',
+          seq, wbs: '', level: inSection ? 2 : 1, name: taskName, role: nextRole, quantity: '',
           duration: isMs ? 0 : Math.max(1, durDays), predecessors: '', fixed_start: fixedStart,
-          workers_per_shift: isMs ? 0 : 2, shifts: 1, equipment: '', progress_pct: pct,
+          workers_per_shift: wpsInt, workers_fte: fteVal, shifts: 1, equipment: '', progress_pct: pct,
           milestone: isMs, note: ''
         });
+        nextRole = '';
+        nextFte = null;
       }
       if (!tasks.length) throw new Error('未能从 Mermaid 文本识别有效任务行（示例：任务名 :t1, 2027-03-01, 5d）');
       const projStart = earliestStart || project.meta.start_date || '2027-03-01';
@@ -6700,21 +7141,48 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       }
       editing = null;
       resetStamp();
-      const targetDom = domainProfilesMap()[project.meta.domain] ? project.meta.domain : (week === '5' ? 'software' : 'general');
+      const curDom = domainProfilesMap()[project.meta.domain] ? project.meta.domain : '';
+      const targetDom = explicitDom || curDom || (explicitWeek === '5' ? 'software' : 'general');
+      const targetProf = getDomainProfJs(targetDom);
+      const effWeek = explicitWeek || project.meta.week || targetProf.week || '7';
       project = {
         meta: {
           ...project.meta,
           domain: targetDom,
           project_name: title,
+          drawing_no: (targetDom !== 'construction' && (!project.meta.drawing_no || project.meta.drawing_no === '施组-进度-01')) ? targetProf.drawNo : (project.meta.drawing_no || targetProf.drawNo),
           start_date: projStart,
-          week,
-          workweek_days: Number(week) || 7
+          week: effWeek,
+          workweek_days: Number(effWeek) || 7
         },
         tasks
       };
       syncMetaInputs();
       rebuildAll();
       toast(`已直接导入 Mermaid 甘特代码：共 ${tasks.length} 行任务与逻辑依赖（可 Ctrl+Z 撤销）`);
+    }
+
+    function splitCsvMatrixJs(text, delim) {
+      const rows = [];
+      let row = [], cur = '', inQ = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inQ) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') { cur += '"'; i++; }
+            else inQ = false;
+          } else cur += ch;
+        } else if (ch === '"' && !cur.trim()) {
+          inQ = true;
+        } else if (ch === delim) {
+          row.push(cur); cur = '';
+        } else if (ch === '\n' || ch === '\r') {
+          if (ch === '\r' && text[i + 1] === '\n') i++;
+          row.push(cur); rows.push(row); row = []; cur = '';
+        } else cur += ch;
+      }
+      if (cur.length || row.length) { row.push(cur); rows.push(row); }
+      return rows;
     }
 
     $('btnPasteExcel').addEventListener('click', () => $('dlgPaste').showModal());
@@ -6727,7 +7195,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
             try { importMermaidGanttJs(raw); } catch (err) { toast(err.message); }
           } else {
             const delim = raw.includes('\t') ? '\t' : ',';
-            const rows = raw.split(/\r?\n/).map(line => line.split(delim));
+            const rows = splitCsvMatrixJs(raw, delim);
             try { importRowsMatrix(rows, ''); } catch (err) { toast(err.message); }
           }
         }
@@ -7322,7 +7790,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
             importMermaidGanttJs(txt);
           } else {
             const delim = (ext === 'tsv' || txt.split('\n')[0].includes('\t')) ? '\t' : ',';
-            importRowsMatrix(txt.split(/\r?\n/).map(l => l.split(delim)), stem);
+            importRowsMatrix(splitCsvMatrixJs(txt, delim), stem);
           }
         } else if (ext === 'xml') {
           importMsProjectXmlText(await file.text(), stem);
@@ -7330,7 +7798,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           const d = JSON.parse(await file.text());
           if (!Array.isArray(d.tasks) || !d.tasks.length) throw new Error('项目缺少工序');
           const {tasks, ...meta} = d;
-          project = {meta:d.meta || meta, tasks};
+          const mObj = d.meta || meta;
+          normalizeProjectMetaCapsJs(mObj);
+          if (mObj.workweek_days && !mObj.week) mObj.week = String(mObj.workweek_days);
+          project = {meta: mObj, tasks};
           spotlightSeq = 0;
           foldedSeqs.clear();
           syncMetaInputs();
@@ -7577,10 +8048,12 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     });
 
     function buildMermaidGanttJs(sc) {
+      const dom = domainProfilesMap()[project.meta.domain] ? project.meta.domain : 'construction';
       const ww = Number(project.meta.week || project.meta.workweek_days || 7);
       const lines = [
         'gantt',
         `    title ${String(project.meta.project_name || '项目进度计划').replace(/[:;#\n]/g, ' ').trim()}`,
+        `    %% open-zebra-domain: ${dom}`,
         '    dateFormat YYYY-MM-DD',
         '    axisFormat %m-%d'
       ];
@@ -7595,6 +8068,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           continue;
         }
         if (!hasSec) { lines.push('    section 项目计划'); hasSec = true; }
+        const fteVal = t.reg_fte > 0 ? t.reg_fte : (t.reg_workers || 0);
+        if (t.role || fteVal > 0) {
+          lines.push(`    %% oz-meta: role=${String(t.role || '').replace(/[|\n]/g, ' ').trim()} | fte=${fmtNumG(fteVal)}`);
+        }
         const tags = [];
         if (t.is_critical) tags.push('crit');
         if (t.milestone) tags.push('milestone');
@@ -8924,7 +9401,227 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           explainableLog.push(`[#${bt.seq}] ${bt.name}（${bt.role || '综合岗'}）：原 ${bt.start_date} → 新 ${at.start_date}（利用原总时差 TF=${bt.tf}d 向后错峰 ${delta > 0 ? '+' + delta : delta}d，剩余 TF=${at.tf}d，总工期零延误）`);
         }
       });
-      return { trial, cat, beforePeak: initM.peak, afterPeak: afterM.peak, beforeOver: initM.over, afterOver: afterM.over, shiftedCnt, explainableLog };
+
+      // Mode ① Shortage Gap Coordination List (`《人力缺口协调清单》`) when TF=0 critical tasks still exceed role caps
+      const shortageGaps = [];
+      if (cat === 'roles' || cat.startsWith('role:')) {
+        const targetRoleFilter = cat.startsWith('role:') ? cat.slice(5) : '';
+        for (const rw of (afterSc.roleWorkloads?.roles || [])) {
+          if (targetRoleFilter && rw.role !== targetRoleFilter) continue;
+          if (!(rw.redline_cap_fte > 0) || !(rw.over_cap_days > 0)) continue;
+          const daily = new Array(afterSc.horizon).fill(0);
+          for (const ct of afterSc.tasks) {
+            const fte = ct.reg_fte > 0 ? ct.reg_fte : ct.reg_workers;
+            if (!ct.is_summary && !ct.milestone && ct.duration > 0 && fte > 0 && ct.role === rw.role) {
+              for (let d = ct.es; d < Math.min(afterSc.horizon, ct.ef); d++) {
+                if (afterSc.calendar.active(ct.seq, d)) daily[d] = Math.round((daily[d] + fte) * 100) / 100;
+              }
+            }
+          }
+          let d = 0;
+          while (d < afterSc.horizon) {
+            if (daily[d] > rw.redline_cap_fte + 1e-6) {
+              const gs = d;
+              let pkWin = daily[d], exPd = 0;
+              while (d < afterSc.horizon && daily[d] > rw.redline_cap_fte + 1e-6) {
+                pkWin = Math.max(pkWin, daily[d]);
+                exPd += daily[d] - rw.redline_cap_fte;
+                d++;
+              }
+              const ge = d - 1;
+              const sIso = fmtDateUTC(afterSc.baseMs + gs * MS_DAY);
+              const eIso = fmtDateUTC(afterSc.baseMs + ge * MS_DAY);
+              const gapFte = Math.round((pkWin - rw.redline_cap_fte) * 100) / 100;
+              exPd = Math.round(exPd * 100) / 100;
+              const msg = `⚠ 《人力缺口协调清单》：${sIso} ~ ${eIso} 期间【${rw.role}】峰值需 ${fmtNumG(pkWin)} 人 > 现有上限 ${fmtNumG(rw.redline_cap_fte)} 人，刚性缺口 +${fmtNumG(gapFte)} 人（共 ${fmtNumG(exPd)} 人天）；因并行任务位于关键路径(TF=0)，保死线模式无法继续平移，建议协调借调/外包或点击「🔒 模式② 锁人数·硬上限自动排队顺延」计算真实可交付日！`;
+              shortageGaps.push({ role: rw.role, start: sIso, end: eIso, shortage_fte: gapFte, shortage_person_days: exPd, msg });
+              explainableLog.push(msg);
+            } else d++;
+          }
+        }
+      }
+      return { trial, cat, beforePeak: initM.peak, afterPeak: afterM.peak, beforeOver: initM.over, afterOver: afterM.over, shiftedCnt, shortageGaps, explainableLog };
+    }
+
+    // --- Mode ② (v3.0 Core): Hard Manpower Cap Auto-Queueing (`锁人数 · 硬人力上限自动排队顺延算真实交付日`) ---
+    function levelManpowerHardCapQueueJs(targetCat = 'roles') {
+      const trial = structuredClone(project);
+      normalizeProjectMetaCapsJs(trial.meta);
+      const baseSc = computeSchedule(trial);
+      const cal = baseSc.calendar;
+      const roleCaps = new Map();
+
+      if (targetCat && targetCat.startsWith('role:')) {
+        const rName = targetCat.slice(5);
+        const rw = (baseSc.roleWorkloads?.roles || []).find(r => r.role === rName);
+        const curPk = rw ? rw.peak_concurrent_fte : 1;
+        const cap = (rw && rw.redline_cap_fte > 0) ? rw.redline_cap_fte : (looksLikeIndividualPersonJs(rName) ? 1.0 : Math.max(1, curPk - 1));
+        trial.meta.capacity_redlines = trial.meta.capacity_redlines || {};
+        trial.meta.capacity_redlines[`role:${rName}`] = cap;
+        roleCaps.set(rName, cap);
+      } else {
+        for (const rw of (baseSc.roleWorkloads?.roles || [])) {
+          if (rw.redline_cap_fte > 0) roleCaps.set(rw.role, rw.redline_cap_fte);
+        }
+        if (!roleCaps.size) {
+          const topRw = [...(baseSc.roleWorkloads?.roles || [])].sort((a, b) => b.peak_concurrent_fte - a.peak_concurrent_fte)[0];
+          if (topRw) {
+            const cap = Math.max(1, topRw.peak_concurrent_fte - 1);
+            trial.meta.capacity_redlines = trial.meta.capacity_redlines || {};
+            trial.meta.capacity_redlines[`role:${topRw.role}`] = cap;
+            roleCaps.set(topRw.role, cap);
+          }
+        }
+      }
+
+      const metricOf = sc => {
+        let pk = 0, ov = 0;
+        for (const rw of (sc.roleWorkloads?.roles || [])) {
+          if (roleCaps.has(rw.role)) {
+            pk = Math.max(pk, rw.peak_concurrent_fte);
+            ov += rw.over_cap_days || 0;
+          }
+        }
+        return { pk, ov };
+      };
+      const beforeM = metricOf(baseSc);
+
+      const leaves = baseSc.tasks.filter(t => !t.is_summary);
+      const leafSet = new Set(leaves.map(t => t.seq));
+      const indeg = new Map(), succs = new Map(), bySeq = new Map();
+      for (const t of leaves) { indeg.set(t.seq, 0); succs.set(t.seq, []); bySeq.set(t.seq, t); }
+      for (const t of leaves) {
+        const seenP = new Set();
+        for (const lk of (t.leaf_links || [])) {
+          if (leafSet.has(lk.target_seq) && !seenP.has(lk.target_seq)) {
+            seenP.add(lk.target_seq);
+            indeg.set(t.seq, indeg.get(t.seq) + 1);
+            succs.get(lk.target_seq).push(t.seq);
+          }
+        }
+      }
+      const ready = [...leaves.filter(t => indeg.get(t.seq) === 0).map(t => t.seq)];
+      const topo = [];
+      while (ready.length) {
+        ready.sort((a, b) => {
+          const ta = bySeq.get(a), tb = bySeq.get(b);
+          return (ta.es - tb.es) || (ta.tf - tb.tf) || (a - b);
+        });
+        const u = ready.shift();
+        topo.push(u);
+        for (const v of succs.get(u)) {
+          indeg.set(v, indeg.get(v) - 1);
+          if (indeg.get(v) === 0) ready.push(v);
+        }
+      }
+      for (const t of leaves) if (!topo.includes(t.seq)) topo.push(t.seq);
+
+      const roleUsage = new Map();
+      for (const r of roleCaps.keys()) roleUsage.set(r, new Map());
+      const schedEs = new Map(), schedEf = new Map();
+      const notes = [];
+
+      const firstStart = (sq, d, dur) => dur > 0 ? cal.seek(sq, d) : d;
+      const calcFinish = (sq, s, dur) => cal.shift(sq, s, dur);
+      const minStartForEnd = (sq, endOff, dur) => dur > 0 ? cal.shift(sq, cal.seek(sq, endOff - 1) + 1, -dur) : endOff;
+
+      for (const sq of topo) {
+        const ct = bySeq.get(sq);
+        const rawT = trial.tasks[sq - 1];
+        let earliest = 0;
+        if (rawT.fixed_start) {
+          earliest = Math.max(0, Math.round((parseDateUTC(rawT.fixed_start, baseSc.baseMs) - baseSc.baseMs) / MS_DAY));
+        }
+        for (const lk of (ct.leaf_links || [])) {
+          const ps = schedEs.get(lk.target_seq) ?? 0, pf = schedEf.get(lk.target_seq) ?? 0;
+          let cand = pf + lk.lag;
+          if (lk.rel === 'SS') cand = ps + lk.lag;
+          else if (lk.rel === 'FF') cand = minStartForEnd(sq, pf + lk.lag, ct.duration);
+          else if (lk.rel === 'SF') cand = minStartForEnd(sq, ps + lk.lag, ct.duration);
+          if (cand > earliest) earliest = cand;
+        }
+        earliest = firstStart(sq, Math.max(0, earliest), ct.duration);
+
+        const fte = ct.reg_fte > 0 ? ct.reg_fte : ct.reg_workers;
+        if (ct.milestone || ct.duration <= 0 || fte <= 0 || !roleCaps.has(ct.role)) {
+          const efVal = calcFinish(sq, earliest, ct.duration);
+          schedEs.set(sq, earliest);
+          schedEf.set(sq, efVal);
+          continue;
+        }
+
+        const cap = roleCaps.get(ct.role);
+        const usage = roleUsage.get(ct.role);
+        let chosenEs = earliest;
+        let chosenEf = calcFinish(sq, chosenEs, ct.duration);
+        if (fte > cap + 1e-6) {
+          notes.push(`ℹ 任务 [#${sq}]「${ct.name}」单任务本身需 ${fmtNumG(fte)} 人 > 设定上限 ${fmtNumG(cap)} 人（不可拆分），已排至无其他同岗并行时段`);
+          let cand = earliest;
+          for (let guard = 0; guard < 1500; guard++) {
+            cand = firstStart(sq, cand, ct.duration);
+            const cEf = calcFinish(sq, cand, ct.duration);
+            let clean = true;
+            for (let d = cand; d < cEf; d++) {
+              if (cal.active(sq, d) && (usage.get(d) || 0) > 1e-6) { clean = false; cand = d + 1; break; }
+            }
+            if (clean) { chosenEs = cand; chosenEf = cEf; break; }
+          }
+        } else {
+          let cand = earliest;
+          for (let guard = 0; guard < 1500; guard++) {
+            cand = firstStart(sq, cand, ct.duration);
+            const cEf = calcFinish(sq, cand, ct.duration);
+            let ok = true;
+            for (let d = cand; d < cEf; d++) {
+              if (cal.active(sq, d) && (usage.get(d) || 0) + fte > cap + 1e-6) { ok = false; cand = d + 1; break; }
+            }
+            if (ok) { chosenEs = cand; chosenEf = cEf; break; }
+          }
+        }
+
+        for (let d = chosenEs; d < chosenEf; d++) {
+          if (cal.active(sq, d)) usage.set(d, Math.round(((usage.get(d) || 0) + fte) * 100) / 100);
+        }
+        if (chosenEs > ct.es) {
+          rawT.fixed_start = fmtDateUTC(baseSc.baseMs + chosenEs * MS_DAY);
+        }
+        schedEs.set(sq, chosenEs);
+        schedEf.set(sq, chosenEf);
+      }
+
+      const afterSc = computeSchedule(trial);
+      const afterM = metricOf(afterSc);
+      const addedCalDays = Math.max(0, afterSc.horizon - baseSc.horizon);
+      const addedWorkDays = Math.max(0, (afterSc.netWorkDays || afterSc.horizon) - (baseSc.netWorkDays || baseSc.horizon));
+      const capDesc = [...roleCaps.entries()].map(([r, c]) => `${r}≤${fmtNumG(c)}人`).join('、');
+
+      const explainableLog = [
+        `📌 硬人力上限排期结论：原计划完工日 ${baseSc.end_date}（需峰值 ${fmtNumG(beforeM.pk)} 人） → 按硬上限（${capDesc}）自动排队顺延后，真实可交付日为：${afterSc.end_date}（顺延 +${addedWorkDays} 工作日 / +${addedCalDays} 自然日），全周期并发严格 ≤ 上限（峰值 ${fmtNumG(afterM.pk)} 人，超载 ${afterM.ov} 天）`,
+        ...notes
+      ];
+      let shiftedCnt = 0;
+      baseSc.tasks.forEach((bt, i) => {
+        const at = afterSc.tasks[i];
+        if (!bt.is_summary && bt.es !== at.es) {
+          shiftedCnt++;
+          const fte = bt.reg_fte > 0 ? bt.reg_fte : bt.reg_workers;
+          explainableLog.push(`[#${bt.seq}] ${bt.name}（${bt.role || '综合岗'} · ${fmtNumG(fte)}人）：原 ${bt.start_date} → 排队顺延至 ${at.start_date}（等待同岗前序任务释放人力）`);
+        }
+      });
+
+      return {
+        trial,
+        beforePeak: beforeM.pk,
+        afterPeak: afterM.pk,
+        beforeOver: beforeM.ov,
+        afterOver: afterM.ov,
+        beforeEnd: baseSc.end_date,
+        afterEnd: afterSc.end_date,
+        addedWorkDays,
+        addedCalDays,
+        shiftedCnt,
+        explainableLog
+      };
     }
 
     $('btnLevelIntensity').onclick = () => {
@@ -9615,20 +10312,20 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
         let matchedRl = false;
         let roleTargetCat = '';
-        m = c.match(/^([^\s，；;]{2,12}?)\s*(?:岗位|角色)?(?:并发|同时)?(?:人数)?上限\s*(?:设为|改为|定为|限制在)?\s*(\d+)\s*人?/);
+        m = c.match(/^([^\s，；;]{2,14}?)\s*(?:岗位|角色)?(?:并发|同时|硬)?(?:人数|人力)?上限\s*(?:设为|改为|定为|限制在|锁死)?\s*(\d+(?:\.\d+)?)\s*人?/);
         if (m) {
-          const rKw = m[1].replace(/^(将|把|设)/, '').trim(), capN = parseInt(m[2], 10);
+          const rKw = m[1].replace(/^(将|把|设|按)/, '').trim(), capN = parseFloat(m[2]);
           if (rKw && capN > 0) {
             const hitR = (curSc.roleWorkloads?.roles || []).find(rw => rw.role.includes(rKw) || rKw.includes(rw.role))?.role || rKw;
             trial.meta.capacity_redlines = trial.meta.capacity_redlines || {};
             trial.meta.capacity_redlines[`role:${hitR}`] = capN;
             roleTargetCat = `role:${hitR}`;
-            actions.push(`已设岗位「${hitR}」并发上限为 ${capN} 人`);
+            actions.push(`已设「${hitR}」并发上限为 ${fmtNumG(capN)} 人`);
             matchedRl = true;
           }
         }
         m = c.match(/(混凝土|砼|土石方|土方|钢筋|钢构|水泥|灌浆|算力|GPU|预算|经费|产线|机台)?\s*(?:月)?(?:产能|预算)?红线\s*(?:设为|改为|定为|上限)?\s*(\d+(?:\.\d+)?)/i);
-        if (m) {
+        if (m && !roleTargetCat) {
           const kind = m[1] || '混凝土', val = parseFloat(m[2]);
           const cat = /土/.test(kind) ? 'earthwork'
             : (/钢/.test(kind) ? 'rebar_steel'
@@ -9640,6 +10337,20 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           trial.meta.capacity_redlines[cat] = val;
           actions.push(`已设${kind}月红线为 ${fmtNumG(val)}`);
           matchedRl = true;
+        }
+        if (/排队顺延|硬上限|硬人力上限|锁人数|不招人|允许顺延|真实交付/.test(c)) {
+          const savedProj = project;
+          project = trial;
+          let cat = roleTargetCat || 'roles';
+          if (!roleTargetCat) {
+            const hitRole = (curSc.roleWorkloads?.roles || []).find(rw => c.includes(rw.role));
+            if (hitRole) cat = `role:${hitRole.role}`;
+          }
+          const qr = levelManpowerHardCapQueueJs(cat);
+          project = savedProj;
+          trial = qr.trial;
+          actions.push(`已按硬人力上限自动排队顺延（排队 ${qr.shiftedCnt} 项任务，峰值 ${fmtNumG(qr.beforePeak)}→${fmtNumG(qr.afterPeak)}人，真实交付日 ${qr.afterEnd}）`);
+          continue;
         }
         if (/削峰|错峰|资源平滑|人力平滑|平滑强度/.test(c)) {
           const savedProj = project;
@@ -9794,7 +10505,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       const dStr = delta > 0 ? `顺延 +${delta}d` : (delta < 0 ? `提前 ${delta}d` : '工期不变');
       const banner = $('nlDiffBanner');
       banner.hidden = false;
-      banner.textContent = `✓ @数字员工 已执行 ${actions.length} 项变更（${actions.join('；')}）｜总工期：${beforeSc.horizon}d → ${sched.horizon}d（${dStr}），完工日：${beforeSc.end_date} → ${sched.end_date}｜混凝土月峰值：${fmtNumG(beforeConc)}m³ → ${fmtNumG(afterConc)}m³（按 Ctrl+Z 可撤销）`;
+      const isConstNl = (project.meta?.domain || 'construction') === 'construction';
+      const metricTail = isConstNl
+        ? `混凝土月峰值：${fmtNumG(beforeConc)}m³ → ${fmtNumG(afterConc)}m³`
+        : `团队并发峰值：${beforeSc.peakReg}人 → ${sched.peakReg}人`;
+      banner.textContent = `✓ @数字员工 已执行 ${actions.length} 项变更（${actions.join('；')}）｜总工期：${beforeSc.horizon}d → ${sched.horizon}d（${dStr}），完工日：${beforeSc.end_date} → ${sched.end_date}｜${metricTail}（按 Ctrl+Z 可撤销）`;
       toast(`已执行 ${actions.length} 项工程改图指令！`);
     }
 
@@ -9862,19 +10577,24 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     function renderRoleDialog() {
       const dom = domainProfilesMap()[project.meta.domain] ? project.meta.domain : 'construction';
       const prof = getDomainProfJs(dom);
-      const rw = sched.roleWorkloads || { total_person_days: 0, total_person_months: 0, std_person_month_days: prof.stdPmDays, roles: [] };
+      const rw = sched.roleWorkloads || { total_person_days: 0, total_fte_person_days: 0, total_person_months: 0, std_person_month_days: prof.stdPmDays, roles: [] };
       const overCnt = rw.roles.filter(r => r.over_cap_days > 0).length;
-      $('roleSummary').innerHTML = `当前<strong>${escHtml(prof.shortTitle)}</strong>共识别 <strong>${rw.roles.length}</strong> 个${escHtml(prof.colRole)}，全周期累计投入 <strong>${rw.total_person_days} 人天</strong>（按 ${rw.std_person_month_days} 人天/人月折合 <strong>${fmtNumG(rw.total_person_months)} 人月</strong>），最高同时并发 <strong>${sched.peakReg} 人</strong>（峰值日 ${sched.peakDate}）${overCnt ? ` ｜ <span style="color:var(--crit);font-weight:700;">⚠ ${overCnt} 个岗位并发超上限红线</span>` : ' ｜ <span style="color:var(--green);font-weight:700;">✓ 各岗位人力负荷受控</span>'}。`;
+      const personConflicts = rw.roles.filter(r => r.is_person_conflict).length;
+      const dispPd = fmtNumG(rw.total_fte_person_days > 0 ? rw.total_fte_person_days : rw.total_person_days);
+      const statusHtml = overCnt
+        ? ` ｜ <span style="color:var(--crit);font-weight:700;">⚠ ${overCnt} 个岗位/成员并发超上限${personConflicts ? `（含 ${personConflicts} 人分身撞车！）` : ''}</span>`
+        : ' ｜ <span style="color:var(--green);font-weight:700;">✓ 各岗位/成员人力负荷受控</span>';
+      $('roleSummary').innerHTML = `当前<strong>${escHtml(prof.shortTitle)}</strong>共识别 <strong>${rw.roles.length}</strong> 个${escHtml(prof.colRole)}/负责人，全周期累计投入 <strong>${dispPd} 人天</strong>（按 ${rw.std_person_month_days} 人天/人月折合 <strong>${fmtNumG(rw.total_person_months)} 人月</strong>），最高同时并发 <strong>${sched.peakReg} 人</strong>（峰值日 ${sched.peakDate}）${statusHtml}。`;
 
       const sel = $('roleLevelSelect');
       const prevVal = sel.value || 'roles';
-      sel.replaceChildren(new Option('全部岗位整体错峰平衡', 'roles'));
-      for (const r of rw.roles) sel.add(new Option(`${r.role}（当前峰值 ${r.peak_concurrent} 人）`, `role:${r.role}`));
+      sel.replaceChildren(new Option('全部岗位/负责人整体调平', 'roles'));
+      for (const r of rw.roles) sel.add(new Option(`${r.role}（当前峰值 ${fmtNumG(r.peak_concurrent_fte ?? r.peak_concurrent)} 人）`, `role:${r.role}`));
       if ([...sel.options].some(o => o.value === prevVal)) sel.value = prevVal;
 
       const mList = sched.intensityMonths || [];
       const thead = $('roleThead');
-      thead.innerHTML = `<tr><th>${escHtml(prof.colRole)}</th><th>承担任务</th><th>累计工时(人天)</th><th>折合人月</th><th>最高并发</th><th>并发上限红线</th>${mList.map(m => `<th>${escHtml(m.month)}</th>`).join('')}<th>负荷状态</th></tr>`;
+      thead.innerHTML = `<tr><th>${escHtml(prof.colRole)} / 负责人</th><th>承担任务</th><th>累计工时(人天)</th><th>折合人月</th><th>最高并发(FTE)</th><th>并发上限红线</th>${mList.map(m => `<th>${escHtml(m.month)}</th>`).join('')}<th>负荷状态</th></tr>`;
 
       const tbody = $('roleTbody');
       tbody.replaceChildren();
@@ -9882,7 +10602,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         const tr = tbody.insertRow();
         const td = tr.insertCell();
         td.colSpan = 7 + mList.length;
-        td.textContent = '当前任务尚未配置投入人数（可在表格「完整表格」视图填写投入人数与负责岗位）。';
+        td.textContent = '当前任务尚未配置投入人数（可直接在横道视图左侧填写负责人与投入人数，支持 0.5 兼职 FTE）。';
         return;
       }
       for (const r of rw.roles) {
@@ -9893,21 +10613,23 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         tr.appendChild(th);
         tr.insertCell().textContent = `${r.task_count} 项`;
         const tdPd = tr.insertCell();
-        tdPd.innerHTML = `<strong>${r.person_days}</strong> 人天`;
+        tdPd.innerHTML = `<strong>${fmtNumG(r.fte_person_days ?? r.person_days)}</strong> 人天`;
         tr.insertCell().textContent = `${fmtNumG(r.person_months)} 人月`;
+        const pkFte = r.peak_concurrent_fte ?? r.peak_concurrent;
         const tdPk = tr.insertCell();
-        tdPk.textContent = `${r.peak_concurrent} 人`;
+        tdPk.textContent = `${fmtNumG(pkFte)} 人`;
         if (r.over_cap_days > 0) tdPk.className = 'peak-cell';
 
         const tdCap = tr.insertCell();
         const inCap = document.createElement('input');
-        inCap.type = 'number'; inCap.min = '0'; inCap.step = '1';
+        inCap.type = 'number'; inCap.min = '0'; inCap.step = '0.5';
         inCap.style.width = '74px'; inCap.style.padding = '3px 5px';
-        inCap.placeholder = '不限';
-        inCap.value = r.redline_cap > 0 ? String(r.redline_cap) : '';
+        inCap.placeholder = looksLikeIndividualPersonJs(r.role) ? '1 (单人)' : '不限';
+        const explicitCap = Number(project.meta.capacity_redlines?.[`role:${r.role}`]) || 0;
+        inCap.value = explicitCap > 0 ? fmtNumG(explicitCap) : (r.redline_cap_fte > 0 ? fmtNumG(r.redline_cap_fte) : '');
         inCap.setAttribute('aria-label', `${r.role}并发人数上限`);
         inCap.onchange = () => {
-          const v = parseInt(inCap.value, 10);
+          const v = parseFloat(inCap.value);
           project.meta.capacity_redlines = project.meta.capacity_redlines || {};
           if (v > 0) project.meta.capacity_redlines[`role:${r.role}`] = v;
           else delete project.meta.capacity_redlines[`role:${r.role}`];
@@ -9918,15 +10640,20 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
         mList.forEach((_, mi) => {
           const tdM = tr.insertCell();
-          const mp = r.monthly_peaks[mi] || 0, md = r.monthly_person_days[mi] || 0;
-          tdM.textContent = md > 0 ? `${mp}人 / ${md}d` : '—';
-          if (r.redline_cap > 0 && mp > r.redline_cap) tdM.className = 'peak-cell';
+          const mp = (r.monthly_peak_ftes ? r.monthly_peak_ftes[mi] : r.monthly_peaks[mi]) || 0;
+          const md = (r.monthly_fte_days ? r.monthly_fte_days[mi] : r.monthly_person_days[mi]) || 0;
+          tdM.textContent = md > 0 ? `${fmtNumG(mp)}人 / ${fmtNumG(md)}d` : '—';
+          if (r.redline_cap_fte > 0 && mp > r.redline_cap_fte + 1e-6) tdM.className = 'peak-cell';
         });
 
         const tdSt = tr.insertCell();
-        tdSt.innerHTML = r.over_cap_days > 0
-          ? `<span style="color:var(--crit);font-weight:700;">⚠ 超限 ${r.over_cap_days} 天</span>`
-          : `<span style="color:var(--green);font-weight:600;">✓ 正常</span>`;
+        if (r.is_person_conflict) {
+          tdSt.innerHTML = `<span style="color:var(--crit);font-weight:700;">⚠ 分身撞车（负荷 ${Math.round(pkFte * 100)}%，${r.over_cap_days}天）</span>`;
+        } else if (r.over_cap_days > 0) {
+          tdSt.innerHTML = `<span style="color:var(--crit);font-weight:700;">⚠ 超限 ${r.over_cap_days} 天</span>`;
+        } else {
+          tdSt.innerHTML = `<span style="color:var(--green);font-weight:600;">✓ 正常</span>`;
+        }
       }
     }
 
@@ -9937,7 +10664,13 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     $('btnLevelRoles').onclick = () => {
       const cat = $('roleLevelSelect').value || 'roles';
       const res = levelResourceIntensityJs(cat);
+      const logEl = $('roleLevelLog');
       if (!res.shiftedCnt) {
+        if (res.shortageGaps && res.shortageGaps.length && logEl) {
+          logEl.hidden = false;
+          logEl.innerHTML = `<strong>🔍 白盒可解释错峰决策日志（关键路径 TF=0 锁死总工期，输出《人力缺口协调清单》）：</strong><br>${res.explainableLog.map(escHtml).join('<br>')}`;
+          return toast('并行关键任务无自由时差(TF=0)，已生成《人力缺口协调清单》；如需按现有团队人数排期，请点右侧「模式② 锁人数·硬上限自动排队顺延」！');
+        }
         return toast('当前关键路径已紧致或该岗位任务无富余时差(TF=0)，并发峰值已处于最低');
       }
       editing = null;
@@ -9946,12 +10679,34 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       syncMetaInputs();
       rebuildAll();
       renderRoleDialog();
-      const logEl = $('roleLevelLog');
       if (logEl) {
         logEl.hidden = false;
         logEl.innerHTML = `<strong>🔍 白盒可解释错峰决策日志（共平移 ${res.shiftedCnt} 项非关键任务，总工期零延误）：</strong><br>${res.explainableLog.map(escHtml).join('<br>')}`;
       }
-      toast(`⚡ 岗位人力错峰完成：平移 ${res.shiftedCnt} 项非关键任务，并发峰值 ${fmtNumG(res.beforePeak)} → ${fmtNumG(res.afterPeak)} 人，总工期零延误（可 Ctrl+Z 撤销）`);
+      toast(`⚡ 模式① 保死线错峰完成：平移 ${res.shiftedCnt} 项非关键任务，并发峰值 ${fmtNumG(res.beforePeak)} → ${fmtNumG(res.afterPeak)} 人，总工期零延误（可 Ctrl+Z 撤销）`);
+    };
+    $('btnQueueHardCapRoles').onclick = () => {
+      const cat = $('roleLevelSelect').value || 'roles';
+      const res = levelManpowerHardCapQueueJs(cat);
+      const logEl = $('roleLevelLog');
+      if (!res.shiftedCnt) {
+        if (logEl) {
+          logEl.hidden = false;
+          logEl.innerHTML = `<strong>🔒 模式② 硬人力上限排期核验：</strong><br>${res.explainableLog.map(escHtml).join('<br>')}`;
+        }
+        return toast('当前排期已完全满足在岗人数硬上限，无需顺延！');
+      }
+      editing = null;
+      document.activeElement?.blur?.();
+      project = res.trial;
+      syncMetaInputs();
+      rebuildAll();
+      renderRoleDialog();
+      if (logEl) {
+        logEl.hidden = false;
+        logEl.innerHTML = `<strong>🔒 白盒可解释硬上限排队决策日志（排队顺延 ${res.shiftedCnt} 项撞车任务，全周期 0 超编）：</strong><br>${res.explainableLog.map(escHtml).join('<br>')}`;
+      }
+      toast(`🔒 硬人力上限排队完成：真实可交付日 ${res.beforeEnd} → ${res.afterEnd}（顺延 +${res.addedWorkDays} 工作日），峰值降至 ${fmtNumG(res.afterPeak)} 人（按 Ctrl+Z 可撤销对比）`);
     };
     $('btnCopyRoleMd').onclick = async () => {
       const md = buildDomainProjectPlanMd(sched);
@@ -10445,6 +11200,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       const targetDom = domainProfilesMap()[dom] ? dom : 'construction';
       const prof = getDomainProfJs(targetDom);
       editing = null;
+      manualManpowerCols = null; // Reset to domain auto-default (visible in non-construction, hidden in construction)
       document.activeElement?.blur?.();
       if (seedTemplate) {
         project = buildTemplateProject(prof.defaultTpl, 600, project.meta?.start_date || '2027-03-01', '');
